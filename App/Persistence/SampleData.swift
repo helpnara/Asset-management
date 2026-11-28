@@ -176,9 +176,9 @@ enum SampleData {
         let leaseTodo = TodoItem(context: context, title: "전세 만기 6개월 전 알아보기", category: .deadline, sortIndex: 2)
         leaseTodo.dueDate = Calendar.app.date(byAdding: .day, value: 120, to: .now)
 
-        // 운용 원칙 — **기본 스물여섯을 설명까지 그대로 넣는다.** 1페이지가 가장 꽉 차는
+        // 운용 원칙 — **기본 스물하나를 설명까지 넣는다.** 1페이지가 가장 꽉 차는
         // 경우라, CI 스크린샷이 "한 장에 들어가나" 를 최악의 조건에서 보여준다
-        // (docs/08-feedback.md 24번 · 211번).
+        // (docs/08-feedback.md 24번 · 211번 · 233번).
         for (index, item) in DefaultPrinciples.items.enumerated() {
             _ = Principle(context: context, order: index + 1, title: item.title, detail: item.detail)
         }

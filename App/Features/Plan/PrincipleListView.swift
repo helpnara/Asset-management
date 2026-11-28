@@ -25,6 +25,9 @@ struct PrincipleListView: View {
     /// 지우기를 기다리는 원칙 (181번).
     @State private var pendingDelete = PendingDelete<Principle>()
 
+    /// `새 기본 원칙으로 바꾸기` 확인 창 (233번).
+    @State private var confirmsReplace = false
+
     var body: some View {
         list
             .confirmsDelete(pendingDelete, title: "이 원칙을 삭제할까요?",
@@ -35,6 +38,12 @@ struct PrincipleListView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }
             .overlay { emptyNote }
+            .alert("새 기본 원칙으로 바꿀까요?", isPresented: $confirmsReplace) {
+                Button("바꾸기", role: .destructive) { replaceLegacy() }
+                Button("그만두기", role: .cancel) {}
+            } message: {
+                Text(replaceMessage)
+            }
             .sheet(item: $editing, onDismiss: { newIDs.removeAll() }) { principle in
                 PrincipleEditView(principle: principle,
                                   isNew: !principle.isGone && newIDs.contains(principle.id),
@@ -56,6 +65,7 @@ struct PrincipleListView: View {
 
     private var list: some View {
         List {
+            Section {
             ForEach(principles) { principle in
                 // 보기 전용이면 버튼으로 두지 않는다 — 눌러도 아무 일이 없는
                 // 버튼은 잠긴 화면이 아니라 고장 난 화면으로 읽힌다.
@@ -81,10 +91,30 @@ struct PrincipleListView: View {
                         .font(.scaled(13))
                 }
             }
+            } footer: {
+                // 사용자 목록의 `※` 줄 (233번). 원칙이 있을 때만 — 빈 화면 안내와 겹치지 않게.
+                if !principles.isEmpty {
+                    Text("※ " + DefaultPrinciples.disclaimer)
+                }
+            }
 
+            // 옛 기본 원칙(211번 스물여섯)이 남아 있으면 넣기 대신 바꾸기 (233번).
+            // 넣기만 두면 같은 뜻의 원칙이 옛 말투 · 새 말투로 두 벌이 된다.
+            if !legacyDefaults.isEmpty && canManageHousehold {
+                Section {
+                    Button {
+                        confirmsReplace = true
+                    } label: {
+                        Label("새 기본 원칙으로 바꾸기 (\(DefaultPrinciples.items.count)개)",
+                              systemImage: "arrow.triangle.2.circlepath")
+                            .font(.scaled(13))
+                    }
+                } footer: {
+                    Text("예전 기본 원칙 \(legacyDefaults.count)개를 말투를 맞추고 중요한 순서로 다시 정리한 \(DefaultPrinciples.items.count)개로 바꿉니다. 직접 적은 원칙은 그대로 뒤에 둡니다.")
+                }
+            } else if !missingDefaults.isEmpty && canManageHousehold {
             // 기본값을 첫 실행 때 심지 않는 이유는 `DefaultPrinciples` 에 적어 두었다.
             // 이미 쓰고 있는 사람에게도 와야 해서 버튼으로 둔다.
-            if !missingDefaults.isEmpty && canManageHousehold {
                 Section {
                     Button {
                         addDefaults()
@@ -94,7 +124,7 @@ struct PrincipleListView: View {
                             .font(.scaled(13))
                     }
                 } footer: {
-                    Text("투자 원칙 스물여섯 개를 설명까지 그대로 넣습니다. 넣은 뒤에 고치고 지울 수 있고, 이미 적어 둔 것과 같은 문장은 건너뜁니다.")
+                    Text("투자 원칙 스물한 개를 설명까지 넣습니다. 넣은 뒤에 고치고 지울 수 있고, 이미 적어 둔 것과 같은 문장은 건너뜁니다.")
                 }
             }
         }
@@ -107,7 +137,7 @@ struct PrincipleListView: View {
                 Text("아직 적은 원칙이 없습니다")
                     .font(.scaled(14, weight: .semibold))
                     .foregroundStyle(Color.ink)
-                Text("\"동결 종목에는 신규 자금을 넣지 않는다\" 처럼\n지키기로 한 것을 적어 두면 1페이지에 함께 나갑니다.\n\n위의 기본 원칙 넣기 를 누르면 스물여섯 개로 시작할 수 있습니다.")
+                Text("\"동결 종목에는 신규 자금을 넣지 않는다\" 처럼\n지키기로 한 것을 적어 두면 1페이지에 함께 나갑니다.\n\n위의 기본 원칙 넣기 를 누르면 스물한 개로 시작할 수 있습니다.")
                     .font(.scaled(12))
                     .foregroundStyle(Color.muted)
                     .multilineTextAlignment(.center)
@@ -136,6 +166,47 @@ struct PrincipleListView: View {
     /// 아직 없는 기본 원칙들. 전부 있으면 버튼 자체가 사라진다.
     private var missingDefaults: [DefaultPrinciples.Item] {
         DefaultPrinciples.missing(from: principles)
+    }
+
+    /// 기기에 남은 옛 기본 원칙 (233번).
+    private var legacyDefaults: [Principle] {
+        DefaultPrinciples.legacy(in: principles)
+    }
+
+    private var replaceMessage: String {
+        let own = principles.count - legacyDefaults.count
+        let ownText = own > 0 ? " 직접 적은 원칙 \(own)개는 그 뒤에 그대로 둡니다." : ""
+        return "예전 기본 원칙 \(legacyDefaults.count)개를 지우고, 새 기본 원칙 \(DefaultPrinciples.items.count)개를 1번부터 넣습니다.\(ownText) 1페이지와 가족 기기에도 같이 바뀝니다."
+    }
+
+    /// 옛 기본 원칙을 지우고 새 기본 원칙을 맨 앞에, 직접 적은 것은 적어 둔 순서대로 그 뒤에 (233번).
+    /// 새 기본과 같은 제목이 이미 있으면 그것을 새 자리로 옮긴다 — 두 벌이 되지 않게.
+    private func replaceLegacy() {
+        let current = principles
+        for principle in current where DefaultPrinciples.isLegacy(principle.title) {
+            context.delete(principle)
+        }
+        let kept = current.filter { !DefaultPrinciples.isLegacy($0.title) }
+        let keptByTitle = Dictionary(kept.map { ($0.title.trimmingCharacters(in: .whitespacesAndNewlines), $0) },
+                                     uniquingKeysWith: { first, _ in first })
+        var order = 0
+        var used: Set<UUID> = []
+        for item in DefaultPrinciples.items {
+            order += 1
+            if let same = keptByTitle[item.title], !used.contains(same.id) {
+                same.order = order
+                used.insert(same.id)
+            } else {
+                _ = Principle(context: context, order: order, title: item.title, detail: item.detail)
+            }
+        }
+        for principle in kept where !used.contains(principle.id) {
+            order += 1
+            principle.order = order
+        }
+        // 새 원칙을 가구에 매단 뒤 바로 저장 — 가족 기기로 같이 간다 (Autosave 의 `saveNow` 와 같은 순서).
+        Household.attachNew(in: context)
+        Autosave.shared.save(context)
     }
 
     /// 있는 것 뒤에 이어 붙인다. 적어 둔 순서를 흔들지 않는다.
