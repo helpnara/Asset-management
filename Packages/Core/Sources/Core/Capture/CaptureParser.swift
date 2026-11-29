@@ -401,8 +401,34 @@ public enum CaptureParser {
         parse(lines, findsTotal: true)
     }
 
+    /// **모임통장 첫 화면** (234번) — 통장 잔액(큰 글씨, `0원` 도)과 그 안 보관함 `N원 보관중`. 앱에는 **한 종목으로 합쳐** 적는다
+    /// (11-29 사용자 답). 이름은 잔액 바로 위 왼쪽 줄. 보관중 줄이 없거나 그 위에 금액만 있는 줄이 없으면 nil.
+    static func pooledAccount(_ rows: [Line]) -> Result? {
+        let storedPattern = #"^(\d{1,3}(?:,\d{3})*)원보관중$"#
+        let barePattern = #"^(\d{1,3}(?:,\d{3})*)원$"#
+        func flat(_ line: Line) -> String { plain(digitsFixed(line.text)) }
+        func won(_ text: String) -> Int { Int(text.prefix { $0 != "원" }.filter(\.isNumber)) ?? 0 }
+        let stored = rows.filter { flat($0).range(of: storedPattern, options: .regularExpression) != nil }
+        guard let first = stored.min(by: { $0.top < $1.top }) else { return nil }
+        let bare = rows.filter {
+            $0.top < first.top && $0.x < 0.5 && flat($0).range(of: barePattern, options: .regularExpression) != nil
+        }
+        guard let head = bare.max(by: { $0.height < $1.height }) else { return nil }
+        let value = won(flat(head)) + stored.reduce(0) { $0 + won(flat($1)) }
+        let above = rows.filter { line in
+            line.top < head.top && line.x < 0.5 && !isLabel(line.text)
+                && line.text.range(of: #"[^\W\d_]"#, options: .regularExpression) != nil
+                && amounts(in: line.text).isEmpty
+        }
+        let name = above.last?.text.trimmingCharacters(in: .whitespaces) ?? "통장"
+        var result = Result(accountLine: name, totalMinor: value, items: [Item(name: name, valueMinor: value)])
+        result.bodyTop = head.bottom
+        return result
+    }
+
     static func parse(_ lines: [Line], findsTotal: Bool) -> Result {
         let rows = lines.sorted { ($0.top, $0.x) < ($1.top, $1.x) }
+        if let pooled = pooledAccount(rows) { return pooled }
         let tokens = rows.flatMap(words).sorted { ($0.top, $0.x) < ($1.top, $1.x) }
         let amountsPlaced = rows.flatMap(placed)
 

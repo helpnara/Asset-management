@@ -200,8 +200,32 @@ def ledger_screen(rows):
     return sum(1 for l in signed if l["x"] > 0.5 and after(l)) >= 2
 
 
+STORED_LINE = re.compile(r"^(\d{1,3}(?:,\d{3})*)원보관중$")
+BARE_AMOUNT = re.compile(r"^(\d{1,3}(?:,\d{3})*)원$")
+
+
+def pooled_account(rows):
+    """모임통장 첫 화면 (234번) — 통장 잔액(큰 글씨, `0원` 도)과 그 안 보관함 `N원 보관중`. 앱에는 **한 종목으로 합쳐** 적는다
+    (11-29 사용자 답). 이름은 잔액 바로 위 왼쪽 줄. 보관중 줄이 없거나 그 위에 금액만 있는 줄이 없으면 None."""
+    flat = {id(l): plain(digits_fixed(l["text"])) for l in rows}
+    stored = [l for l in rows if STORED_LINE.match(flat[id(l)])]
+    if not stored: return None
+    first = min(stored, key=lambda l: l["top"])
+    bare = [l for l in rows if l["top"] < first["top"] and l["x"] < 0.5 and BARE_AMOUNT.match(flat[id(l)])]
+    if not bare: return None
+    head = max(bare, key=lambda l: l["height"])
+    value = int(BARE_AMOUNT.match(flat[id(head)]).group(1).replace(",", "")) \
+        + sum(int(STORED_LINE.match(flat[id(l)]).group(1).replace(",", "")) for l in stored)
+    above = [l for l in rows if l["top"] < head["top"] and l["x"] < 0.5 and not is_label(l["text"])
+             and re.search(r"[^\W\d_]", l["text"]) and not amounts(l["text"])]
+    name = above[-1]["text"].strip() if above else "통장"
+    return dict(account=name, total=value, items=[dict(name=name, value=value)], cash=None, fee=None, start=bottom(head), dollars=0)
+
+
 def parse(lines, find_total=True):
     rows = sorted(lines, key=lambda l: (l["top"], l["x"]))
+    pooled = pooled_account(rows)
+    if pooled: return pooled
     toks = sorted([t for l in rows for t in tokens(l)], key=lambda t: (t["top"], t["x"]))
     placed = [a for l in rows for a in placed_amounts(l)]
 
