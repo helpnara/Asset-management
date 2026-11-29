@@ -184,14 +184,26 @@ public enum CaptureParser {
             .replacingOccurrences(of: #"(\d),\s(\d{3})(?!\d)"#, with: "$1,$2 ", options: .regularExpression)
     }
 
-    /// **은행 거래내역 화면인가** (234번) — `잔액 6,100,000원` 줄과 `+ 100,000원` 처럼 부호로 시작하는 금액만 있는 줄이 함께 있다.
-    /// 입출금 줄 왼쪽의 이름은 보낸 사람 · 받는 곳이지 종목이 아니다.
+    /// **은행 거래내역 화면인가** (234번) — 입출금 줄 왼쪽의 이름은 보낸 사람 · 받는 곳 · 적요지 종목이 아니다. 두 꼴:
+    /// ① `잔액 6,100,000원` 줄과 `+ 100,000원` 처럼 부호로 시작하는 금액만 있는 줄이 함께 있다(은행 앱)
+    /// ② 오른쪽에 **부호 금액만 있는 줄 바로 아래 부호 없는 금액만 있는 줄**(그 뒤 잔액)이 두 번 넘게 있다(`잔액` 이름표 없는 통장 · 모으기)
+    /// 부호 금액은 쉼표 없는 작은 입출금(`+474원`)도 — 대신 `원` 이 붙어 있어야 한다.
     static func isLedger(_ rows: [Line]) -> Bool {
-        let flat = rows.map { plain(digitsFixed($0.text)) }
         let balance = #"^잔액\d{1,3}(?:,\d{3})+원?$"#
-        let signed = #"^[+\-−‐‑‒–—―﹣－]\d{1,3}(?:,\d{3})+원?$"#
-        return flat.contains { $0.range(of: balance, options: .regularExpression) != nil }
-            && flat.contains { $0.range(of: signed, options: .regularExpression) != nil }
+        let signedPattern = #"^[+\-−‐‑‒–—―﹣－]\d{1,3}(?:,\d{3})*원$"#
+        let amountOnly = #"^\d{1,3}(?:,\d{3})+\s?원?$"#
+        let signed = rows.filter { plain(digitsFixed($0.text)).range(of: signedPattern, options: .regularExpression) != nil }
+        if !signed.isEmpty, rows.contains(where: { plain(digitsFixed($0.text)).range(of: balance, options: .regularExpression) != nil }) {
+            return true
+        }
+        let paired = signed.filter { line in
+            line.x > 0.5 && rows.contains { other in
+                other != line && other.x > 0.5 && other.top - line.top > 0 && other.top - line.top < line.height * 2.5
+                    && digitsFixed(other.text).trimmingCharacters(in: .whitespaces)
+                        .range(of: amountOnly, options: .regularExpression) != nil
+            }
+        }
+        return paired.count >= 2
     }
 
     /// 첫 금액의 크기 — 부호(−)가 붙어 있어도. 비용 줄(`-12,345`)을 읽을 때.
@@ -461,7 +473,7 @@ public enum CaptureParser {
         if isLedger(rows) {
             var ledgerItems: [Item] = []
             if let total {
-                let anchor = rows.first { $0.text == accountLine }
+                let anchor = rows.first { $0.text == accountLine } ?? totalLine
                 let above = rows.filter { line in
                     guard let anchor else { return false }
                     return line.top < anchor.top && line.x < 0.5 && !isLabel(line.text)

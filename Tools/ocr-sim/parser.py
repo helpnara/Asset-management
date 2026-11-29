@@ -184,14 +184,20 @@ def is_name(line):
 
 
 BALANCE_LINE = re.compile(r"^잔액\d{1,3}(?:,\d{3})+원?$")
-SIGNED_LINE = re.compile(r"^[" + re.escape(SIGNS) + r"]\d{1,3}(?:,\d{3})+원?$")
+SIGNED_LINE = re.compile(r"^[" + re.escape(SIGNS) + r"]\d{1,3}(?:,\d{3})*원$")   # 쉼표 없는 작은 입출금(`+474원`)도
 
 
 def ledger_screen(rows):
-    """은행 거래내역 화면인가 (234번) — `잔액 6,100,000원` 줄과 `+ 100,000원` 처럼 부호로 시작하는 금액만 있는 줄이 함께 있다.
-    입출금 줄 왼쪽의 이름은 보낸 사람 · 받는 곳이지 종목이 아니다."""
+    """은행 거래내역 화면인가 (234번) — 입출금 줄 왼쪽의 이름은 보낸 사람 · 받는 곳 · 적요지 종목이 아니다. 두 꼴:
+    ① `잔액 6,100,000원` 줄과 `+ 100,000원` 처럼 부호로 시작하는 금액만 있는 줄이 함께 있다(은행 앱)
+    ② 오른쪽에 **부호 금액만 있는 줄 바로 아래 부호 없는 금액만 있는 줄**(그 뒤 잔액)이 두 번 넘게 있다(`잔액` 이름표 없는 통장 · 모으기)"""
     flat = [plain(digits_fixed(l["text"])) for l in rows]
-    return any(BALANCE_LINE.match(t) for t in flat) and any(SIGNED_LINE.match(t) for t in flat)
+    signed = [l for l, t in zip(rows, flat) if SIGNED_LINE.match(t)]
+    if any(BALANCE_LINE.match(t) for t in flat) and signed: return True
+    def after(l):
+        return any(m is not l and m["x"] > 0.5 and 0 < m["top"] - l["top"] < l["height"] * 2.5
+                   and AMOUNT_ONLY.match(digits_fixed(m["text"]).strip()) for m in rows)
+    return sum(1 for l in signed if l["x"] > 0.5 and after(l)) >= 2
 
 
 def parse(lines, find_total=True):
@@ -246,7 +252,7 @@ def parse(lines, find_total=True):
     if ledger_screen(rows):
         items = []
         if total is not None:
-            anchor = next((l for l in rows if l["text"] == account), None)
+            anchor = next((l for l in rows if l["text"] == account), None) or total_line
             above = [l for l in rows if anchor and l["top"] < anchor["top"] and l["x"] < 0.5
                      and not is_label(l["text"]) and re.search(r"[^\W\d_]", l["text"]) and not amounts(l["text"])]
             name = above[-1]["text"].strip() if above else (account or "잔액")
