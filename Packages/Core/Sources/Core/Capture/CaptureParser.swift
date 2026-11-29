@@ -184,6 +184,16 @@ public enum CaptureParser {
             .replacingOccurrences(of: #"(\d),\s(\d{3})(?!\d)"#, with: "$1,$2 ", options: .regularExpression)
     }
 
+    /// **은행 거래내역 화면인가** (234번) — `잔액 6,100,000원` 줄과 `+ 100,000원` 처럼 부호로 시작하는 금액만 있는 줄이 함께 있다.
+    /// 입출금 줄 왼쪽의 이름은 보낸 사람 · 받는 곳이지 종목이 아니다.
+    static func isLedger(_ rows: [Line]) -> Bool {
+        let flat = rows.map { plain(digitsFixed($0.text)) }
+        let balance = #"^잔액\d{1,3}(?:,\d{3})+원?$"#
+        let signed = #"^[+\-−‐‑‒–—―﹣－]\d{1,3}(?:,\d{3})+원?$"#
+        return flat.contains { $0.range(of: balance, options: .regularExpression) != nil }
+            && flat.contains { $0.range(of: signed, options: .regularExpression) != nil }
+    }
+
     /// 첫 금액의 크기 — 부호(−)가 붙어 있어도. 비용 줄(`-12,345`)을 읽을 때.
     static func anyAmount(in text: String) -> Int? {
         guard let number = try? NSRegularExpression(pattern: numberPattern) else { return nil }
@@ -445,6 +455,28 @@ public enum CaptureParser {
         }?.text
         if accountLine == nil, let totalLine {
             accountLine = rows.last { $0.top < totalLine.top && isName($0) }?.text
+        }
+        // 은행 거래내역 화면 (234번) — 예금 · 청약 · 적금 계좌는 **상품 하나 = 잔액**이다. 입출금 줄은 읽지 않는다.
+        // 상품 이름은 계좌 줄 바로 위 왼쪽 줄(`주택청약종합저축 ⌄` — 끝의 펼침 표시 한 글자는 뗀다), 없으면 계좌 줄
+        if isLedger(rows) {
+            var ledgerItems: [Item] = []
+            if let total {
+                let anchor = rows.first { $0.text == accountLine }
+                let above = rows.filter { line in
+                    guard let anchor else { return false }
+                    return line.top < anchor.top && line.x < 0.5 && !isLabel(line.text)
+                        && line.text.range(of: #"[^\W\d_]"#, options: .regularExpression) != nil
+                        && amounts(in: line.text).isEmpty
+                }
+                var name = (above.last?.text ?? accountLine ?? "잔액").trimmingCharacters(in: .whitespaces)
+                if let range = name.range(of: #"\s+[^\w\s]$"#, options: .regularExpression), range.lowerBound > name.startIndex {
+                    name = String(name[..<range.lowerBound])
+                }
+                ledgerItems = [Item(name: name, valueMinor: total)]
+            }
+            var ledger = Result(accountLine: accountLine, totalMinor: total, items: ledgerItems)
+            ledger.bodyTop = start
+            return ledger
         }
         let body = rows.filter { $0.top > start }
 

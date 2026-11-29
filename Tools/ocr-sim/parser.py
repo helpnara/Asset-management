@@ -183,6 +183,17 @@ def is_name(line):
     return True
 
 
+BALANCE_LINE = re.compile(r"^잔액\d{1,3}(?:,\d{3})+원?$")
+SIGNED_LINE = re.compile(r"^[" + re.escape(SIGNS) + r"]\d{1,3}(?:,\d{3})+원?$")
+
+
+def ledger_screen(rows):
+    """은행 거래내역 화면인가 (234번) — `잔액 6,100,000원` 줄과 `+ 100,000원` 처럼 부호로 시작하는 금액만 있는 줄이 함께 있다.
+    입출금 줄 왼쪽의 이름은 보낸 사람 · 받는 곳이지 종목이 아니다."""
+    flat = [plain(digits_fixed(l["text"])) for l in rows]
+    return any(BALANCE_LINE.match(t) for t in flat) and any(SIGNED_LINE.match(t) for t in flat)
+
+
 def parse(lines, find_total=True):
     rows = sorted(lines, key=lambda l: (l["top"], l["x"]))
     toks = sorted([t for l in rows for t in tokens(l)], key=lambda t: (t["top"], t["x"]))
@@ -230,6 +241,18 @@ def parse(lines, find_total=True):
     account = next((l["text"] for l in rows if l["top"] < edge and ("*" in l["text"] or ACCOUNT.search(l["text"]))), None)
     if account is None and total_line:
         account = next((l["text"] for l in reversed(rows) if l["top"] < total_line["top"] and is_name(l)), None)
+    # 은행 거래내역 화면 (234번) — 예금 · 청약 · 적금 계좌는 **상품 하나 = 잔액**이다. 입출금 줄은 읽지 않는다.
+    # 상품 이름은 계좌 줄 바로 위 왼쪽 줄(`주택청약종합저축 ⌄` — 끝의 펼침 표시 한 글자는 뗀다), 없으면 계좌 줄
+    if ledger_screen(rows):
+        items = []
+        if total is not None:
+            anchor = next((l for l in rows if l["text"] == account), None)
+            above = [l for l in rows if anchor and l["top"] < anchor["top"] and l["x"] < 0.5
+                     and not is_label(l["text"]) and re.search(r"[^\W\d_]", l["text"]) and not amounts(l["text"])]
+            name = above[-1]["text"].strip() if above else (account or "잔액")
+            m = re.match(r"^(.*\S)\s+[^\w\s]$", name)
+            items = [dict(name=m.group(1) if m else name, value=total)]
+        return dict(account=account, total=total, items=items, cash=None, fee=None, start=start, dollars=0)
     body = [l for l in rows if l["top"] > start]
     # 현금(출금가능 · 예수금) — 그 이름표 줄이나 같은 줄 오른쪽의 금액. 화면 총액이 현금을 품을 때 검산에 쓴다
     def unsigned(text):

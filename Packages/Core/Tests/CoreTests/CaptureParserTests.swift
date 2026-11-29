@@ -630,4 +630,47 @@ struct CaptureParserTests {
         #expect(result.isBalanced == false)
         #expect(CaptureBatch.gap(in: result, pages: 1) == .fees(60))
     }
+
+    /// 234번 — 은행 거래내역 화면(청약 · 예금). 실제 화면의 배치를 지어낸 이름 · 숫자로 본떴다.
+    private var ledgerLines: [CaptureParser.Line] {
+        [
+            line("23:12 A", 0.10, 0.033, h: 0.02, w: 0.16),
+            line("거래내역조회", 0.39, 0.094, h: 0.019, w: 0.21),
+            line("관리", 0.88, 0.096, h: 0.018, w: 0.07),
+            line("가나청약저축 ✓", 0.17, 0.18, h: 0.025, w: 0.30),
+            line("가나 1234-567-890123 G", 0.17, 0.215, h: 0.019, w: 0.49),
+            line("3,400,000원", 0.51, 0.264, h: 0.045, w: 0.44),
+            line("입금", 0.45, 0.346, h: 0.026, w: 0.09),
+            line("1년 • 최신순 %", 0.69, 0.465, h: 0.021, w: 0.26),
+            line("2026년", 0.047, 0.545, h: 0.024, w: 0.18),
+            line("38회차 | 15년 04월분", 0.57, 0.613, h: 0.022, w: 0.38),
+            line("1월 1일 • 09:28:22", 0.044, 0.615, h: 0.019, w: 0.36),
+            line("+ 200,000원", 0.68, 0.658, h: 0.03, w: 0.27),
+            line("홍길동", 0.038, 0.658, h: 0.024, w: 0.14),
+            line("잔액 3,400,000원", 0.63, 0.691, h: 0.029, w: 0.32),
+            line("2025년", 0.047, 0.789, h: 0.022, w: 0.18),
+            line("12월 1일 09:37:30", 0.044, 0.858, h: 0.021, w: 0.38),
+            line("37회차 | 15년 03월분", 0.57, 0.858, h: 0.021, w: 0.38),
+            line("홍길동", 0.044, 0.902, h: 0.024, w: 0.13),
+            line("+ 200,000원", 0.68, 0.903, h: 0.029, w: 0.27),
+            line("잔액 3,200,000원", 0.62, 0.936, h: 0.027, w: 0.33),
+        ]
+    }
+
+    @Test("은행 거래내역 화면 — 상품 하나 = 잔액, 입금한 사람 줄은 종목이 아니다 (234번)")
+    func bankLedger() {
+        let result = CaptureParser.parse(ledgerLines)
+        #expect(result.accountLine == "가나 1234-567-890123 G")
+        #expect(result.totalMinor == 3_400_000)
+        #expect(result.items.map(\.name) == ["가나청약저축"])
+        #expect(result.items.map(\.valueMinor) == [3_400_000])
+        #expect(result.isBalanced == true)
+    }
+
+    @Test("은행 거래내역 화면 — 머리 없이 아래로 넘긴 장은 아무것도 종목으로 읽지 않는다 (234번)")
+    func bankLedgerScrolled() {
+        let result = CaptureParser.parse(ledgerLines.filter { $0.top > 0.5 })
+        #expect(result.totalMinor == nil)
+        #expect(result.items.isEmpty)
+    }
 }
