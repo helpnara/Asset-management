@@ -36,7 +36,11 @@
 | `bonus.html` · `out/slowrich-shorts-bonus.mp4` | **쇼츠 26편** (11-25, 해마다 성과급 1천만원 30년 뒤 6억 9,761만 · 원래 칸의 부부 국민연금 편은 18편과 겹쳐 바꿈 · 시뮬레이션 탭 매월 적립 손잡이 +83만 · 0초 장면에 물음 · 25편 틀) — 31.5초 · **예약 게시 12-03(목) 06:30** (사용자, 11-25) · `node Tools/promo/render.mjs --page bonus.html --out slowrich-shorts-bonus.mp4` |
 | `pension-lump.html` · `out/slowrich-shorts-pension-lump.mp4` | **쇼츠 27편** (11-28, 55세 퇴직금 2억 한 번에 vs 매달 121만원 20년 · 퇴직소득세 연금 수령 70% · 60% · 7회차 분석 `연금 65세` 틀 · 계획 탭 은퇴 후 소득(끝나는 해 · 물가 연동) · 0초 장면에 물음) — 31.5초 · **예약 게시 12-06(일) 12:00** (사용자, 11-28) · `node Tools/promo/render.mjs --page pension-lump.html --out slowrich-shorts-pension-lump.mp4` |
 | `longevity.html` · `out/slowrich-shorts-longevity.mp4` | **쇼츠 28편** (11-30, 90세 vs 100세 · 자산 9억 월 300만원이면 93세 10개월에 바닥 · 10년 생활비 3.6억 · 국민연금 월 100만원이면 자산에서 2.4억 · 계획 탭 몇 년까지 본다 · 자산 고갈 줄 · 0초 장면에 물음) — 31.5초 · **예약 게시 12-10(목) 06:30** (사용자, 11-30) · `node Tools/promo/render.mjs --page longevity.html --out slowrich-shorts-longevity.mp4` |
+| `inflation-living.html` · `out/slowrich-shorts-inflation-living.mp4` | **쇼츠 29편** (11-30, 생활비 월 300만원 25년 뒤 492만원 · 물가 3%면 628만원 · 목표 9억은 그때 돈 14.8억 · 계획 탭 물가상승률 · 오늘 돈 기준 · 0초 장면에 물음) — 31.5초 · **올릴 것 · 예약 게시 권장 12-13(일) 06:30** · `node Tools/promo/render.mjs --page inflation-living.html --out slowrich-shorts-inflation-living.mp4` |
 | `hub.html` · `out/slowrich-hub-5min.mp4` | **허브 영상** (11-15, 가로 1920×1080 · 4분 45초 · 자막만, 음악은 올릴 때) — 쇼츠마다 `관련 동영상` 으로 잇는 "5분 사용법". **11-15 유튜브에 올림 · 고정 댓글(링크)** · 음악 없음. `render.mjs` 가 `window.SIZE` 로 가로로 찍는다. 제목 · 설명(챕터) · 태그 · 고정 댓글은 youtube-shorts.md 맨 아래 |
+
+> ⚠️ **영상을 넘기기 전에 끝 장면을 뽑아 본다** (2026-11-30 — 27 · 28편 끝 장면이 비어 나갔다). 앞 편 장면을 고쳐 새 편을 만들 때 문구를 바꾸며 닫는 태그를 지우기 쉽다.
+> `ffmpeg -ss 30 -i out/<영상>.mp4 -frames:v 1 end.png` 로 끝 장면 · 메시지 장면(24~25초)을 한 장씩 본다.
 
 ```bash
 node Tools/promo/render.mjs                    # 영상 굽기 (원격 세션에서 몇 분)
