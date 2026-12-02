@@ -16,3 +16,5 @@
    가운데 장 빠짐 — 계좌마다 하나로 묶여 모든 종목 · 금액 · 검산이 맞는지 본다. 묶기 규칙은 `batch.py` —
    **앱의 `Core/CaptureBatch.swift` 를 옮긴 것이라 둘을 같이 고친다.**
 
+8. **은행 · 통장 화면** (234번) — 청약 · 예금 거래내역(`잔액` 줄), 통장 안 모으기(보관함) 거래내역(부호 금액 아래 그 뒤 잔액), 모임통장 첫 화면(`N원 보관중`).
+   가상 캡처는 만들지 않았다 — 규칙은 `parser.py` 의 `ledger_screen` · `pooled_account`, 시험은 Swift `CaptureParserTests` 의 `bankLedger` · `bankLedgerScrolled` · `savingsBoxLedger` · `pooledAccountHome`(지어낸 숫자). 받은 실제 글은 `from_paste.py` 로만 돌렸다.

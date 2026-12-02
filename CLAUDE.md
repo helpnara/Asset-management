@@ -37,7 +37,9 @@ SwiftUI·Core Data는 애초에 Apple 플랫폼 전용이라 Linux Swift로도 �
 GitHub Actions의 macOS 러너에서 빌드·테스트하고, 시뮬레이터 스크린샷을 `screenshots/`에
 되돌려 커밋합니다. 원격 세션에서는 **푸시한 뒤 CI 결과와 그 스크린샷으로 확인**하세요.
 
-- 실패 로그: GitHub MCP 도구 `actions_list` / `get_job_logs`
+- 실패 로그: `gh api` REST — `gh api repos/helpnara/Asset-management/actions/runs?per_page=5` · `.../actions/runs/<id>/jobs` · `.../actions/jobs/<job>/logs`.
+  실행은 `gh api -X POST repos/helpnara/Asset-management/actions/workflows/testflight.yml/dispatches -f ref=<브랜치>`.
+  (12-02 부터 내장 GitHub MCP 도구가 없어졌다 — `gh pr` · `gh run` 같은 GraphQL 명령도 막혀 있어 `gh api` 만 쓴다)
 - 화면 확인: `git pull` 후 `screenshots/*.png` 를 Read
 - 문서·마크다운만 고친 푸시는 CI를 돌리지 않습니다 (`paths-ignore`)
 

@@ -164,7 +164,7 @@ CI 가 시뮬레이터에서 화면마다 앱을 새로 띄워 찍는다. 그 �
 
 | 하고 싶은 것 | 방법 |
 |---|---|
-| CI 결과 보기 | GitHub MCP `actions_list`(`list_workflow_runs`) · `get_job_logs`. public 저장소는 `curl https://api.github.com/repos/<owner>/<repo>/actions/runs/<id>` 도 된다 |
+| CI 결과 보기 | `gh api` REST(`repos/<owner>/<repo>/actions/runs` · `.../jobs/<id>/logs`) — 12-02 부터 내장 GitHub MCP 는 없다(그 전에는 `actions_list` · `get_job_logs`). public 저장소는 `curl https://api.github.com/repos/<owner>/<repo>/actions/runs/<id>` 도 된다 |
 | CI 끝날 때까지 기다리기 | CI 가 스크린샷을 커밋하면 브랜치 끝이 바뀐다 → 배경에서 `git ls-remote` 로 바뀔 때까지 30초 간격 확인. `sleep` 으로 앞을 막지 않는다 |
 | 화면 확인 | `git pull` 뒤 `screenshots/*.png` 를 읽는다 |
 | TestFlight 올리기 | MCP `actions_run_trigger` → `run_workflow`, `testflight.yml`, `ref` = 작업 브랜치, `inputs.notes` = 변경 사항 |
