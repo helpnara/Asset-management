@@ -105,7 +105,7 @@ public struct Diagnosis: Sendable, Hashable, Identifiable {
 public struct LimitAccountInput: Sendable, Hashable {
     public var kind: AccountKind
     public var name: String
-    /// 올해 넣은 금액. 사용자가 직접 적는다 (ADR-0005 — 가져오지 않는다).
+    /// 올해 넣은 금액. **진단은 더 읽지 않는다** (239번 — 손으로 적은 값이 낡아 틀린 금액을 말했다). 옛 판과 맞추려고 남긴다.
     public var contributedThisYear: Money
     /// 연간 한도. 0이면 판단하지 않는다.
     public var annualLimit: Money
@@ -521,68 +521,63 @@ public enum Diagnostics {
     /// 화면에서 바꾼다 (docs/08-feedback.md 47번).
     public static let defaultContributionOrder: [AccountKind] = [.irp, .pensionSavings, .isa]
 
+    /// **채우는 순서와 시기만 말한다 — 금액은 묻지 않는다** (239번, 12-04 사용자: *"올해 납입액을 직접 입력하는 것은
+    /// 무의미한 것이 아닌가"*). 예전에는 계좌마다 손으로 적은 `올해 납입액` 으로 "얼마 남음" 을 셌는데, 넣을 때마다 고치지
+    /// 않으면 숫자가 낡아 진단이 틀린 금액을 자신 있게 말했다(사용자 화면: 150만 원에 멈춰 "1억 425만원 남음").
+    /// 올해 넣은 돈은 증권사 앱이 늘 정확히 보여 준다 — 거기서 보라고 하고, 앱은 **언제 · 어느 순서로** 만 말한다.
+    /// `contributedThisYear` 는 읽지 않는다(저장된 값은 지우지 않는다 — 백업 · 옛 판과 맞게).
     private static func taxAdvantagedOrder(_ input: DiagnosticsInput) -> Diagnosis {
         let tracked = input.limitAccounts
-            .filter { $0.annualLimit.minorUnits > 0 }
-            .sorted { lhs, rhs in
-                let order = input.contributionOrder
-                let l = order.firstIndex(of: lhs.kind) ?? order.count
-                let r = order.firstIndex(of: rhs.kind) ?? order.count
-                return l < r
-            }
-
         guard !tracked.isEmpty else {
             return Diagnosis(kind: .taxAdvantagedOrder, status: .unknown,
-                             headline: "한도 계좌의 연간 한도를 아직 안 넣었습니다",
-                             action: "자산 탭에서 IRP · 연금저축 · ISA 계좌를 열고 올해 납입액과 연간 한도를 적으세요. 세법이 바뀌면 한도도 직접 고칩니다 — 앱이 세법을 따라가지 않습니다.",
+                             headline: "IRP · 연금저축 · ISA 계좌가 아직 없습니다",
+                             action: "자산 탭에서 세제혜택 계좌를 만들면 해마다 채우는 순서와 시기를 알려 드립니다.",
                              progress: nil)
         }
-
-        let totalLimit = tracked.reduce(0) { $0 + $1.annualLimit.minorUnits }
-        let totalPaid = tracked.reduce(0) { $0 + min($1.contributedThisYear.minorUnits, $1.annualLimit.minorUnits) }
-        let filled = totalLimit > 0 ? Double(totalPaid) / Double(totalLimit) : 0
-
-        let next = tracked.first { !$0.isFull }
-        let remaining = Money(minorUnits: totalLimit - totalPaid,
-                              currency: input.netWorth.currency)
-
-        guard let next else {
-            return Diagnosis(
-                kind: .taxAdvantagedOrder,
-                status: .pass,
-                headline: "올해 한도를 모두 채웠습니다",
-                action: "여기서부터는 일반 계좌 차례입니다. 내년 1월에 한도가 새로 열립니다.",
-                progress: 1
-            )
-        }
-
         let monthsLeft = max(12 - monthOfYear + 1, 0)
+        let kinds = fillOrder(tracked, order: input.contributionOrder)
+        let totalLimit = tracked.reduce(0) { $0 + max($1.annualLimit.minorUnits, 0) }
+        let limitText = totalLimit > 0
+            ? " · 한도 합계 \(KoreanAmountFormatter.abbreviated(Money(minorUnits: totalLimit, currency: input.netWorth.currency), suffix: "원"))"
+            : ""
         return Diagnosis(
             kind: .taxAdvantagedOrder,
-            status: taxStatus(tracked, monthsLeft: monthsLeft),
-            headline: "올해 한도 \(percent(filled)) 채움 · \(KoreanAmountFormatter.abbreviated(remaining, suffix: "원")) 남음",
-            action: taxAction(next: next, monthsLeft: monthsLeft),
-            progress: filled
+            status: taxStatus(monthsLeft: monthsLeft),
+            // 순서는 카드 아래 `채우는 순서:` 줄이 이미 보인다 — 제목은 계좌 수와 한도 합계만.
+            headline: "세제혜택 계좌 \(tracked.count)개" + limitText,
+            action: taxAction(kinds: kinds, monthsLeft: monthsLeft),
+            progress: nil
         )
     }
 
-    /// 남은 달이 적을수록 급하다 — 연말에 몰아 넣으려다 놓치는 것이 흔한 실패다. **다만 ISA 만 남았으면 서두르지 않는다**
-    /// (239번): ISA 는 못 채운 납입 한도가 다음 해로 넘어갈 수 있어, 해가 바뀌면 사라지는 연금 계좌(IRP · 연금저축)와 다르다.
-    /// 그래서 `조치` 는 **ISA 가 아닌 계좌**에 남은 한도가 있고 남은 달이 3달 이하일 때만.
-    static func taxStatus(_ tracked: [LimitAccountInput], monthsLeft: Int) -> DiagnosisStatus {
-        let urgent = tracked.contains { !$0.isFull && $0.kind != .isa }
-        return urgent && monthsLeft <= 3 ? .act : .watch
+    /// 가진 계좌 종류만, 사용자가 정한 순서대로.
+    static func fillOrder(_ tracked: [LimitAccountInput], order: [AccountKind]) -> [AccountKind] {
+        let have = Set(tracked.map(\.kind))
+        let ordered = order.filter { have.contains($0) }
+        return ordered + have.subtracting(ordered).sorted { $0.label < $1.label }
     }
 
-    /// 다음 적립 안내. 연금 계좌는 "해가 바뀌면 사라진다", ISA 는 넘어갈 수 있다고 — 계좌 종류마다 맞는 말로 (239번).
+    /// 10 ~ 12월(남은 달 3 이하)에만 `주의` — "올해 것을 챙길 때" 라는 뜻이다. 채웠는지는 모르므로 `조치` 로 몰지 않는다.
+    /// 그 밖의 달은 할 일이 없다(`지킴`).
+    static func taxStatus(monthsLeft: Int) -> DiagnosisStatus {
+        monthsLeft <= 3 ? .watch : .pass
+    }
+
+    /// 연금 계좌는 "해가 바뀌면 사라진다", ISA 는 넘어갈 수 있다고 — 계좌 종류마다 맞는 말로 (239번).
     /// 앱은 세법을 따라가지 않으므로 ISA 쪽은 "가입한 곳의 조건을 확인" 으로 맺는다.
-    static func taxAction(next: LimitAccountInput, monthsLeft: Int) -> String {
-        let name = next.name.isEmpty ? next.kind.label : next.name
-        let head = "다음 적립은 \(name)부터 채우세요 (\(KoreanAmountFormatter.abbreviated(next.remaining, suffix: "원")) 남음)."
-        if next.kind == .isa {
-            return head + " ISA 는 못 채운 납입 한도가 다음 해로 넘어갈 수 있어 연말에 서두르지 않아도 됩니다 — 가입한 곳의 조건을 확인하세요."
+    static func taxAction(kinds: [AccountKind], monthsLeft: Int) -> String {
+        let order = kinds.map(\.label).joined(separator: " → ")
+        guard monthsLeft <= 3 else {
+            return "다음 적립은 \(order) 순서로 채웁니다. 10월부터 연말까지 올해 한도를 채웠는지 다시 챙기라고 알려 드립니다."
         }
-        return head + " 올해가 \(monthsLeft)달 남았고, 못 채운 한도는 해가 바뀌면 사라집니다."
+        var text = "올해가 \(monthsLeft)달 남았습니다. 증권사 앱에서 \(order) 순서로 올해 한도를 채웠는지 확인하세요."
+        if kinds.contains(where: { $0 != .isa }) {
+            text += " IRP · 연금저축은 못 채운 한도가 해가 바뀌면 사라집니다."
+        }
+        if kinds.contains(.isa) {
+            text += " ISA 는 못 채운 납입 한도가 다음 해로 넘어갈 수 있어 서두르지 않아도 됩니다 — 가입한 곳의 조건을 확인하세요."
+        }
+        return text
     }
 
     /// 남은 달 계산에만 쓴다. 입력에 월을 따로 받지 않는다.

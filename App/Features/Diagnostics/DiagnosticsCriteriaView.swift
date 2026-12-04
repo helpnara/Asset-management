@@ -115,10 +115,10 @@ struct DiagnosticsCriteriaView: View {
                 // 그 사이에 `볼 규칙` 일곱 줄이 끼어 맨 아래 것이 외따로 떠 보였고,
                 // 세법 고지도 두 번 적혀 있었다. 하나로 합친다.
                 Section {
-                    // **계좌별 한도 · 납입액 · 남은 금액** (239번, 12-04 사용자: "순서는 설정이 가능한데 금액 설정을 넣는 부분이
-                    // 없는 것 같아"). 금액은 계좌마다 하나라 여기서는 보이고, 누르면 그 계좌 편집이 뜬다.
+                    // **계좌별 연간 한도** (239번, 12-04 사용자: "순서는 설정이 가능한데 금액 설정을 넣는 부분이 없는 것 같아").
+                    // 한도의 원본은 계좌 하나라 여기서는 보이고, 누르면 그 계좌 편집이 뜬다. 납입액은 받지 않는다(같은 239번).
                     if limitAccounts.isEmpty {
-                        Text("IRP · 연금저축 · ISA 계좌가 아직 없습니다. 자산 탭에서 계좌를 만들면 여기에 한도와 납입액이 보입니다.")
+                        Text("IRP · 연금저축 · ISA 계좌가 아직 없습니다. 자산 탭에서 계좌를 만들면 여기에 연간 한도가 보입니다.")
                             .font(.scaled(12))
                             .foregroundStyle(Color.muted)
                     } else {
@@ -148,7 +148,7 @@ struct DiagnosticsCriteriaView: View {
                     Text("세제혜택 계좌")
                 } footer: {
                     Text(plan.enabledDiagnoses.contains(.taxAdvantagedOrder)
-                         ? "계좌 줄을 누르면 그 계좌의 올해 납입액 · 연간 한도를 고칩니다. 아래는 끌어서 채우는 순서를 바꿉니다 — 진단이 \"다음 적립은 어디로\" 를 이 순서로 답합니다. 이 앱은 세법을 따라가지 않습니다 — 연금저축 · IRP 를 합쳐 적용되는 한도처럼 계좌끼리 묶인 한도는 계좌마다 나눠 적으세요."
+                         ? "계좌 줄을 누르면 그 계좌의 연간 한도를 고칩니다. 아래는 끌어서 채우는 순서를 바꿉니다 — 진단이 10월부터 연말까지 이 순서로 챙기라고 알립니다. 올해 얼마 넣었는지는 적지 않습니다 — 증권사 앱에서 보세요. 이 앱은 세법을 따라가지 않습니다 — 한도가 바뀌면 직접 고치세요."
                          : "이 앱은 세법을 따라가지 않습니다. 한도가 바뀌면 직접 고치세요 — 앱에 숫자를 박아 두면 세법이 바뀐 뒤 조용히 틀린 조언을 하게 됩니다.")
                 }
                 // **어떤 규칙을 볼지도 사용자가 정한다** (docs/08-feedback.md 47번).
@@ -189,29 +189,20 @@ struct DiagnosticsCriteriaView: View {
         }
     }
 
-    /// 한도 계좌 한 줄 — `아빠 · IRP` / `275만원 남음`, 오른쪽 `납입 25만 / 한도 300만`. 고칠 수 있으면 누르면 계좌 편집.
+    /// 한도 계좌 한 줄 — `아빠 · IRP` · 오른쪽 `한도 300만원`. 고칠 수 있으면 누르면 계좌 편집 (239번).
+    /// 납입액은 보이지 않는다 — 진단이 더 읽지 않는다(증권사 앱에서 본다).
     @ViewBuilder
     private func limitRow(_ account: Account) -> some View {
-        let year = Calendar.app.component(.year, from: .now)
-        let paid = account.contributedMinor(in: year)
         let limit = account.annualLimitMinor
         let label = [account.owner?.name, account.name.isEmpty ? account.kind.label : account.name]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         let content = HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(label)
-                    .foregroundStyle(Color.ink)
-                Text(limit > 0
-                     ? (paid >= limit ? "다 채움" : "\(Won.abbreviated(Money(minorUnits: limit - paid, currency: .krw), suffix: "원")) 남음")
-                     : "연간 한도를 아직 안 넣었습니다")
-                    .font(.scaled(11.5))
-                    .foregroundStyle(limit > 0 ? Color.muted : Color.caution)
-            }
+            Text(label)
+                .foregroundStyle(Color.ink)
             Spacer(minLength: 8)
-            Text("납입 \(Won.abbreviated(Money(minorUnits: paid, currency: .krw), suffix: "원")) / 한도 \(Won.abbreviated(Money(minorUnits: limit, currency: .krw), suffix: "원"))")
-                .font(.figure(12))
+            Text(limit > 0 ? "한도 \(Won.abbreviated(Money(minorUnits: limit, currency: .krw), suffix: "원"))" : "한도 안 넣음")
+                .font(.figure(12.5))
                 .foregroundStyle(Color.muted)
-                .multilineTextAlignment(.trailing)
             if environment.mayEdit(account.owner) {
                 Image(systemName: "chevron.right")
                     .font(.scaled(11, weight: .semibold))

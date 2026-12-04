@@ -236,67 +236,50 @@ struct DiagnosticsTests {
                           contributedThisYear: won(paid), annualLimit: won(limit))
     }
 
-    @Test("한도를 다 채우면 지킴")
-    func limitsFilled() {
-        let result = Diagnostics.run(input(accounts: [
-            account(.irp, paid: 3_000_000, limit: 3_000_000),
-            account(.pensionSavings, paid: 6_000_000, limit: 6_000_000)
-        ]))
-        #expect(result.diagnosis(.taxAdvantagedOrder)?.status == .pass)
-        #expect(result.diagnosis(.taxAdvantagedOrder)?.progress == 1)
-    }
-
-    @Test("한도를 안 넣으면 판단하지 않는다 — 앱이 세법을 따라가지 않는다")
+    @Test("세제혜택 계좌가 없으면 입력 필요 (239번)")
     func limitsUnknown() {
         #expect(Diagnostics.run(input()).diagnosis(.taxAdvantagedOrder)?.status == .unknown)
-        // 한도가 0인 계좌만 있어도 마찬가지다.
-        #expect(Diagnostics.run(input(accounts: [account(.isa, paid: 0, limit: 0)]))
-                .diagnosis(.taxAdvantagedOrder)?.status == .unknown)
     }
 
-    @Test("남은 한도가 있으면 우선순위가 앞선 계좌부터 지목한다")
-    func limitsPointToFirstUnfilled() throws {
-        // 사용자가 정한 순서는 IRP → 연금저축 → ISA.
-        // 입력 순서를 뒤집어 넣어도 IRP 를 먼저 지목해야 한다.
-        let result = Diagnostics.run(input(accounts: [
+    @Test("납입액은 읽지 않는다 — 순서 · 시기 · 한도 합계만 (239번)")
+    func limitsIgnorePaid() throws {
+        // 입력 순서를 뒤집어 넣어도 사용자가 정한 순서(IRP → 연금저축 → ISA)로 말한다.
+        let accounts = [
             account(.isa, paid: 0, limit: 20_000_000),
-            account(.pensionSavings, paid: 0, limit: 6_000_000),
+            account(.pensionSavings, paid: 6_000_000, limit: 6_000_000),
             account(.irp, paid: 1_000_000, limit: 3_000_000)
-        ]))
-        let diagnosis = try #require(result.diagnosis(.taxAdvantagedOrder))
-        #expect(diagnosis.action.contains("IRP"))
-        #expect(diagnosis.status != .pass)
+        ]
+        let diagnosis = try #require(Diagnostics.run(input(accounts: accounts)).diagnosis(.taxAdvantagedOrder))
+        // 한도 합계 2,000만 + 600만 + 300만 = 2,900만. 남은 금액(납입액에서 셈)은 말하지 않는다.
+        #expect(diagnosis.headline == "세제혜택 계좌 3개 · 한도 합계 2,900만원")
+        #expect(diagnosis.action.contains("IRP → 연금저축 → ISA"))
+        #expect(!diagnosis.headline.contains("남음"))
+        #expect(!diagnosis.action.contains("남음"))
+        #expect(diagnosis.progress == nil)
+        // 납입액을 바꿔도 결과가 같다.
+        let paidDifferently = accounts.map { account($0.kind, paid: 0, limit: $0.annualLimit.minorUnits) }
+        let other = try #require(Diagnostics.run(input(accounts: paidDifferently)).diagnosis(.taxAdvantagedOrder))
+        #expect(other.headline == diagnosis.headline)
+        #expect(other.action == diagnosis.action)
     }
 
-    @Test("채운 비율은 한도를 넘겨 넣어도 100%를 넘지 않는다")
-    func limitsOverpaidIsCapped() {
-        // 한도 초과분까지 세면 "120% 채움" 같은 문장이 나온다.
-        let result = Diagnostics.run(input(accounts: [
-            account(.irp, paid: 5_000_000, limit: 3_000_000)
-        ]))
-        #expect(result.diagnosis(.taxAdvantagedOrder)?.progress == 1)
-        #expect(result.diagnosis(.taxAdvantagedOrder)?.status == .pass)
-    }
-
-    @Test("ISA 만 남았으면 연말이어도 조치가 아니다 · 문구가 계좌 종류에 맞다 (239번)")
-    func limitsISAIsNotUrgent() {
-        let pensionLeft = [account(.irp, paid: 1_000_000, limit: 3_000_000),
-                           account(.isa, paid: 0, limit: 20_000_000)]
-        let onlyISA = [account(.irp, paid: 3_000_000, limit: 3_000_000),
-                       account(.isa, paid: 0, limit: 20_000_000)]
-        // 남은 달 3 이하(10 ~ 12월)
-        #expect(Diagnostics.taxStatus(pensionLeft, monthsLeft: 1) == .act)
-        #expect(Diagnostics.taxStatus(onlyISA, monthsLeft: 1) == .watch)
-        // 남은 달이 넉넉하면 둘 다 주의
-        #expect(Diagnostics.taxStatus(pensionLeft, monthsLeft: 6) == .watch)
-        // 문구
-        let irp = Diagnostics.taxAction(next: pensionLeft[0], monthsLeft: 1)
-        #expect(irp.contains("IRP부터 채우세요 (200만원 남음)"))
-        #expect(irp.contains("해가 바뀌면 사라집니다"))
-        let isa = Diagnostics.taxAction(next: onlyISA[1], monthsLeft: 1)
-        #expect(isa.contains("ISA부터 채우세요 (2,000만원 남음)"))
-        #expect(isa.contains("다음 해로 넘어갈 수 있어"))
-        #expect(!isa.contains("사라집니다"))
+    @Test("10 ~ 12월에만 주의, 그 밖은 지킴 · 문구가 계좌 종류에 맞다 (239번)")
+    func limitsSeasonAndWording() {
+        #expect(Diagnostics.taxStatus(monthsLeft: 3) == .watch)
+        #expect(Diagnostics.taxStatus(monthsLeft: 1) == .watch)
+        #expect(Diagnostics.taxStatus(monthsLeft: 4) == .pass)
+        let both = Diagnostics.taxAction(kinds: [.irp, .pensionSavings, .isa], monthsLeft: 1)
+        #expect(both.hasPrefix("올해가 1달 남았습니다. 증권사 앱에서 IRP → 연금저축 → ISA 순서로"))
+        #expect(both.contains("해가 바뀌면 사라집니다"))
+        #expect(both.contains("다음 해로 넘어갈 수 있어"))
+        let isaOnly = Diagnostics.taxAction(kinds: [.isa], monthsLeft: 1)
+        #expect(!isaOnly.contains("사라집니다"))
+        #expect(isaOnly.contains("다음 해로 넘어갈 수 있어"))
+        let early = Diagnostics.taxAction(kinds: [.irp], monthsLeft: 8)
+        #expect(early.hasPrefix("다음 적립은 IRP 순서로 채웁니다."))
+        // 한도를 0 으로 둔 계좌도 순서에는 든다 — 한도는 이제 판단에 필요 없다.
+        #expect(Diagnostics.fillOrder([account(.isa, paid: 0, limit: 0), account(.irp, paid: 0, limit: 0)],
+                                      order: Diagnostics.defaultContributionOrder) == [.irp, .isa])
     }
 
     // MARK: - 6) 선저축

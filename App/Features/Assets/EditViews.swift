@@ -338,12 +338,13 @@ struct AccountEditView: View {
                 // 채워야 할 것이 있는 것처럼 읽힌다.
                 if account.kind.hasContributionLimit {
                     Section {
-                        MoneyField(title: "올해 납입액", minorUnits: thisYearContribution)
+                        // **`올해 납입액` 칸은 뺐다** (239번, 12-04 사용자: "직접 입력하는 것은 무의미"). 넣을 때마다 고치지
+                        // 않으면 낡아 진단이 틀린 금액을 말했다. 올해 넣은 돈은 증권사 앱에서 본다. 저장된 값은 지우지 않는다.
                         MoneyField(title: "연간 한도", minorUnits: $account.annualLimitMinor)
                     } header: {
                         Text("연간 한도")
                     } footer: {
-                        Text("자산 진단이 이 두 값으로 \"어느 계좌부터 채울지\"를 판단합니다. 이 앱은 세법을 따라가지 않습니다 — 한도는 직접 확인해서 넣고, 바뀌면 직접 고치세요. 해가 바뀌면 지난해 납입액은 0 으로 셉니다 — 올해 넣은 만큼 다시 적으세요.\(lastYearNote)")
+                        Text("자산 진단의 한도 합계에 씁니다. 올해 얼마 넣었는지는 적지 않습니다 — 증권사 앱이 늘 정확히 보여 줍니다. 자산 진단이 10월부터 연말까지 채우는 순서대로 챙기라고 알려 드립니다. 이 앱은 세법을 따라가지 않습니다 — 한도가 바뀌면 직접 고치세요.")
                     }
                 }
 
