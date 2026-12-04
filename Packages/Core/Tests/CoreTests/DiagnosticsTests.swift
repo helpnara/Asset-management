@@ -278,6 +278,27 @@ struct DiagnosticsTests {
         #expect(result.diagnosis(.taxAdvantagedOrder)?.status == .pass)
     }
 
+    @Test("ISA 만 남았으면 연말이어도 조치가 아니다 · 문구가 계좌 종류에 맞다 (239번)")
+    func limitsISAIsNotUrgent() {
+        let pensionLeft = [account(.irp, paid: 1_000_000, limit: 3_000_000),
+                           account(.isa, paid: 0, limit: 20_000_000)]
+        let onlyISA = [account(.irp, paid: 3_000_000, limit: 3_000_000),
+                       account(.isa, paid: 0, limit: 20_000_000)]
+        // 남은 달 3 이하(10 ~ 12월)
+        #expect(Diagnostics.taxStatus(pensionLeft, monthsLeft: 1) == .act)
+        #expect(Diagnostics.taxStatus(onlyISA, monthsLeft: 1) == .watch)
+        // 남은 달이 넉넉하면 둘 다 주의
+        #expect(Diagnostics.taxStatus(pensionLeft, monthsLeft: 6) == .watch)
+        // 문구
+        let irp = Diagnostics.taxAction(next: pensionLeft[0], monthsLeft: 1)
+        #expect(irp.contains("IRP부터 채우세요 (200만원 남음)"))
+        #expect(irp.contains("해가 바뀌면 사라집니다"))
+        let isa = Diagnostics.taxAction(next: onlyISA[1], monthsLeft: 1)
+        #expect(isa.contains("ISA부터 채우세요 (2,000만원 남음)"))
+        #expect(isa.contains("다음 해로 넘어갈 수 있어"))
+        #expect(!isa.contains("사라집니다"))
+    }
+
     // MARK: - 6) 선저축
 
     @Test("저축률은 기준의 80%를 경계로 주의와 조치를 가른다")

@@ -14,6 +14,16 @@ struct DiagnosticsCriteriaView: View {
     /// `NavigationLink` 는 시트 안 `Form` 에서 눌러도 안 열렸다 (빌드 97 8번).
     /// `isPresented` 대신 `item` (docs/24 — iOS 27 SDK 빌드에서 `isPresented` 가 밀어 넣지 못했다).
     @State private var allocationRoute: FamilyAllocationRoute?
+    /// 한도 계좌 줄을 누르면 그 계좌 편집을 이 시트 위에 띄운다 (239번). 한도 · 납입액의 원본은 계좌 하나다 —
+    /// 여기서 따로 적는 칸을 만들지 않고 찾아가는 길만 낸다(171번 미국 목표와 같은 규칙).
+    @State private var editingAccount: Account?
+    @Fetched(sort: \Member.sortIndex) private var members: [Member]
+    @Environment(\.self) private var environment
+
+    /// 가족의 한도 계좌(IRP · 연금저축 · ISA) — 구성원 순서 · 계좌 순서대로, 보관한 계좌는 빼고.
+    private var limitAccounts: [Account] {
+        members.flatMap(\.sortedAccounts).filter { $0.kind.hasContributionLimit && !$0.isArchived }
+    }
 
     var body: some View {
         NavigationStack {
@@ -105,9 +115,17 @@ struct DiagnosticsCriteriaView: View {
                 // 그 사이에 `볼 규칙` 일곱 줄이 끼어 맨 아래 것이 외따로 떠 보였고,
                 // 세법 고지도 두 번 적혀 있었다. 하나로 합친다.
                 Section {
-                    Text("계좌별 연간 한도와 올해 납입액은 자산 탭에서 계좌를 열어 넣습니다. IRP · 연금저축 · ISA 계좌에만 나타납니다.")
-                        .font(.scaled(12))
-                        .foregroundStyle(Color.muted)
+                    // **계좌별 한도 · 납입액 · 남은 금액** (239번, 12-04 사용자: "순서는 설정이 가능한데 금액 설정을 넣는 부분이
+                    // 없는 것 같아"). 금액은 계좌마다 하나라 여기서는 보이고, 누르면 그 계좌 편집이 뜬다.
+                    if limitAccounts.isEmpty {
+                        Text("IRP · 연금저축 · ISA 계좌가 아직 없습니다. 자산 탭에서 계좌를 만들면 여기에 한도와 납입액이 보입니다.")
+                            .font(.scaled(12))
+                            .foregroundStyle(Color.muted)
+                    } else {
+                        ForEach(limitAccounts) { account in
+                            limitRow(account)
+                        }
+                    }
                     // 채우는 순서. 예전에는 상수였고 주석에 "설정에서 고칠 수
                     // 있어야 한다" 고 적혀 있었다 (47번). 진단을 끄면 함께 숨는다.
                     if plan.enabledDiagnoses.contains(.taxAdvantagedOrder) {
@@ -130,7 +148,7 @@ struct DiagnosticsCriteriaView: View {
                     Text("세제혜택 계좌")
                 } footer: {
                     Text(plan.enabledDiagnoses.contains(.taxAdvantagedOrder)
-                         ? "끌어서 채우는 순서를 바꿉니다. 진단이 \"다음 적립은 어디로\" 를 이 순서로 답합니다. 이 앱은 세법을 따라가지 않습니다 — 한도도 순서도 바뀌면 직접 고치세요."
+                         ? "계좌 줄을 누르면 그 계좌의 올해 납입액 · 연간 한도를 고칩니다. 아래는 끌어서 채우는 순서를 바꿉니다 — 진단이 \"다음 적립은 어디로\" 를 이 순서로 답합니다. 이 앱은 세법을 따라가지 않습니다 — 연금저축 · IRP 를 합쳐 적용되는 한도처럼 계좌끼리 묶인 한도는 계좌마다 나눠 적으세요."
                          : "이 앱은 세법을 따라가지 않습니다. 한도가 바뀌면 직접 고치세요 — 앱에 숫자를 박아 두면 세법이 바뀐 뒤 조용히 틀린 조언을 하게 됩니다.")
                 }
                 // **어떤 규칙을 볼지도 사용자가 정한다** (docs/08-feedback.md 47번).
@@ -157,6 +175,9 @@ struct DiagnosticsCriteriaView: View {
             .readableWidth()
             .navigationTitle("진단 기준")
             .navigationDestination(item: $allocationRoute) { _ in FamilyAllocationView() }
+            .sheet(item: $editingAccount) { account in
+                AccountEditView(account: account, isNew: false).saveFailureBand()
+            }
             .navigationBarTitleDisplayMode(.inline)
             // 금액 칸의 `만 · 억 · 완료` 띠 (152번 3-1).
             .moneyKeyboardBar()
@@ -165,6 +186,43 @@ struct DiagnosticsCriteriaView: View {
                     Button("완료") { dismiss() }.fontWeight(.semibold)
                 }
             }
+        }
+    }
+
+    /// 한도 계좌 한 줄 — `아빠 · IRP` / `275만원 남음`, 오른쪽 `납입 25만 / 한도 300만`. 고칠 수 있으면 누르면 계좌 편집.
+    @ViewBuilder
+    private func limitRow(_ account: Account) -> some View {
+        let year = Calendar.app.component(.year, from: .now)
+        let paid = account.contributedMinor(in: year)
+        let limit = account.annualLimitMinor
+        let label = [account.owner?.name, account.name.isEmpty ? account.kind.label : account.name]
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        let content = HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label)
+                    .foregroundStyle(Color.ink)
+                Text(limit > 0
+                     ? (paid >= limit ? "다 채움" : "\(Won.abbreviated(Money(minorUnits: limit - paid, currency: .krw), suffix: "원")) 남음")
+                     : "연간 한도를 아직 안 넣었습니다")
+                    .font(.scaled(11.5))
+                    .foregroundStyle(limit > 0 ? Color.muted : Color.caution)
+            }
+            Spacer(minLength: 8)
+            Text("납입 \(Won.abbreviated(Money(minorUnits: paid, currency: .krw), suffix: "원")) / 한도 \(Won.abbreviated(Money(minorUnits: limit, currency: .krw), suffix: "원"))")
+                .font(.figure(12))
+                .foregroundStyle(Color.muted)
+                .multilineTextAlignment(.trailing)
+            if environment.mayEdit(account.owner) {
+                Image(systemName: "chevron.right")
+                    .font(.scaled(11, weight: .semibold))
+                    .foregroundStyle(Color.faint)
+            }
+        }
+        if environment.mayEdit(account.owner) {
+            Button { editingAccount = account } label: { content }
+                .buttonStyle(.plain)
+        } else {
+            content
         }
     }
 

@@ -556,17 +556,33 @@ public enum Diagnostics {
             )
         }
 
-        // 남은 달이 적을수록 급하다. 연말에 몰아 넣으려다 놓치는 것이 흔한 실패다.
         let monthsLeft = max(12 - monthOfYear + 1, 0)
-        let status: DiagnosisStatus = monthsLeft <= 3 ? .act : .watch
-
         return Diagnosis(
             kind: .taxAdvantagedOrder,
-            status: status,
+            status: taxStatus(tracked, monthsLeft: monthsLeft),
             headline: "올해 한도 \(percent(filled)) 채움 · \(KoreanAmountFormatter.abbreviated(remaining, suffix: "원")) 남음",
-            action: "다음 적립은 \(next.name.isEmpty ? next.kind.label : next.name)부터 채우세요 (\(KoreanAmountFormatter.abbreviated(next.remaining, suffix: "원")) 남음). 올해가 \(monthsLeft)달 남았고, 못 채운 한도는 해가 바뀌면 사라집니다.",
+            action: taxAction(next: next, monthsLeft: monthsLeft),
             progress: filled
         )
+    }
+
+    /// 남은 달이 적을수록 급하다 — 연말에 몰아 넣으려다 놓치는 것이 흔한 실패다. **다만 ISA 만 남았으면 서두르지 않는다**
+    /// (239번): ISA 는 못 채운 납입 한도가 다음 해로 넘어갈 수 있어, 해가 바뀌면 사라지는 연금 계좌(IRP · 연금저축)와 다르다.
+    /// 그래서 `조치` 는 **ISA 가 아닌 계좌**에 남은 한도가 있고 남은 달이 3달 이하일 때만.
+    static func taxStatus(_ tracked: [LimitAccountInput], monthsLeft: Int) -> DiagnosisStatus {
+        let urgent = tracked.contains { !$0.isFull && $0.kind != .isa }
+        return urgent && monthsLeft <= 3 ? .act : .watch
+    }
+
+    /// 다음 적립 안내. 연금 계좌는 "해가 바뀌면 사라진다", ISA 는 넘어갈 수 있다고 — 계좌 종류마다 맞는 말로 (239번).
+    /// 앱은 세법을 따라가지 않으므로 ISA 쪽은 "가입한 곳의 조건을 확인" 으로 맺는다.
+    static func taxAction(next: LimitAccountInput, monthsLeft: Int) -> String {
+        let name = next.name.isEmpty ? next.kind.label : next.name
+        let head = "다음 적립은 \(name)부터 채우세요 (\(KoreanAmountFormatter.abbreviated(next.remaining, suffix: "원")) 남음)."
+        if next.kind == .isa {
+            return head + " ISA 는 못 채운 납입 한도가 다음 해로 넘어갈 수 있어 연말에 서두르지 않아도 됩니다 — 가입한 곳의 조건을 확인하세요."
+        }
+        return head + " 올해가 \(monthsLeft)달 남았고, 못 채운 한도는 해가 바뀌면 사라집니다."
     }
 
     /// 남은 달 계산에만 쓴다. 입력에 월을 따로 받지 않는다.
