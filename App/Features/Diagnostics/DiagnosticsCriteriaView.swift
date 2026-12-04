@@ -46,12 +46,21 @@ struct DiagnosticsCriteriaView: View {
                 }
 
                 Section {
-                    MoneyField(title: "세후 월 소득", minorUnits: $plan.monthlyIncomeMinor)
+                    // **읽기 전용 합계** (240번, 12-04 사용자: "가족 합계칸은 … 합을 보여주기만 하고 입력방법을 아래에 안내").
+                    // 원본은 구성원마다의 `월 소득` 이다 — 정하는 자리를 하나로(171 · 239 와 같은 규칙).
+                    HStack {
+                        Text("가족 월 소득")
+                            .foregroundStyle(Color.ink)
+                        Spacer()
+                        Text(familyIncome > 0 ? Won.abbreviated(Money(minorUnits: familyIncome, currency: .krw), suffix: "원") : "없음")
+                            .font(.figure(13))
+                            .foregroundStyle(Color.muted)
+                    }
                     percentRow("최소 저축률", $plan.savingsFloorBP, range: 0...5_000, step: 100)
                 } header: {
                     Text("선저축")
                 } footer: {
-                    Text("구성원 편집에 월급·기타 수입을 적은 사람이 하나라도 있으면 그 합계를 쓰고 이 칸은 무시합니다. 아무도 안 적었을 때만 이 한 칸을 씁니다. 저축률 계산에만 쓰고 다른 화면에는 나오지 않습니다.")
+                    Text(incomeFooter)
                 }
 
                 Section {
@@ -187,6 +196,26 @@ struct DiagnosticsCriteriaView: View {
                 }
             }
         }
+    }
+
+    /// 가족 월 소득 — 진단 · 궤적이 쓰는 것과 같은 셈(`Plan.familyMonthlyIncomeMinor`).
+    private var familyIncome: Int { plan.familyMonthlyIncomeMinor(members) }
+
+    /// 누가 얼마인지와 적는 곳 (240번). 구성원 소득이 하나도 없고 예전에 이 화면 칸에 적은 값이 있으면 그 값을 쓰고 있다고 밝힌다.
+    private var incomeFooter: String {
+        let howTo = "구성원마다 자산 탭 → 구성원 줄의 편집 → 월 소득에서 적습니다."
+        let parts = members.compactMap { member -> String? in
+            let income = member.monthlySalaryMinor + member.otherIncomeMinor
+            guard income > 0 else { return nil }
+            return "\(member.name.isEmpty ? "이름 없음" : member.name) \(Won.abbreviated(Money(minorUnits: income, currency: .krw), suffix: "원"))"
+        }
+        if !parts.isEmpty {
+            return parts.joined(separator: " · ") + ". " + howTo + " 이 합계가 선저축 비율 진단과 궤적에 쓰입니다."
+        }
+        if plan.monthlyIncomeMinor > 0 {
+            return "예전에 이 화면에 적은 값을 쓰고 있습니다. " + howTo + " 한 사람이라도 적으면 그 합계로 바뀝니다."
+        }
+        return "아직 아무도 적지 않았습니다. " + howTo
     }
 
     /// 한도 계좌 한 줄 — `아빠 · IRP` · 오른쪽 `한도 300만원`. 고칠 수 있으면 누르면 계좌 편집 (239번).

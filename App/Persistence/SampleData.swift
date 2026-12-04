@@ -56,6 +56,9 @@ enum SampleData {
                          taxResidency: .korea, colorIndex: 0, sortIndex: 0)
         let mom = Member(context: context, name: "엄마", roleNote: "미국 시민권자", birthYear: 1986, birthMonth: 7,
                          taxResidency: .usa, colorIndex: 1, sortIndex: 1)
+        // 월 소득은 구성원마다 (240번) — 합계 900만은 예전 계획 한 칸과 같은 값이라 진단 숫자가 그대로다. 예시 수치.
+        dad.monthlySalaryMinor = 5_500_000
+        mom.monthlySalaryMinor = 3_500_000
         let son = Member(context: context, name: "아들", roleNote: "2022년생", birthYear: 2022, birthMonth: 5,
                          taxResidency: .usa, colorIndex: 2, sortIndex: 2)
         let daughter = Member(context: context, name: "딸", roleNote: "2023년생", birthYear: 2023, birthMonth: 9,
