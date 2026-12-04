@@ -162,12 +162,17 @@ App Store Connect → 앱 → 왼쪽 메뉴 **App Store → 앱이 수집하는 
 `App/Assets.xcassets/AppIcon.appiconset/icon-1024.png` 에 넣습니다.
 
 ```bash
-pip install pillow
+pip install pillow numpy
+python3 Tools/icon3d.py           # 입체 원본 그리기 (2026-12-04 부터)
 python3 Tools/make-icon.py        # 원본 → 아이콘
 python3 Tools/preview-icon.py     # 실제 크기(180·120·60px)로 확인
 ```
 
 아이콘을 바꾸려면 `Tools/icon-source.png` 를 갈아 끼우고 다시 돌립니다.
+
+**2026-12-04 입체판 (235번).** 같은 그림(크림 바탕 · 새싹 · 동전 셋)을 입체로 다시 그렸다 — 둥근 경사 · 왼쪽 위 빛 · 반사광 · 그림자.
+이제 원본도 스크립트가 그린다: `python3 Tools/icon3d.py` 가 `icon-source.png` 를 그리고 `make-icon.py` 가 굽는다(pillow · numpy).
+느린 여백 · 느린 인연도 같은 스크립트를 쓴다(새싹이 셋에 공통) — 고치면 세 저장소에 함께 복사한다. 평면 원본은 `Tools/icon-archive/2026-10-19-flat-source.png`.
 
 **2026-10-19 새 아이콘 (202번).** 크림색 바탕의 새싹 · 동전 그림(글자 없음)을 `icon-source.png` 로 갈아 끼웠다.
 `make-icon.py` 는 네 귀퉁이가 흰색(250 이상)일 때만 여백을 자르므로 이 그림은 그대로 구워진다. 아래 두 단계는 **옛 아이콘**의 기록이고,
