@@ -17,7 +17,7 @@
 | TestFlight | 마지막 빌드 **171** = 1.0.24 (11-30 00:09, 234 은행 · 통장 거래내역 · 모임통장 캡처) — **2027-02-28 만료**. 그 전에 새 빌드가 하나 있어야 가족 폰 앱이 계속 열린다 | [05](05-roadmap.md) 출시 일정 `TestFlight 빌드 만료` |
 | 데이터 모델 | **3판**(`Account.captureKey` · `Holding.captureName`). CloudKit Production 반영 끝(11-21) — 할 일 없음 | [18](18-stage5-foundation.md) · `Tools/coredata/migration-baselines.txt` 맨 위 `7071c0c`(1.0.24) |
 | 열린 확인 | 없음 — 아이 폰은 1.0.22(11-25) · 1.0.23 · 1.0.24(11-30) 확인 완료. 다음 판이 공개되면 아이 폰에서 `더보기` 맨 아래 `버전` · `현황판` 맨 위 가족 총자산이 부모 폰과 같음을 다시 본다 | [08](08-feedback.md) 맨 아래 |
-| 다음 피드백 번호 | **235** (233 운용 원칙 · 234 은행 · 통장 캡처는 닫음) · 캡처 예외는 계속 모은다 · 다음 판 **1.0.25** · `project.yml` 의 `MARKETING_VERSION` 은 `1.0.25` (12-04 235 아이콘 착수 때 올림) | [08](08-feedback.md) |
+| 다음 피드백 번호 | **239** (235 아이콘 · 236 ~ 238 은 1.0.25 착수 · 233 · 234 는 닫음) · 캡처 예외는 계속 모은다 · 다음 판 **1.0.25** · `project.yml` 의 `MARKETING_VERSION` 은 `1.0.25` (12-04 235 아이콘 착수 때 올림) | [08](08-feedback.md) |
 | 작업 브랜치 | `claude/iphone-asset-management-design-7aafjc` (기본 브랜치가 아니다 — 모든 작업 · CI · 배포가 이 브랜치) | |
 | CI | 마지막 CI 374 전부 초록(11-29 23:52) | GitHub Actions `iOS 빌드 · 테스트 · 스크린샷` |
 

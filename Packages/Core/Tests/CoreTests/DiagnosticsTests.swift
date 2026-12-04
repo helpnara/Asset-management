@@ -205,6 +205,30 @@ struct DiagnosticsTests {
                 .diagnosis(.countryMix)?.status == .pass)
     }
 
+    @Test("국가 배분 — 옮길 금액 · 적립으로 채울 금액 · 개월 수 (238번)")
+    func countryMixRebalanceAmounts() throws {
+        // 기댓값은 파이썬 Decimal(은행가 반올림)로 따로 셈했다.
+        // 미국 2억 7,020만 / 투자자산 7억, 목표 60%: 옮기면 4.2억 − 2.702억 = 1억 4,980만,
+        // 적립만으로는 1.498억 ÷ 0.4 = 3억 7,450만 → 월 200만이면 188개월(10년 넘음).
+        let under = try #require(Diagnostics.run(input(us: 270_200_000, kr: 429_800_000)).diagnosis(.countryMix))
+        #expect(under.action.contains("미국 쪽으로 약 1억 4,980만원을 옮기면 맞습니다."))
+        #expect(under.action.contains("적립을 미국 쪽에만 넣어 맞추려면 약 3억 7,450만원"))
+        #expect(under.action.contains("10년이 넘게"))
+        // 미국 4억 6,900만(67%): 줄일 것 4,900만, 적립만으로는 4.69억 ÷ 0.6 − 7억 = 8,166만 6,667원 → 41개월.
+        let over = try #require(Diagnostics.run(input(us: 469_000_000, kr: 231_000_000)).diagnosis(.countryMix))
+        #expect(over.status == .watch)
+        #expect(over.action.contains("미국 쪽에서 약 4,900만원을 줄이면 맞습니다."))
+        #expect(over.action.contains("미국 밖(한국 등)에만 넣어 맞추려면 약 8,166만원"))
+        #expect(over.action.contains("월 적립 200만원이면 약 41개월입니다."))
+        // 목표 안(지킴)이면 금액을 말하지 않는다.
+        let pass = try #require(Diagnostics.run(input(us: 420_000_000, kr: 280_000_000)).diagnosis(.countryMix))
+        #expect(!pass.action.contains("옮기면"))
+        // 월 적립이 0 이면 개월 수 없이.
+        let noMonthly = try #require(Diagnostics.run(input(us: 270_200_000, kr: 429_800_000, monthlyContribution: 0))
+            .diagnosis(.countryMix))
+        #expect(noMonthly.action.hasSuffix("약 3억 7,450만원입니다."))
+    }
+
     // MARK: - 4) 세제혜택 계좌
 
     private func account(_ kind: AccountKind, paid: Int, limit: Int) -> LimitAccountInput {

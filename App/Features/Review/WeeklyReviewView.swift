@@ -100,6 +100,23 @@ struct WeeklyReviewView: View {
         }
     }
 
+    /// **"월 1회로 바꿀까요?" 를 `그대로 두기` 한 종목** (237번) — 이 기기에서는 다시 묻지 않는다.
+    /// 자료가 아니라 이 기기의 편의라 UserDefaults 면 된다(`VisitedStore` 와 같은 까닭).
+    private enum MonthlyHintStore {
+        static let key = "review.monthlyHint.dismissed"
+        static var dismissed: Set<UUID> {
+            Set((UserDefaults.standard.stringArray(forKey: key) ?? []).compactMap(UUID.init(uuidString:)))
+        }
+        static func dismiss(_ id: UUID) {
+            UserDefaults.standard.set(dismissed.union([id]).map(\.uuidString).sorted(), forKey: key)
+        }
+    }
+
+    /// 지금 줄이 "월 1회로 바꿀까요?" 를 물을 종목이면 그 id (237번). 커서가 옮겨 올 때 한 번 잰다.
+    @State private var monthlyHintID: UUID?
+    /// 이 점검에서 `월 1회로` 를 누른 종목 — 바꿨다는 한 줄을 남긴다.
+    @State private var madeMonthly: Set<UUID> = []
+
     /// `고정` 은 큐에서 빼고, `월 1회` 는 그 달에 이미 적었으면 뺀다 (92번).
     /// 열린 뒤에는 열 때 정한 큐를 지킨다 (105번).
     private func queue(for member: Member) -> [Holding] {
@@ -129,7 +146,7 @@ struct WeeklyReviewView: View {
                                     ForEach(member.sortedAccounts) { account in
                                         let items = account.sortedHoldings.filter { isQueued($0) }
                                         if !items.isEmpty {
-                                            accountLabel(account)
+                                            accountLabel(account, items: items)
                                             ForEach(items) { holding in
                                                 row(holding).id(holding.id)
                                             }
@@ -155,6 +172,7 @@ struct WeeklyReviewView: View {
                         visited.insert(oldValue)
                         VisitedStore.save(visited, anchor: ReviewWeek.anchor(for: .now))
                     }
+                    monthlyHintID = newValue.flatMap { monthlyHintTarget($0) }
                     guard let newValue else { return }
                     withAnimation(.easeOut(duration: 0.2)) {
                         proxy.scrollTo(newValue, anchor: .center)
@@ -570,7 +588,7 @@ struct WeeklyReviewView: View {
         .overlay(Rectangle().fill(Color.rule).frame(height: 1), alignment: .bottom)
     }
 
-    private func accountLabel(_ account: Account) -> some View {
+    private func accountLabel(_ account: Account, items: [Holding]) -> some View {
         HStack(spacing: 6) {
             Text(account.name.isEmpty ? account.kind.label : account.name)
                 .font(.scaled(11, weight: .medium))
@@ -583,11 +601,38 @@ struct WeeklyReviewView: View {
             if account.kind.isLiability {
                 StatusBadge(text: "부채", foreground: .loss, background: Color.lossSoft)
             }
-            Spacer()
+            Spacer(minLength: 8)
+            // **계좌째 변동 없음** (236번 — 17 F 의 J2, 12-04 사용자가 고름). 예금 · 보험 · 장이 쉰 계좌를 한 번에 넘긴다.
+            // 이 계좌에 아직 안 본 줄이 둘 이상일 때만 — 하나면 줄의 `변동 없음` 과 같다.
+            if items.filter({ !shownVisited.contains($0.id) }).count >= 2 {
+                Button("이 계좌 변동 없음") { keepAccountUnchanged(items) }
+                    .font(.scaled(11, weight: .medium))
+                    .foregroundStyle(Color.brand)
+                    .buttonStyle(.borderless)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
         }
         .padding(.horizontal, 20)
         .padding(.top, 12)
         .padding(.bottom, 5)
+    }
+
+    /// 이 계좌의 줄을 **값은 그대로 두고 다녀간 것으로** 세고, 다음 계좌의 아직 안 본 첫 줄로 간다 (236번).
+    /// 이미 적은 값은 건드리지 않는다 — 변동 없음은 "값을 안 바꾸고 끝내면" 그렇게 기록된다(`finish()`).
+    /// 지금 줄에 친 글자는 치는 대로 이미 저장돼 있으니 따로 쓸 것이 없다.
+    private func keepAccountUnchanged(_ items: [Holding]) {
+        let ids = Set(items.map(\.id))
+        draft = nil
+        visited.formUnion(ids)
+        VisitedStore.save(visited, anchor: ReviewWeek.anchor(for: .now))
+        let after = queue.drop { !ids.contains($0.id) }.drop { ids.contains($0.id) }
+        let next = after.first { !visited.contains($0.id) } ?? queue.first { !visited.contains($0.id) }
+        if let next {
+            focus(next.id)
+        } else {
+            focusedID = nil
+        }
     }
 
     /// 이 종목이 **자기 계좌 안에서** 목표에서 얼마나 벗어났나
@@ -665,6 +710,11 @@ struct WeeklyReviewView: View {
                 // 그 순간이 "이 이유가 아직 맞나" 를 묻게 되는 자리다.
                 // 모든 줄에 붙이면 줄마다 한 칸씩 높아져 3분 안에 끝내기가
                 // 어려워진다 — `읽는 값`(80번)과 같은 이유로 활성 행만.
+                // **10주째 그대로면 월 1회로 바꿀까요** (237번) — 지금 줄에서만, 값을 아직 안 고쳤을 때만.
+                if isActive, madeMonthly.contains(holding.id)
+                    || (monthlyHintID == holding.id && holding.valueMinor == focusOriginal) {
+                    monthlyHint(holding)
+                }
                 if isActive, let reason = holding.latestNoteLine {
                     Text(reason)
                         .font(.scaled(11))
@@ -712,6 +762,46 @@ struct WeeklyReviewView: View {
         .overlay(Rectangle().fill(Color.rule).frame(height: 1), alignment: .bottom)
         .contentShape(Rectangle())
         .onTapGesture { focusedID = holding.id }
+    }
+
+    /// 매주 묻는 종목인데 최근 10주 기록이 모두 같고 지금 값도 그대로면 그 id (237번).
+    private func monthlyHintTarget(_ id: UUID) -> UUID? {
+        guard let holding = queue.first(where: { $0.id == id }), holding.cadence == .weekly,
+              !MonthlyHintStore.dismissed.contains(id) else { return nil }
+        let values = HoldingRecord.history(of: id, in: context, limit: StableHolding.weeks).map(\.valueMinor)
+        return StableHolding.suggestsMonthly(values, current: holding.valueMinor) ? id : nil
+    }
+
+    @ViewBuilder
+    private func monthlyHint(_ holding: Holding) -> some View {
+        if madeMonthly.contains(holding.id) {
+            Text("월 1회로 바꿨습니다 — 다음 달부터 그 달에 한 번만 묻습니다")
+                .font(.scaled(11))
+                .foregroundStyle(Color.brand)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(StableHolding.weeks)주째 그대로입니다 — 월 1회로 바꿀까요?")
+                    .font(.scaled(11))
+                    .foregroundStyle(Color.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 16) {
+                    Button("월 1회로") {
+                        holding.cadence = .monthly
+                        madeMonthly.insert(holding.id)
+                    }
+                    .font(.scaled(12, weight: .medium))
+                    .foregroundStyle(Color.brand)
+                    Button("그대로 두기") {
+                        MonthlyHintStore.dismiss(holding.id)
+                        monthlyHintID = nil
+                    }
+                    .font(.scaled(12))
+                    .foregroundStyle(Color.muted)
+                }
+                .buttonStyle(.borderless)
+            }
+        }
     }
 
     /// 적을 종목이 아예 없다 — 구성원만 넣고 들어온 처음 쓰는 사람 (194번 U6).

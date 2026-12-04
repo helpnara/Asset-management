@@ -442,7 +442,7 @@ public enum Diagnostics {
         let drift = us - target
 
         let status: DiagnosisStatus
-        let action: String
+        var action: String
         if abs(drift) <= tolerance {
             status = .pass
             action = "목표 \(PercentFormatter.integer(input.usTarget.fraction))% 근처입니다. 다음 적립을 적은 쪽에 넣으면 저절로 맞춰집니다."
@@ -457,6 +457,10 @@ public enum Diagnostics {
                 ? "미국이 목표보다 \(points(drift)) 많습니다. 적립만으로 되돌리기 어려운 폭이면 일부 조정을 고려하되, 세금과 수수료를 먼저 계산해 보세요."
                 : "미국이 목표보다 \(points(-drift)) 적습니다. 적립 방향을 미국 쪽으로 돌리세요."
         }
+        // **얼마 옮기면 맞나** (238번 — 17 F 의 리밸런싱 제안, 12-04 사용자가 고름). 비율만으로는 손이 안 간다.
+        if status != .pass, let gap = countryGap(input) {
+            action += " " + gap
+        }
 
         return Diagnosis(
             kind: .countryMix,
@@ -468,6 +472,43 @@ public enum Diagnostics {
             // 다른 규칙과 같은 눈금이어야 눈이 한 번에 읽는다.
             progress: target > 0 ? us / target : nil
         )
+    }
+
+    /// **국가 배분을 목표로 되돌리는 금액** (238번). 두 가지를 함께 말한다:
+    /// ① 지금 자산 안에서 **옮기면** 되는 금액 — 목표 × 투자자산 − 미국 (팔고 사면 세금 · 수수료가 붙는다)
+    /// ② 팔지 않고 **적립만으로** 채울 때 필요한 금액 — 적은 쪽에만 넣으면 투자자산도 같이 커지므로 ①보다 크다.
+    ///    미국이 적으면 x = ① ÷ (1 − 목표), 많으면 x = 미국 ÷ 목표 − 투자자산. 월 적립이 있으면 몇 달인지.
+    /// 금액은 `Decimal` 로 셈하고 은행가 반올림으로 원 단위(ADR-0003). 목표가 0% · 100% 면 ②를 말하지 않는다.
+    static func countryGap(_ input: DiagnosticsInput) -> String? {
+        let investable = input.investable.minorUnits
+        let us = (input.byCountry["US"] ?? .zero(input.investable.currency)).minorUnits
+        let target = input.usTarget.fraction
+        guard investable > 0 else { return nil }
+        let shift = Decimals.roundedInt(Decimal(investable) * target, rounding: .bankers) - us
+        guard shift != 0 else { return nil }
+        func won(_ value: Int) -> String {
+            KoreanAmountFormatter.abbreviated(Money(minorUnits: value, currency: input.investable.currency), suffix: "원")
+        }
+        var text = shift > 0
+            ? "목표까지 미국 쪽으로 약 \(won(shift))을 옮기면 맞습니다."
+            : "목표까지 미국 쪽에서 약 \(won(-shift))을 줄이면 맞습니다."
+        guard target > 0, target < 1 else { return text }
+        let viaSavings = shift > 0
+            ? Decimals.roundedInt(Decimal(shift) / (1 - target), rounding: .bankers)
+            : Decimals.roundedInt(Decimal(us) / target - Decimal(investable), rounding: .bankers)
+        guard viaSavings > 0 else { return text }
+        let side = shift > 0 ? "미국 쪽에만" : "미국 밖(한국 등)에만"
+        text += " 팔지 않고 적립을 \(side) 넣어 맞추려면 약 \(won(viaSavings))"
+        let monthly = input.monthlyContribution.minorUnits
+        if monthly > 0 {
+            let months = (viaSavings + monthly - 1) / monthly
+            text += months > 120
+                ? " — 월 적립 \(won(monthly))으로는 10년이 넘게 걸립니다."
+                : " — 월 적립 \(won(monthly))이면 약 \(months)개월입니다."
+        } else {
+            text += "입니다."
+        }
+        return text
     }
 
     // MARK: - 4) 세제혜택 계좌 채우는 순서
