@@ -9278,3 +9278,5 @@ Core `taxStatus(monthsLeft:)` · `taxAction(kinds:monthsLeft:)` · `fillOrder` �
 **12-05 사용자: *"1.0.25 공개."*** — App Store 1.0.25(빌드 172) 공개. 이제 1.0.26(빌드 173)을 낼 수 있다 — 시트는 [15](15-app-store-submission-sheet.md) 맨 위. 아이 폰은 `더보기` 맨 아래 `버전` `1.0.25 (172)` · 가족 총자산 같음 · 새 아이콘을 본다.
 
 **12-05 사용자: *"1.0.26은 건너뛰고 1.0.27부터 심사 제출하자."*** — 1.0.26(빌드 173)은 App Store 에 내지 않는다. 239 · 240 은 1.0.27 에 그대로 들어 있어, 1.0.27(빌드 174) 체크리스트 확인 뒤 239 ~ 246 을 함께 적어 낸다 — 시트는 [15](15-app-store-submission-sheet.md) 맨 위.
+
+**TestFlight 174 (1.0.27) — 12-05 09:48 아카이브에서 실패**: `Your account has reached the maximum number of certificates`([06](06-testflight.md) "인증서가 꽉 찼습니다" — 세 번째). 코드 문제 아님(CI 380 초록). 사용자에게 오래된 Apple Development 인증서 Revoke 를 부탁했다 — 끝나면 TestFlight 를 다시 돌린다(빌드 175 가 된다).
