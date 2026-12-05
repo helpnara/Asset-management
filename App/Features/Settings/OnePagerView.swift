@@ -106,10 +106,10 @@ struct OnePagerView: View {
     }
 
     /// 1페이지에 싣는 운용 원칙 개수. 나머지는 다음 주에 실린다 (24번).
-    private let principlesOnPage = 6
+    private let principlesOnPage = 5
 
     /// 카드에 늘어놓을 종목 줄 수. 넘치면 `외 N건` 으로 접는다.
-    private let holdingRowsPerCard = 7
+    private let holdingRowsPerCard = 5
 
     /// A4 가로 폭(595pt @72dpi). PDF 로 뽑으므로 포인트 단위가 그대로 종이다.
     private let width: CGFloat = 595
@@ -501,18 +501,11 @@ struct OnePagerView: View {
                         .padding(.bottom, 1)
                     }
                 }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            VStack(alignment: .leading, spacing: 3) {
-                // **오른쪽 칸을 채운다** (255번, 12-05 사용자: "우측 하단에 여백도 많이 남아서 보기가 싫으니").
-                // 벽에 붙여 두고 매주 보는 종이 — 목표까지 어디쯤인지, 자산이 어떻게 나뉘었는지, 진단이 어떤지를 한눈에.
-                if let goal { goalBlock(goal) }
-                if !mixes.isEmpty { mixBlock.padding(.top, goal == nil ? 0 : 6) }
-                if !diagnoses.isEmpty { diagnosisBlock.padding(.top, 6) }
+                // **목돈 · 챙길 것은 왼쪽 원칙 아래로** (255번 — CI 382 스크린샷에서 오른쪽 칸이 길어 한 장을 83pt 넘었다).
+                // 두 칸의 길이를 맞춰 한 장에 들어가게.
                 if !cashEvents.isEmpty {
                     blockTitle("목돈 흐름")
-                        .padding(.top, 6)
+                        .padding(.top, 5)
                     ForEach(cashEvents.sorted { $0.date < $1.date }) { event in
                         HStack {
                             Text("\(yearText(event.date)) \(event.label.isEmpty ? "목돈" : event.label)")
@@ -530,7 +523,7 @@ struct OnePagerView: View {
                     .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
                 if !dated.isEmpty {
                     blockTitle("챙길 것")
-                        .padding(.top, 4)
+                        .padding(.top, 5)
                     ForEach(dated) { todo in
                         HStack(alignment: .top, spacing: 3) {
                             Text(todo.title)
@@ -545,6 +538,15 @@ struct OnePagerView: View {
                         }
                     }
                 }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            VStack(alignment: .leading, spacing: 3) {
+                // **오른쪽 칸을 채운다** (255번, 12-05 사용자: "우측 하단에 여백도 많이 남아서 보기가 싫으니").
+                // 벽에 붙여 두고 매주 보는 종이 — 목표까지 어디쯤인지, 자산이 어떻게 나뉘었는지, 진단이 어떤지를 한눈에.
+                if let goal { goalBlock(goal) }
+                if !mixes.isEmpty { mixBlock.padding(.top, goal == nil ? 0 : 6) }
+                if !diagnoses.isEmpty { diagnosisBlock.padding(.top, 6) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
