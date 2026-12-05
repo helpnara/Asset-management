@@ -437,7 +437,7 @@ struct OnePagerView: View {
     private func miniChart(_ series: MemberSeries) -> some View {
         // **막대마다 그때 금액 · 연도 · 나이** (254번). 벽에 붙여 두고 멀리서 읽는 종이라 막대만으로는 숫자를 모른다.
         let maxValue = max(series.bars.map(\.minor).max() ?? 1, 1)
-        let barArea: CGFloat = 30
+        let barArea: CGFloat = 24
         return HStack(alignment: .bottom, spacing: 3) {
             ForEach(Array(series.bars.enumerated()), id: \.element.year) { index, bar in
                 let isLast = index == series.bars.count - 1
@@ -464,7 +464,7 @@ struct OnePagerView: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .frame(height: 58)
+        .frame(height: 50)
     }
 
     /// 본인 부담과 회사 매칭을 나눠 적는다 — 원본이 그렇게 적었다.
