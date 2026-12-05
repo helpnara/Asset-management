@@ -250,6 +250,13 @@ struct DiagnosticsTests {
                 .diagnosis(.realEstateShare)?.status == .watch)
     }
 
+    @Test("국가 비중 머리줄은 함께 반올림해 합이 100 을 넘지 않는다 (251번)")
+    func countryHeadlineSumsTo100() throws {
+        // 미국 50.5% · 한국 49.5% — 따로 반올림하면 51 + 50 = 101. 최대잔여법이면 같은 소수부는 앞(미국)에 → 51 · 49.
+        let diagnosis = try #require(Diagnostics.run(input(us: 353_500_000, kr: 346_500_000)).diagnosis(.countryMix))
+        #expect(diagnosis.headline.hasPrefix("미국 51% · 한국 49%"))
+    }
+
     @Test("월 소득이 없을 때 안내는 구성원 편집으로 보낸다 (240 · 245번)")
     func savingsUnknownPointsToMembers() {
         let diagnosis = Diagnostics.run(input(monthlyIncome: 0)).diagnosis(.savingsRate)

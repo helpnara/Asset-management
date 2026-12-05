@@ -438,7 +438,6 @@ public enum Diagnostics {
         }
 
         let us = ratio(input.byCountry["US"] ?? .zero(input.investable.currency), of: input.investable)
-        let kr = ratio(input.byCountry["KR"] ?? .zero(input.investable.currency), of: input.investable)
         let target = decimalToDouble(input.usTarget.fraction)
         let drift = us - target
         // **판정은 `Decimal` 로** (245번). Double 로는 0.63 − 0.6 = 0.030000000000000027 이라 정확히 +3%p 가
@@ -471,7 +470,7 @@ public enum Diagnostics {
         return Diagnosis(
             kind: .countryMix,
             status: status,
-            headline: "미국 \(percent(us)) · 한국 \(percent(kr)) (목표 미국 \(PercentFormatter.integer(input.usTarget.fraction))% ±\(PercentFormatter.integer(input.mixTolerance.fraction))%p)",
+            headline: "미국 \(countryPercents(input).us)% · 한국 \(countryPercents(input).kr)% (목표 미국 \(PercentFormatter.integer(input.usTarget.fraction))% ±\(PercentFormatter.integer(input.mixTolerance.fraction))%p)",
             action: action,
             // 게이지의 1.0 은 **목표**다. 절대 비중(us)을 그대로 넣으면 1.0 이
             // "미국 100%" 를 뜻하게 되어 기준선이 아무 의미도 없는 곳을 가리킨다.
@@ -702,6 +701,17 @@ public enum Diagnostics {
             action: action,
             progress: cap > 0 ? min(rate / cap, 1.5) : nil
         )
+    }
+
+    /// 국가 배분 머리줄의 미국 · 한국 % — **그 밖까지 셋을 함께 반올림** (251번). 줄마다 따로 반올림하면 `미국 51% · 한국 50%`
+    /// (합 101)처럼 나왔고 현황판(최대잔여법, 18번 규칙)과 숫자가 달랐다.
+    static func countryPercents(_ input: DiagnosticsInput) -> (us: Int, kr: Int) {
+        let base = input.investable.minorUnits
+        let us = exactRatio((input.byCountry["US"] ?? .zero(input.investable.currency)).minorUnits, of: base)
+        let kr = exactRatio((input.byCountry["KR"] ?? .zero(input.investable.currency)).minorUnits, of: base)
+        let other = max(Decimal(0), 1 - us - kr)
+        let split = Allocation.integerPercents([us, kr, other])
+        return (split[0], split[1])
     }
 
     /// 판정용 정확한 비율 (245번). 표시용 `ratio`(Double)와 따로 둔다 — 경계에서 한 단계 나쁘게 읽히지 않게.

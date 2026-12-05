@@ -1340,7 +1340,9 @@ struct DashboardView: View {
             sectionHeader("자산 · 부채 나눠 보기")
             VStack(alignment: .leading, spacing: 0) {
             totalRow("투자자산", rollup.investable)
-            totalRow("총자산", rollup.assets, emphasized: true, ruled: !rollup.liabilities.isZero)
+            // **"총자산" 은 맨 위 카드에서 순자산을 뜻한다** (253번) — 여기 부채 빼기 전 값까지 같은 이름이면 부채가 있는 집에서
+            // 같은 이름에 다른 숫자가 보였다. 이 줄은 `자산 합계` 로 부른다.
+            totalRow("자산 합계", rollup.assets, emphasized: true, ruled: !rollup.liabilities.isZero)
             if !rollup.liabilities.isZero {
                 totalRow("부채", rollup.liabilities, ruled: false)
             }
@@ -1359,10 +1361,18 @@ struct DashboardView: View {
             VStack(spacing: 7) {
                 // 둘을 함께 반올림해 합이 100 이 되게 한다. 따로 반올림하면
                 // `한국 30 / 미국 71` 같은 줄이 나온다.
+                // **그 밖 국가는 따로** (252번). 예전에는 한국 폭만 재고 나머지를 전부 미국 색으로 칠해, 그 밖 국가가 있으면
+                // 막대가 미국을 부풀렸다(숫자 줄은 맞았다). 셋을 함께 반올림한다.
+                let other = max(Decimal(0), 1 - korea - usa)
+                let hasOther = other > Decimal(string: "0.0001")!
+                let split = Allocation.integerPercents(hasOther ? [korea, usa, other] : [korea, usa])
                 HStack {
-                    let split = Allocation.integerPercents([korea, usa])
                     Text("한국 \(split[0])")
                     Spacer()
+                    if hasOther {
+                        Text("그 밖 \(split[2])")
+                        Spacer()
+                    }
                     Text("미국 \(split[1])")
                 }
                 .font(.scaled(11))
@@ -1372,6 +1382,10 @@ struct DashboardView: View {
                     HStack(spacing: 0) {
                         Rectangle().fill(Color.mom)
                             .frame(width: proxy.size.width * fraction(korea))
+                        if hasOther {
+                            Rectangle().fill(Color.rule)
+                                .frame(width: proxy.size.width * fraction(other))
+                        }
                         Rectangle().fill(Color.dad)
                     }
                 }

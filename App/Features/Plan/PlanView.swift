@@ -311,17 +311,9 @@ struct PlanView: View {
         //
         // 셈할 것이 없으면(월 생활비 0) **0 으로 비운다.** 옛 손입력 값을 남겨
         // 두면 "목표는 계산값" 이라는 규칙과 화면이 어긋난다.
-        .onChange(of: autoTargetKey(plan), initial: true) { _, _ in
-            let next = plan.autoTargetAmount?.minorUnits ?? 0
-            if plan.targetAmountMinor != next {
-                plan.targetAmountMinor = next
-            }
+        .onChange(of: plan.autoTargetKey, initial: true) { _, _ in
+            plan.refreshAutoTarget()
         }
-    }
-
-    /// 자동 목표에 들어가는 값들. 이 중 하나라도 달라지면 목표 금액을 다시 쓴다.
-    private func autoTargetKey(_ plan: Plan) -> String {
-        "\(plan.monthlySpendingMinor)-\(plan.annualHobbyMinor)-\(plan.annualMedicalMinor)-\(plan.withdrawalRateBP)"
     }
 
     /// 한 번 굴린다. `.task(id:)` 가 값이 또 달라지면 이 작업을 **취소**하므로,
@@ -352,6 +344,18 @@ struct PlanView: View {
                     readOnlyMoney(member.name.isEmpty ? "이름 없음" : member.name,
                                   member.monthlyContributionMinor)
                 }
+                // **회사 매칭은 위 합계에 들어간다** (248번) — 안 보이면 아래 행을 더해도 합계와 안 맞는다.
+                if member.employerMatchMinor > 0 {
+                    HStack {
+                        Text("  회사 매칭")
+                            .foregroundStyle(Color.muted)
+                        Spacer()
+                        Text("+" + Won.abbreviated(Money(minorUnits: member.employerMatchMinor, currency: .krw), suffix: "원"))
+                            .font(.figure(13))
+                            .foregroundStyle(Color.muted)
+                    }
+                    .font(.scaled(12.5))
+                }
             }
             if members.isEmpty {
                 Text("자산 탭에서 구성원을 먼저 추가하세요.")
@@ -361,7 +365,7 @@ struct PlanView: View {
         } header: {
             Text("구성원별 월 적립")
         } footer: {
-            Text("여기 합계가 궤적과 진단의 저축률에 쓰입니다. 아이 계좌에 넣는 돈도 가구 적립입니다 — 빼놓으면 저축률이 실제보다 낮게 나옵니다.")
+            Text("사람마다 본인 부담을 적습니다. 회사 매칭은 자산 탭 → 구성원 줄의 편집 → 월 적립에서 적고, 위 합계에 함께 들어갑니다. 궤적에는 매칭까지 더한 합계를, 진단의 저축률에는 본인 부담만 씁니다. 아이 계좌에 넣는 돈도 가구 적립입니다 — 빼놓으면 저축률이 실제보다 낮게 나옵니다.")
         }
     }
 
@@ -423,7 +427,8 @@ struct PlanView: View {
         } header: {
             Text("은퇴 후 소득")
         } footer: {
-            Text("국민연금 · 퇴직연금 · 개인연금 · 임대소득. 생활비에서 이만큼을 빼고 나머지를 자산에서 꺼냅니다. 물가연동 여부가 30년 뒤 결과를 절반으로 가릅니다.")
+            // **이중 셈 경고** (249번) — 목돈 이벤트(482줄 부근)에는 있었는데 여기 없었다.
+            Text("국민연금 · 퇴직연금 · 개인연금 · 임대소득. 생활비에서 이만큼을 빼고 나머지를 자산에서 꺼냅니다. 물가연동 여부가 30년 뒤 결과를 절반으로 가릅니다. 퇴직연금 · IRP · 연금저축 · 연금보험처럼 잔고를 이미 자산 탭에 적은 계좌의 수령액을 여기에도 적으면 두 번 셉니다 — 그 잔고는 궤적이 은퇴 뒤에 꺼내 씁니다. 여기는 국민연금처럼 자산 탭에 잔고가 없는 소득만 적으세요.")
         }
     }
 

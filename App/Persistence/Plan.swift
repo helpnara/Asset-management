@@ -215,6 +215,19 @@ extension Plan {
                                     withdrawalRate: withdrawalRate)
     }
 
+    /// 자동 목표에 들어가는 값들 — 하나라도 달라지면 목표 금액을 다시 쓴다.
+    var autoTargetKey: String {
+        "\(monthlySpendingMinor)-\(annualHobbyMinor)-\(annualMedicalMinor)-\(withdrawalRateBP)"
+    }
+
+    /// **계산한 목표를 칸에 써 넣는다** (154번 → 247번). 궤적 · 진단 · 1페이지 · 시뮬레이션이 `targetAmountMinor` 를
+    /// 읽는다. 예전에는 계획 탭만 이 일을 해서, 진단 기준에서 생활비 · 인출률을 고치면 계획 탭을 열기 전까지 다른 화면이
+    /// 옛 목표를 보였다. 이제 두 화면이 같은 함수를 부른다. 값이 같으면 쓰지 않는다(`마지막 수정` 이 찍히지 않게).
+    func refreshAutoTarget() {
+        let next = autoTargetAmount?.minorUnits ?? 0
+        if targetAmountMinor != next { targetAmountMinor = next }
+    }
+
     /// 목표 금액 아래 작은 글씨로 적는 **셈법 설명** (154번 · 13번 사용자).
     ///
     /// 처음에는 `(월 400만 × 12 + 600만 + 300만) × 25` 처럼 **금액을 넣은 수식**을

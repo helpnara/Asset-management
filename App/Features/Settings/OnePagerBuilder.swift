@@ -117,24 +117,13 @@ enum OnePagerBuilder {
 
         return members.map { member in
             let balance = rollup.byMember[member.id] ?? .zero(.krw)
-            let projection = Projection.run(
-                ProjectionInput(
-                    startDate: now,
-                    // **그 사람의 은퇴 해까지만 적립한다** (38번).
-                    // 구성원 궤적 화면과 같은 값을 쓴다.
-                    endDate: Plan.endDate(retirementYear: member.retirementYear,
-                                          notBefore: now, calendar: calendar),
-                    buckets: plan.buckets(of: [member], total: balance),
-                    monthlyContribution: Money(
-                        minorUnits: plan.memberMonthlyContributionMinor(member, familyTotal: rollup.netWorth),
-                        currency: .krw
-                    ),
-                    annualReturn: plan.annualReturn,
-                    annualContributionGrowth: plan.contributionGrowth,
-                    inflation: plan.inflation
-                ),
-                calendar: calendar
-            )
+            // **정거장 시트 · 구성원 궤적과 같은 함수로** (250번). 예전에는 끝을 그 사람의 은퇴 해에 두고, 그 뒤 해는
+            // 마지막 값을 그대로 써서 은퇴 뒤 막대가 멈췄다(정거장 시트는 계속 굴림 — 같은 해가 10.5억 vs 14.8억).
+            // 이제 1페이지의 마지막 해까지 굴리고, 적립은 그 사람의 은퇴 해에서 멈춘다(`memberProjectionInput`).
+            let projection = plan.memberProjection(
+                member, balance: balance,
+                monthlyMinor: plan.memberMonthlyContributionMinor(member, familyTotal: rollup.netWorth),
+                through: years.max(), calendar: calendar)
 
             // 아이 카드에만 나이를 적는다. 원본이 그랬고, "2035년 = 13세" 가
             // 보이면 그 해가 무엇을 뜻하는지 바로 읽힌다.

@@ -176,6 +176,8 @@ struct DiagnosticsCriteriaView: View {
 
             }
             .environment(\.editMode, .constant(.active))
+            // 생활비 · 인출률을 여기서 고쳐도 목표 금액이 바로 따라오게 (247번 — 예전에는 계획 탭만 썼다).
+            .onChange(of: plan.autoTargetKey) { _, _ in plan.refreshAutoTarget() }
             .onChange(of: plan.editFingerprint) { previous, _ in
                 guard !previous.isEmpty else { return }
                 plan.touch()
