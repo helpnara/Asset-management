@@ -61,6 +61,25 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(target.all(Holding.self).first { $0.id == holding.id }?.captureName, "가나 증권 이름(예시)")
     }
 
+    /// 회고 한 줄(모델 4판, 256번 B)이 백업을 건너 그대로 온다.
+    func testRetroNoteRoundTrips() throws {
+        let source = Persistence.makeTrialContainer().viewContext
+        let note = RetroNote(context: source)
+        note.scopeRaw = "month"
+        note.periodStart = Date(timeIntervalSince1970: 1_764_514_800)
+        note.keptRaw = RetroNote.Kept.partly.rawValue
+        note.body = "예시 — 둘째 주 적립을 미뤘다. 다음 달은 월급날 자동이체로."
+        note.actor = "예시"
+        let decoded = try BackupDocument.decode(try BackupDocument.make(from: source).encoded())
+        let target = Persistence.makeEmptyContainer().viewContext
+        XCTAssertTrue(BackupDocument.restore(decoded, into: target))
+        let restored = try XCTUnwrap(target.all(RetroNote.self).first { $0.id == note.id })
+        XCTAssertEqual(restored.kept, .partly)
+        XCTAssertEqual(restored.body, note.body)
+        XCTAssertEqual(restored.periodStart, note.periodStart)
+        XCTAssertNotNil(restored.household)
+    }
+
     /// 더 새 판 앱이 만든 백업(형식 2)은 거절한다 — "업데이트하세요" (R6).
     func testNewerFormatIsRefused() throws {
         let sourceContainer = Persistence.makeTrialContainer()

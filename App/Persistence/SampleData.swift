@@ -179,7 +179,15 @@ enum SampleData {
         let leaseTodo = TodoItem(context: context, title: "전세 만기 6개월 전 알아보기", category: .deadline, sortIndex: 2)
         leaseTodo.dueDate = Calendar.app.date(byAdding: .day, value: 120, to: .now)
 
-        // 운용 원칙 — **기본 스물하나를 설명까지 넣는다.** 1페이지가 가장 꽉 차는
+        // 회고 한 줄 — 이번 달 (256번 B). CI 스크린샷 `23-retrospective` 에 채운 모양으로 나온다.
+        let retro = RetroNote(context: context)
+        retro.scopeRaw = RetroNote.key(for: .month)
+        retro.periodStart = Retrospective.Period.containing(.now, scope: .month).start
+        retro.keptRaw = RetroNote.Kept.partly.rawValue
+        retro.body = "둘째 주 적립을 한 주 미뤘다 — 월급날이 바뀐 줄 몰랐다. 다음 달부터 자동이체 날짜를 월급 다음 날로."
+        retro.actor = "아빠"
+
+        // 운용 원칙 — **기본 스물둘을 설명까지 넣는다.** 1페이지가 가장 꽉 차는
         // 경우라, CI 스크린샷이 "한 장에 들어가나" 를 최악의 조건에서 보여준다
         // (docs/08-feedback.md 24번 · 211번 · 233번).
         for (index, item) in DefaultPrinciples.items.enumerated() {

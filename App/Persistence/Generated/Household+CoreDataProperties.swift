@@ -59,6 +59,9 @@ extension Household {
 
     @NSManaged var principles: NSSet?
 
+    /// 회고에 적는 "원칙대로 했나" 한 줄 (256번 B, 모델 4판).
+    @NSManaged var retroNotes: NSSet?
+
     @NSManaged var reviewSessions: NSSet?
 
     @NSManaged var scenarios: NSSet?
@@ -194,6 +197,18 @@ extension Household {
 
     @objc(removePrinciples:)
     @NSManaged func removeFromPrinciples(_ values: NSSet)
+
+    @objc(addRetroNotesObject:)
+    @NSManaged func addToRetroNotes(_ value: RetroNote)
+
+    @objc(removeRetroNotesObject:)
+    @NSManaged func removeFromRetroNotes(_ value: RetroNote)
+
+    @objc(addRetroNotes:)
+    @NSManaged func addToRetroNotes(_ values: NSSet)
+
+    @objc(removeRetroNotes:)
+    @NSManaged func removeFromRetroNotes(_ values: NSSet)
 
     @objc(addReviewSessionsObject:)
     @NSManaged func addToReviewSessions(_ value: ReviewSession)

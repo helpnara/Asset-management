@@ -18,7 +18,8 @@ extension Principle {
     }
 }
 
-/// 기본 원칙 스물하나 — "느린 부자의 10가지 원칙" + 앞서 쓰던 스물여섯을 합친 것 (docs/08-feedback.md 24번 → 211번 → 233번).
+/// 기본 원칙 스물둘 — "느린 부자의 10가지 원칙" + 앞서 쓰던 스물여섯을 합친 것 (docs/08-feedback.md 24번 → 211번 → 233번),
+/// 그리고 256번에서 더한 하나(`내가 할 일과 시간이 할 일을 나눕니다`).
 ///
 /// **233번(2026-11-28)에서 사용자가 다듬기를 청했다** — *"지금 가지고 있는 목록과 통합해서 …
 /// 말투부터 중요도 순서로 다시 정렬"*. 그 전까지는 "원문 그대로, 앱이 다듬지 않는다" 였다.
@@ -69,7 +70,12 @@ enum DefaultPrinciples {
              detail: "주식 투자는 그 회사의 주인이 되는 일입니다. 변동성보다 펀더멘털에 관심을 둡니다."),
         Item(title: "때를 맞추려 하지 않습니다",
              detail: "No market timing, fully invested! 가격을 맞추려 하지 않고 늘 투자해 둡니다."),
-        Item(title: "남을 따라 투자하지 않습니다"),
+        // 256번(12-06) — 강의 "씨앗을 파헤치지 말고 해야 할 일을 하며 기다린다". 이미 쓰는 기기에는
+        // `기본 원칙 넣기` 로 맨 뒤에 붙는다. 이 자리는 새로 시작하는 사람의 순서다.
+        Item(title: "내가 할 일과 시간이 할 일을 나눕니다",
+             detail: "매주 적고, 원칙대로 넣고, 돌아보는 것은 내 일입니다. 불어나는 것은 시간의 일입니다. 심은 씨앗을 날마다 파헤치면 싹이 나지 않습니다 — 주식 창 대신 물을 주고 잡초를 뽑습니다."),
+        Item(title: "남을 따라 투자하지 않습니다",
+             detail: "남이 벌었다는 곳마다 옮겨 다니면 구덩이만 남습니다. 신중히 고른 한 곳을 꾸준히 파야 우물이 됩니다."),
         Item(title: "단순하게 투자합니다",
              detail: "경우의 수를 줄입니다. 투자 방향도 종목 수도 단순해야 관리할 수 있습니다."),
         Item(title: "ISA · 연금저축 · 퇴직연금을 활용합니다"),
@@ -122,6 +128,18 @@ enum DefaultPrinciples {
     /// 두 번 눌러도 스물하나가 마흔둘이 되지 않는다.
     static func missing(from existing: [Principle]) -> [Item] {
         missing(fromTitles: existing.map(\.title))
+    }
+
+    /// 제목은 기본과 같은데 **설명이 빈** 원칙 — 기본에 설명이 생긴 것 (256번 `남을 따라 투자하지 않습니다`).
+    /// `기본 원칙 넣기` 가 빠진 원칙을 넣으면서 이 설명도 함께 채운다. 사용자가 적은 설명은 건드리지 않는다.
+    static func blankDetails(in existing: [Principle]) -> [(Principle, String)] {
+        let byTitle = Dictionary(items.filter { !$0.detail.isEmpty }.map { (normalized($0.title), $0.detail) },
+                                 uniquingKeysWith: { first, _ in first })
+        return existing.compactMap { principle in
+            guard principle.detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  let detail = byTitle[normalized(principle.title)] else { return nil }
+            return (principle, detail)
+        }
     }
 
     static func missing(fromTitles existing: [String]) -> [Item] {

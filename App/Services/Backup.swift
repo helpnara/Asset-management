@@ -44,6 +44,18 @@ struct BackupDocument: Codable, Sendable {
     var diary: [DiaryData]?
     /// 종목별 주간 값 (A3, 빌드 67 부터). 옛 백업에는 없다.
     var holdingRecords: [HoldingRecordData]?
+    /// 회고 한 줄 — 원칙대로 했나 (256번 B, 모델 4판). 옛 백업에는 없다.
+    var retroNotes: [RetroNoteData]?
+
+    struct RetroNoteData: Codable, Sendable {
+        var id: UUID
+        var scope: String
+        var periodStart: Date
+        var kept: Int
+        var body: String
+        var actor: String
+        var updatedAt: Date
+    }
 
     struct HoldingRecordData: Codable, Sendable {
         var id: UUID
@@ -482,6 +494,13 @@ extension BackupDocument {
                     HoldingRecordData(id: $0.id, weekAnchor: $0.weekAnchor, holdingID: $0.holdingID,
                                       holdingName: $0.holdingName, accountName: $0.accountName,
                                       memberID: $0.memberID, valueMinor: $0.valueMinor)
+                },
+            retroNotes: context.all(RetroNote.self)
+                .sorted { ($0.periodStart, $0.scopeRaw) < ($1.periodStart, $1.scopeRaw) }
+                .map {
+                    RetroNoteData(id: $0.id, scope: $0.scopeRaw, periodStart: $0.periodStart,
+                                  kept: $0.keptRaw, body: $0.body, actor: $0.actor,
+                                  updatedAt: $0.updatedAt)
                 }
         )
     }
@@ -633,6 +652,8 @@ extension BackupDocument {
         // 일기는 백업에 있을 때만 갈아 끼운다. 옛 백업(일기 칸이 없던 때)으로
         // 되돌린다고 오늘까지 쓴 일기가 지워지면 안 된다.
         if document.diary != nil { deleteAll(DiaryEntry.self, in: context) }
+        // 회고 한 줄도 같은 까닭으로 — 4판 전 백업으로 되돌려도 적어 둔 회고는 남긴다.
+        if document.retroNotes != nil { deleteAll(RetroNote.self, in: context) }
 
         // 2) 채운다.
         if let data = document.plan { insert(plan: data, into: context) }
@@ -818,6 +839,17 @@ extension BackupDocument {
             entry.createdAt = data.createdAt
         }
 
+        for data in document.retroNotes ?? [] {
+            let note = RetroNote(context: context)
+            note.id = data.id
+            note.scopeRaw = data.scope
+            note.periodStart = data.periodStart
+            note.keptRaw = data.kept
+            note.body = data.body
+            note.actor = data.actor
+            note.updatedAt = data.updatedAt
+        }
+
         // 되돌린 계획의 은퇴 연도도 대표의 것이어야 한다 (168번). 옛 백업은
         // 둘이 따로였을 수 있다.
         Plan.primary(context.all(Plan.self))?.adoptRetirementYear(fromHeadOf: context.all(Member.self))
@@ -877,6 +909,7 @@ extension BackupDocument {
         deleteAll(FamilyTarget.self, in: context)
         deleteAll(HoldingRecord.self, in: context)
         deleteAll(DiaryEntry.self, in: context)
+        deleteAll(RetroNote.self, in: context)
         _ = Plan.current(in: context)
         // 새 계획을 가구에 매단다 — 안 그러면 공유 존 밖에 놓여 참가자 기기에 안 간다 (194번 2단계).
         Household.attachNew(in: context)

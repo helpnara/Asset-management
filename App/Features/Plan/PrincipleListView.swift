@@ -124,7 +124,10 @@ struct PrincipleListView: View {
                             .font(.scaled(13))
                     }
                 } footer: {
-                    Text("투자 원칙 스물한 개를 설명까지 넣습니다. 넣은 뒤에 고치고 지울 수 있고, 이미 적어 둔 것과 같은 문장은 건너뜁니다.")
+                    // 처음이면 전부, 이미 쓰고 있으면 새로 더해진 것만 (256번 — 한 개가 맨 뒤에 붙는다).
+                    Text(missingDefaults.count == DefaultPrinciples.items.count
+                         ? "투자 원칙 \(DefaultPrinciples.items.count)개를 설명까지 넣습니다. 넣은 뒤에 고치고 지울 수 있고, 이미 적어 둔 것과 같은 문장은 건너뜁니다."
+                         : "새로 더해진 기본 원칙 \(missingDefaults.count)개를 맨 뒤에 넣습니다. 이미 있는 원칙 중 설명이 빈 것은 기본 설명으로 채웁니다. 적어 둔 순서와 문장은 그대로입니다.")
                 }
             }
         }
@@ -137,7 +140,7 @@ struct PrincipleListView: View {
                 Text("아직 적은 원칙이 없습니다")
                     .font(.scaled(14, weight: .semibold))
                     .foregroundStyle(Color.ink)
-                Text("\"동결 종목에는 신규 자금을 넣지 않는다\" 처럼\n지키기로 한 것을 적어 두면 1페이지에 함께 나갑니다.\n\n위의 기본 원칙 넣기 를 누르면 스물한 개로 시작할 수 있습니다.")
+                Text("\"동결 종목에는 신규 자금을 넣지 않는다\" 처럼\n지키기로 한 것을 적어 두면 1페이지에 함께 나갑니다.\n\n위의 기본 원칙 넣기 를 누르면 \(DefaultPrinciples.items.count)개로 시작할 수 있습니다.")
                     .font(.scaled(12))
                     .foregroundStyle(Color.muted)
                     .multilineTextAlignment(.center)
@@ -215,6 +218,10 @@ struct PrincipleListView: View {
         for item in missingDefaults {
             order += 1
             _ = Principle(context: context, order: order, title: item.title, detail: item.detail)
+        }
+        // 기본에 새로 생긴 설명을 빈 칸에만 채운다 (256번).
+        for (principle, detail) in DefaultPrinciples.blankDetails(in: principles) {
+            principle.detail = detail
         }
     }
 

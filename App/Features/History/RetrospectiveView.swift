@@ -61,6 +61,8 @@ struct RetrospectiveView: View {
                         yearOffset = lastMonth.start < thisYear.start ? -1 : 0
                     }
                 RetrospectiveCard(summary: summary)
+                // 숫자 아래 — 우리가 한 일 (256번 B). 진행 중인 기간에도 적을 수 있다.
+                RetroNoteCard(period: period)
 
                 Button {
                     share()

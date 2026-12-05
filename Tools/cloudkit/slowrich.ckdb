@@ -402,6 +402,33 @@ DEFINE SCHEMA
         GRANT READ TO "_creator"
     );
 
+    RECORD TYPE CD_RetroNote (
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE QUERYABLE,
+        CD_entityName   STRING,
+        CD_moveReceipt  BYTES,
+        CD_moveReceipt_ckAsset ASSET,
+        CD_id STRING,
+        CD_id_ckAsset ASSET,
+        CD_scopeRaw STRING,
+        CD_scopeRaw_ckAsset ASSET,
+        CD_periodStart TIMESTAMP,
+        CD_keptRaw INT64,
+        CD_body STRING,
+        CD_body_ckAsset ASSET,
+        CD_actor STRING,
+        CD_actor_ckAsset ASSET,
+        CD_updatedAt TIMESTAMP,
+        CD_household STRING,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_creator",
+        GRANT READ TO "_creator"
+    );
+
     RECORD TYPE CD_ReviewSession (
         "___createTime" TIMESTAMP,
         "___createdBy"  REFERENCE,
