@@ -9406,3 +9406,7 @@ Core `taxStatus(monthsLeft:)` · `taxAction(kinds:monthsLeft:)` · `fillOrder` �
 
 **C(유튜브 쇼츠)** — "주식 창을 안 여는 앱 · 씨앗을 파헤치지 않는 농부" 각도. 다른 세션(쇼츠 제작)이 이어 가도록 [Tools/promo/youtube-shorts.md](../Tools/promo/youtube-shorts.md) 에 기획을 적었다.
 
+**12-06 CI 386 — 빌드 · 앱 시험(`testRetroNoteRoundTrips` 포함) · CloudKit 런타임 규칙 · 마이그레이션 시험(출시 판 저장소 → 4판) 모두 초록.** `Actions → CloudKit 스키마`: validate 초록 → **apply(Development) 초록 — 로그에 `CD_RetroNote`**.
+스크린샷 `23-retrospective`: 회고 카드 아래 `원칙대로 했나요?` · `일부` 골라짐 · 예시 글 · `2026.12.05 · 아빠` · 안내 줄 — 뜻대로. 다만 이 카드만 양옆이 좁았다(`cardSurface` 의 바깥 여백이 화면 여백에 겹침) → 위 회고 카드와 같은 폭 · 모서리로 고침.
+**남은 순서:** 사용자가 CloudKit 콘솔에서 Production Deploy → TestFlight(1.0.28) → 체크리스트.
+

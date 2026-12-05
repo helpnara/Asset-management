@@ -75,9 +75,11 @@ struct RetroNoteCard: View {
                 .foregroundStyle(Color.faint)
                 .lineSpacing(3)
         }
-        .padding(.horizontal, Card.inset)
-        .padding(.vertical, 14)
-        .cardSurface()
+        .padding(16)
+        // 위 회고 카드와 같은 폭 · 모서리 — 화면이 이미 양옆 16 을 띄우므로 `cardSurface` 의 바깥 여백을 또 쓰지 않는다
+        // (CI 386 스크린샷에서 이 카드만 좁았다).
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onAppear(perform: load)
         .onChange(of: period) { _, _ in
             if isEditing { finish() }
