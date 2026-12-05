@@ -13,7 +13,7 @@
 
 | | 상태 | 원본 |
 |---|---|---|
-| App Store | **1.0.25 = 빌드 172 — 12-05 공개** · 다음 **1.0.26 = 빌드 173 제출 대기**(시트 [15](15-app-store-submission-sheet.md) 맨 위) · 그다음 1.0.27(241 ~ 246, TestFlight 진행 중) · 그 앞 1.0.24 = 빌드 171 (11-30) | [15](15-app-store-submission-sheet.md) 맨 위 |
+| App Store | **1.0.25 = 빌드 172 — 12-05 공개** · 1.0.26(빌드 173)은 건너뜀 · 다음 **1.0.27(239 ~ 246) 제출 예정** — 빌드 174 체크리스트 확인 뒤(시트 [15](15-app-store-submission-sheet.md) 맨 위) · 그 앞 1.0.24 = 빌드 171 (11-30) | [15](15-app-store-submission-sheet.md) 맨 위 |
 | TestFlight | 마지막 빌드 **173** = 1.0.26 (12-05 05:02, 239 세제혜택 순서 · 시기만 · 240 가족 월 소득 읽기 전용) — **2027-03-05 만료**. 그 전에 새 빌드가 하나 있어야 가족 폰 앱이 계속 열린다 | [05](05-roadmap.md) 출시 일정 `TestFlight 빌드 만료` |
 | 데이터 모델 | **3판**(`Account.captureKey` · `Holding.captureName`). CloudKit Production 반영 끝(11-21) — 할 일 없음 | [18](18-stage5-foundation.md) · `Tools/coredata/migration-baselines.txt` 맨 위 `7071c0c`(1.0.24) |
 | 열린 확인 | **아이 폰 1.0.25 확인** — `더보기` 맨 아래 `버전` `1.0.25 (172)` · `현황판` 맨 위 가족 총자산이 부모 폰과 같음 · 홈 화면 새 아이콘 | [08](08-feedback.md) 맨 아래 |
