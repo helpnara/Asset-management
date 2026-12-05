@@ -13,11 +13,11 @@
 
 | | 상태 | 원본 |
 |---|---|---|
-| App Store | **1.0.25 = 빌드 172 — 12-05 공개** · 1.0.26(빌드 173)은 건너뜀 · 다음 **1.0.27(239 ~ 246) 제출 예정** — 빌드 174 체크리스트 확인 뒤(시트 [15](15-app-store-submission-sheet.md) 맨 위) · 그 앞 1.0.24 = 빌드 171 (11-30) | [15](15-app-store-submission-sheet.md) 맨 위 |
+| App Store | **1.0.25 = 빌드 172 — 12-05 공개** · 1.0.26(빌드 173)은 건너뜀 · 다음 **1.0.27(239 ~ 255) = 빌드 176 제출 준비 끝** — 12-05 체크리스트 확인, 사용자가 제출(시트 [15](15-app-store-submission-sheet.md) 맨 위) · 그 앞 1.0.24 = 빌드 171 (11-30) | [15](15-app-store-submission-sheet.md) 맨 위 |
 | TestFlight | 마지막 빌드 **176** = 1.0.27 (12-05 14:05, 239 ~ 255 — 175 는 239 ~ 246 까지, 174 는 인증서 한도로 실패) — **2027-03-05 만료**. 그 전에 새 빌드가 하나 있어야 가족 폰 앱이 계속 열린다 | [05](05-roadmap.md) 출시 일정 `TestFlight 빌드 만료` |
 | 데이터 모델 | **3판**(`Account.captureKey` · `Holding.captureName`). CloudKit Production 반영 끝(11-21) — 할 일 없음 | [18](18-stage5-foundation.md) · `Tools/coredata/migration-baselines.txt` 맨 위 `7071c0c`(1.0.24) |
 | 열린 확인 | **아이 폰 1.0.25 확인** — `더보기` 맨 아래 `버전` `1.0.25 (172)` · `현황판` 맨 위 가족 총자산이 부모 폰과 같음 · 홈 화면 새 아이콘 | [08](08-feedback.md) 맨 아래 |
-| 다음 피드백 번호 | **247** (241 ~ 246 전수 조사 수정은 1.0.27 착수 · 남긴 것은 08 "전수 조사" 절) · 캡처 예외는 계속 모은다 · `project.yml` 의 `MARKETING_VERSION` 은 `1.0.27` (12-05 착수 때 올림) | [08](08-feedback.md) |
+| 다음 피드백 번호 | **256** (239 ~ 255 는 1.0.27 빌드 176 으로 확인) · 캡처 예외는 계속 모은다 · `project.yml` 의 `MARKETING_VERSION` 은 `1.0.27` (12-05 착수 때 올림) | [08](08-feedback.md) |
 | 작업 브랜치 | `claude/iphone-asset-management-design-7aafjc` (기본 브랜치가 아니다 — 모든 작업 · CI · 배포가 이 브랜치) | |
 | CI | 마지막 CI 380 전부 초록(12-05) | GitHub Actions `iOS 빌드 · 테스트 · 스크린샷` |
 
