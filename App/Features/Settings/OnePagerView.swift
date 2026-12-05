@@ -50,6 +50,36 @@ struct OnePagerView: View {
     let memberSeries: [MemberSeries]
     let today: Date
     let nextReview: Date?
+    /// 은퇴 목표 게이지 (255번). 목표가 없으면 nil.
+    var goal: Goal? = nil
+    /// 자산군 · 지역 비중 막대 (255번).
+    var mixes: [Mix] = []
+    /// 진단 한눈에 — 이름과 상태만, 금액은 없다 (255번).
+    var diagnoses: [DiagnosisLine] = []
+
+    struct Goal: Hashable {
+        /// 은퇴 목표 — 오늘 돈.
+        let targetMinor: Int
+        let nowMinor: Int
+        /// 은퇴 시점 예상 — 오늘 돈. 궤적이 없으면 nil.
+        let projectedRealMinor: Int?
+        let retirementYear: Int
+    }
+
+    struct Mix: Hashable {
+        struct Part: Hashable {
+            let label: String
+            let percent: Int
+            let target: Int?
+        }
+        let title: String
+        let parts: [Part]
+    }
+
+    struct DiagnosisLine: Hashable {
+        let title: String
+        let status: DiagnosisStatus
+    }
 
     /// 로드맵 한 칸.
     struct Stop: Hashable {
@@ -76,10 +106,10 @@ struct OnePagerView: View {
     }
 
     /// 1페이지에 싣는 운용 원칙 개수. 나머지는 다음 주에 실린다 (24번).
-    private let principlesOnPage = 7
+    private let principlesOnPage = 6
 
     /// 카드에 늘어놓을 종목 줄 수. 넘치면 `외 N건` 으로 접는다.
-    private let holdingRowsPerCard = 8
+    private let holdingRowsPerCard = 7
 
     /// A4 가로 폭(595pt @72dpi). PDF 로 뽑으므로 포인트 단위가 그대로 종이다.
     private let width: CGFloat = 595
@@ -109,7 +139,7 @@ struct OnePagerView: View {
                 .foregroundStyle(Paper.muted)
             HStack(alignment: .lastTextBaseline) {
                 Text(title)
-                    .font(.system(size: 19, weight: .bold))
+                    .font(.system(size: 20, weight: .heavy))
                     .foregroundStyle(Paper.ink)
                 Spacer()
                 Text(periodText)
@@ -124,7 +154,12 @@ struct OnePagerView: View {
                     .foregroundStyle(Paper.bodyText)
                     .padding(.top, 1)
             }
-            Rectangle().fill(Paper.ink).frame(height: 1.5).padding(.top, 6)
+            // 머리 아래 굵은 선 + 가는 선 두 줄 — 인쇄물의 머리띠처럼 (255번 다듬기).
+            VStack(spacing: 1.5) {
+                Rectangle().fill(Paper.ink).frame(height: 2)
+                Rectangle().fill(Paper.ink).frame(height: 0.4)
+            }
+            .padding(.top, 6)
         }
     }
 
@@ -196,32 +231,48 @@ struct OnePagerView: View {
 
     // MARK: - B. 로드맵
 
+    /// **현황판처럼 선 위에 점을 찍는다** (254번, 12-05 사용자: "로드맵 그림에서 홈 화면처럼 선이 보이게").
+    /// 칸마다 위에 연도 · 나이, 가운데 선과 점, 아래 금액 · 이름. 지금은 채운 점, 은퇴는 굵은 테두리.
     private var roadmapRow: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 4) {
             blockTitle("전체 자산 로드맵")
             HStack(alignment: .top, spacing: 0) {
-                ForEach(roadmapStops, id: \.year) { stop in
-                    VStack(alignment: .leading, spacing: 1) {
-                        // **연도 옆에 가장 나이**를 적는다 (27번). 연도만 있으면
-                        // "그때 내가 몇 살인가" 를 머리로 계산해야 한다.
-                        HStack(spacing: 3) {
+                ForEach(Array(roadmapStops.enumerated()), id: \.element.year) { index, stop in
+                    VStack(spacing: 2) {
+                        HStack(spacing: 2) {
                             Text(verbatim: "\(stop.year)")
-                                .font(.figure(7))
-                                .foregroundStyle(Paper.faint)
+                                .font(.figure(7, weight: .medium))
+                                .foregroundStyle(Paper.bodyText)
                             if let age = headAge(inYear: stop.year) {
                                 Text(verbatim: "\(age)세")
                                     .font(.figure(6.5))
                                     .foregroundStyle(Paper.muted)
                             }
                         }
+                        ZStack {
+                            HStack(spacing: 0) {
+                                Rectangle().fill(index > 0 ? Paper.ink.opacity(0.35) : Color.clear)
+                                    .frame(height: 1)
+                                Rectangle().fill(index < roadmapStops.count - 1 ? Paper.ink.opacity(0.35) : Color.clear)
+                                    .frame(height: 1)
+                            }
+                            let isNow = index == 0
+                            let isLast = index == roadmapStops.count - 1
+                            Circle()
+                                .fill(isNow ? Paper.ink : Paper.sheet)
+                                .frame(width: isNow || isLast ? 7 : 5, height: isNow || isLast ? 7 : 5)
+                                .overlay(Circle().stroke(Paper.ink, lineWidth: isLast ? 1.5 : 0.8))
+                        }
+                        .frame(height: 8)
                         Text(Won.compact(Money(minorUnits: stop.minor, currency: .krw)))
-                            .font(.figure(10, weight: .semibold))
+                            .font(.figure(index == 0 || index == roadmapStops.count - 1 ? 11 : 10, weight: .bold))
                             .foregroundStyle(Paper.ink)
                         Text(stop.label)
                             .font(.system(size: 6.5))
                             .foregroundStyle(Paper.muted)
+                            .lineLimit(1)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity)
                 }
             }
         }
@@ -295,10 +346,15 @@ struct OnePagerView: View {
                     .font(.figure(6.5))
                     .foregroundStyle(Paper.muted)
             }
+            // 이름 · 합계 아래 가는 선 — 카드 머리와 종목 줄을 가른다 (255번 다듬기).
+            Rectangle().fill(Paper.rule).frame(height: 0.5).padding(.vertical, 1)
 
             // 보유 종목 — 상태 태그가 중요하다. `동결`·`신규` 가 원본의 핵심이었다.
             // 칸이 좁아졌으므로 넘치는 것은 접는다. 한 장을 넘기지 않는 것이
             // 이 문서의 첫 번째 규칙이다.
+            // **카드 높이를 맞춘다** (254번, 12-05 사용자: "가족 구성원별 카드 높이가 제각각이라 보기가 싫어").
+            // 종목 줄 수를 모든 카드에서 같은 칸 수(`holdingSlots`)로, 모자라면 빈 줄로 채운다 — 그래야 아래 막대 그림도
+            // 네 카드에서 같은 높이에 선다. `외 N건` · `※` 줄도 한 카드라도 있으면 모든 카드에 자리를 둔다.
             ForEach(visibleHoldings(of: member), id: \.id) { holding in
                 HStack(spacing: 3) {
                     Text(holdingLabel(holding))
@@ -318,32 +374,42 @@ struct OnePagerView: View {
                         .foregroundStyle(Paper.bodyText)
                 }
             }
-            if hiddenHoldingCount(of: member) > 0 {
-                Text("외 \(hiddenHoldingCount(of: member))건")
+            ForEach(0..<max(0, holdingSlots - visibleHoldings(of: member).count), id: \.self) { _ in
+                Text(verbatim: " ")
+                    .font(.system(size: 6.5))
+            }
+            if reservesHiddenLine {
+                Text(hiddenHoldingCount(of: member) > 0 ? "외 \(hiddenHoldingCount(of: member))건" : " ")
                     .font(.system(size: 6))
                     .foregroundStyle(Paper.faint)
+            }
+            if reservesNote {
+                Text(member.note.isEmpty ? " " : "※ \(member.note)")
+                    .font(.system(size: 6))
+                    .foregroundStyle(Paper.muted)
+                    .lineLimit(1)
             }
 
             if let series = memberSeries.first(where: { $0.memberID == member.id }),
                series.bars.count > 1 {
                 miniChart(series)
-                    .padding(.top, 2)
-            }
-
-            if !member.note.isEmpty {
-                Text("※ \(member.note)")
-                    .font(.system(size: 6))
-                    .foregroundStyle(Paper.muted)
-                    .lineLimit(2)
+                    .padding(.top, 3)
             }
         }
-        .padding(6)
+        .padding(7)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Paper.sheet)
         .overlay {
-            Rectangle().stroke(Paper.rule, lineWidth: 0.5)
+            Rectangle().stroke(Paper.ink.opacity(0.18), lineWidth: 0.6)
         }
     }
+
+    /// 모든 카드가 같이 쓰는 종목 줄 칸 수 — 가장 많은 사람에 맞추되 `holdingRowsPerCard` 를 넘지 않는다.
+    private var holdingSlots: Int {
+        min(holdingRowsPerCard, members.map { allHoldings(of: $0).count }.max() ?? 0)
+    }
+    private var reservesHiddenLine: Bool { members.contains { hiddenHoldingCount(of: $0) > 0 } }
+    private var reservesNote: Bool { members.contains { !$0.note.isEmpty } }
 
     private func holdingLabel(_ holding: Holding) -> String {
         let account = holding.account
@@ -369,30 +435,36 @@ struct OnePagerView: View {
     /// **로드맵과 같은 해를 쓴다.** 그래야 1페이지 안에서 위의 로드맵 줄과
     /// 구성원 카드가 같은 시간축을 갖는다.
     private func miniChart(_ series: MemberSeries) -> some View {
+        // **막대마다 그때 금액 · 연도 · 나이** (254번). 벽에 붙여 두고 멀리서 읽는 종이라 막대만으로는 숫자를 모른다.
         let maxValue = max(series.bars.map(\.minor).max() ?? 1, 1)
+        let barArea: CGFloat = 30
         return HStack(alignment: .bottom, spacing: 3) {
-            ForEach(series.bars, id: \.year) { bar in
+            ForEach(Array(series.bars.enumerated()), id: \.element.year) { index, bar in
+                let isLast = index == series.bars.count - 1
                 VStack(spacing: 1) {
                     Spacer(minLength: 0)
+                    Text(Won.compact(Money(minorUnits: bar.minor, currency: .krw)))
+                        .font(.figure(5.5, weight: isLast ? .bold : .medium))
+                        .foregroundStyle(isLast ? Paper.ink : Paper.bodyText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                     Rectangle()
-                        .fill(Paper.ink.opacity(0.75))
+                        .fill(Paper.ink.opacity(isLast ? 0.85 : 0.55))
                         // maxValue 가 0 이면 NaN 높이가 된다 — 레이아웃이 깨진다 (159번).
                         .frame(height: maxValue > 0
-                               ? max(1, 26 * CGFloat(bar.minor) / CGFloat(maxValue))
+                               ? max(1, barArea * CGFloat(bar.minor) / CGFloat(maxValue))
                                : 1)
-                    Text(verbatim: "\(bar.year % 100)")
-                        .font(.figure(5.5))
-                        .foregroundStyle(Paper.faint)
-                    if let age = bar.age {
-                        Text(verbatim: "\(age)세")
-                            .font(.figure(5))
-                            .foregroundStyle(Paper.faint)
-                    }
+                    Text(verbatim: "\(bar.year)")
+                        .font(.figure(5.5, weight: .medium))
+                        .foregroundStyle(Paper.bodyText)
+                    Text(bar.age.map { "\($0)세" } ?? " ")
+                        .font(.figure(5))
+                        .foregroundStyle(Paper.muted)
                 }
                 .frame(maxWidth: .infinity)
             }
         }
-        .frame(height: 40)
+        .frame(height: 58)
     }
 
     /// 본인 부담과 회사 매칭을 나눠 적는다 — 원본이 그렇게 적었다.
@@ -433,8 +505,14 @@ struct OnePagerView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 3) {
+                // **오른쪽 칸을 채운다** (255번, 12-05 사용자: "우측 하단에 여백도 많이 남아서 보기가 싫으니").
+                // 벽에 붙여 두고 매주 보는 종이 — 목표까지 어디쯤인지, 자산이 어떻게 나뉘었는지, 진단이 어떤지를 한눈에.
+                if let goal { goalBlock(goal) }
+                if !mixes.isEmpty { mixBlock.padding(.top, goal == nil ? 0 : 6) }
+                if !diagnoses.isEmpty { diagnosisBlock.padding(.top, 6) }
                 if !cashEvents.isEmpty {
                     blockTitle("목돈 흐름")
+                        .padding(.top, 6)
                     ForEach(cashEvents.sorted { $0.date < $1.date }) { event in
                         HStack {
                             Text("\(yearText(event.date)) \(event.label.isEmpty ? "목돈" : event.label)")
@@ -471,6 +549,123 @@ struct OnePagerView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.top, 10)
+    }
+
+    // MARK: - 오른쪽 칸 (255번)
+
+    /// `은퇴 목표 25억 (오늘 돈)` · 지금 막대 · 은퇴 시점 예상 눈금. 금액은 모두 오늘 돈.
+    private func goalBlock(_ goal: Goal) -> some View {
+        let now = max(0, Double(goal.nowMinor) / Double(max(goal.targetMinor, 1)))
+        let projected = goal.projectedRealMinor.map { max(0, Double($0) / Double(max(goal.targetMinor, 1))) }
+        return VStack(alignment: .leading, spacing: 3) {
+            blockTitle("은퇴 목표")
+            HStack(alignment: .lastTextBaseline, spacing: 4) {
+                Text(Won.compact(Money(minorUnits: goal.targetMinor, currency: .krw)))
+                    .font(.figure(11, weight: .bold))
+                    .foregroundStyle(Paper.ink)
+                Text("오늘 돈 · \(String(goal.retirementYear))년")
+                    .font(.system(size: 6.5))
+                    .foregroundStyle(Paper.muted)
+                Spacer(minLength: 2)
+                Text("지금 \(Int((min(now, 9.99) * 100).rounded()))%")
+                    .font(.figure(8, weight: .semibold))
+                    .foregroundStyle(Paper.ink)
+            }
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Rectangle().fill(Paper.rule)
+                    Rectangle().fill(Paper.ink.opacity(0.8))
+                        .frame(width: proxy.size.width * CGFloat(min(now, 1)))
+                    if let projected {
+                        // 은퇴 시점 예상 자리 — 세로 눈금
+                        Rectangle().fill(Paper.ink)
+                            .frame(width: 1.2, height: 9)
+                            .offset(x: proxy.size.width * CGFloat(min(projected, 1)) - 0.6)
+                    }
+                }
+            }
+            .frame(height: 6)
+            if let projected, let real = goal.projectedRealMinor {
+                Text("눈금: 은퇴 시점 예상 \(Won.compact(Money(minorUnits: real, currency: .krw))) (오늘 돈) · 목표의 \(Int((projected * 100).rounded()))%")
+                    .font(.system(size: 6))
+                    .foregroundStyle(Paper.muted)
+            }
+        }
+    }
+
+    /// 자산군 · 지역 — 회색 띠 하나에 칸을 나누고, 아래에 `주식 62 (목표 60)`.
+    private var mixBlock: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            blockTitle("자산 비중")
+            ForEach(mixes, id: \.title) { mix in
+                VStack(alignment: .leading, spacing: 1.5) {
+                    Text(mix.title)
+                        .font(.system(size: 6.5, weight: .medium))
+                        .foregroundStyle(Paper.bodyText)
+                    GeometryReader { proxy in
+                        HStack(spacing: 0.8) {
+                            ForEach(Array(mix.parts.enumerated()), id: \.element.label) { index, part in
+                                Rectangle()
+                                    .fill(Paper.ink.opacity(shade(index)))
+                                    .frame(width: max(0, proxy.size.width * CGFloat(part.percent) / 100 - 0.8))
+                            }
+                        }
+                    }
+                    .frame(height: 6)
+                    Text(mix.parts.map { part in
+                        part.target.map { "\(part.label) \(part.percent) (목표 \($0))" } ?? "\(part.label) \(part.percent)"
+                    }.joined(separator: " · ") + "%")
+                        .font(.figure(6))
+                        .foregroundStyle(Paper.muted)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    /// 막대 칸의 회색 — 큰 것부터 진하게. 흑백 인쇄에서도 칸이 갈린다.
+    private func shade(_ index: Int) -> Double {
+        [0.85, 0.6, 0.4, 0.25, 0.15, 0.08][min(index, 5)]
+    }
+
+    /// 진단 한눈에 — 두 칸씩 `조치 · 부동산 비중` 처럼. 금액은 없다(남에게 건네도 되게).
+    private var diagnosisBlock: some View {
+        let rows = stride(from: 0, to: diagnoses.count, by: 2).map { Array(diagnoses[$0..<min($0 + 2, diagnoses.count)]) }
+        return VStack(alignment: .leading, spacing: 3) {
+            blockTitle("자산 진단")
+            ForEach(rows.indices, id: \.self) { index in
+                HStack(spacing: 8) {
+                    ForEach(rows[index], id: \.title) { line in
+                        HStack(spacing: 3) {
+                            Text(line.status.label)
+                                .font(.system(size: 5.5, weight: .bold))
+                                .foregroundStyle(line.status == .act ? Paper.sheet : Paper.ink)
+                                .frame(width: 24)
+                                .padding(.vertical, 1)
+                                .background(statusFill(line.status))
+                                .overlay(Rectangle().stroke(Paper.ink.opacity(0.6), lineWidth: 0.4))
+                            Text(line.title)
+                                .font(.system(size: 6.5))
+                                .foregroundStyle(Paper.bodyText)
+                                .lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    if rows[index].count == 1 { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                }
+            }
+        }
+    }
+
+    /// 흑백에서도 갈리게 — 조치는 검정 바탕, 주의는 회색, 지킴 · 입력 필요는 흰 바탕.
+    private func statusFill(_ status: DiagnosisStatus) -> Color {
+        switch status {
+        case .act: return Paper.ink
+        case .watch: return Paper.rule
+        case .pass, .unknown: return Paper.sheet
+        }
     }
 
     private var principleTitle: String {
@@ -546,11 +741,16 @@ struct OnePagerView: View {
 
     // MARK: - 부품
 
+    /// 구역 제목 — 작은 굵은 글자 + 오른쪽 끝까지 가는 가는 선 (255번 · 다듬기). 구역의 시작이 한눈에 보이게.
     private func blockTitle(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 7, weight: .semibold))
-            .tracking(1)
-            .foregroundStyle(Paper.muted)
+        HStack(spacing: 5) {
+            Text(text)
+                .font(.system(size: 7, weight: .bold))
+                .tracking(0.8)
+                .foregroundStyle(Paper.ink)
+                .fixedSize()
+            Rectangle().fill(Paper.rule).frame(height: 0.6)
+        }
     }
 
     /// 날짜 모양은 `DateText` 한 곳에서 (192번 H). 포맷터를 안 만드니 카드마다 불러도 가볍다.

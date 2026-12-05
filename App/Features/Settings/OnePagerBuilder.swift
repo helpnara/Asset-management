@@ -37,6 +37,32 @@ enum OnePagerBuilder {
         let memberOwn = members.reduce(0) { $0 + $1.monthlyContributionMinor }
         let planMonthly = plan?.monthlyContributionMinor ?? 0
 
+        // **오른쪽 칸 — 은퇴 목표 · 자산 비중 · 진단 한눈에** (255번, 12-05 사용자가 고름). 화면과 같은 함수로 낸다.
+        let accounts = members.flatMap(\.sortedAccounts)
+        let diagnosis = plan.map {
+            Diagnostics.run($0.diagnosticsInput(rollup: rollup, accounts: accounts, projection: projection,
+                                                members: members, calendar: calendar))
+        }
+        let goal: OnePagerView.Goal? = plan.flatMap { plan -> OnePagerView.Goal? in
+            guard plan.targetAmountMinor > 0 else { return nil }
+            let atRetirement = projection?.point(inYear: plan.retirementYear, calendar: calendar)
+            return .init(targetMinor: plan.targetAmountMinor,
+                         nowMinor: rollup.netWorth.minorUnits,
+                         projectedRealMinor: atRetirement?.real.minorUnits,
+                         retirementYear: plan.retirementYear)
+        }
+        let familyTargets: [FamilyTarget] = (plan?.household?.familyTargets as? Set<FamilyTarget>).map { Array($0) } ?? []
+        let tolerance = plan?.driftTolerance ?? Allocation.Tolerance()
+        let mixes: [OnePagerView.Mix] = [FamilyTarget.Dimension.assetClass, .region].compactMap { dimension -> OnePagerView.Mix? in
+            let slices = FamilyAllocation.slices(members, dimension: dimension, targets: familyTargets,
+                                                 tolerance: tolerance)
+            guard !slices.isEmpty else { return nil }
+            return .init(title: dimension == .region ? "지역 (투자자산)" : "자산군",
+                         parts: slices.sorted { $0.actual > $1.actual }.map { slice -> OnePagerView.Mix.Part in
+                             .init(label: slice.label, percent: slice.actualPercent, target: slice.targetPercent)
+                         })
+        }
+
         return OnePagerView(
             title: plan?.title ?? "우리 가족 노후자금 준비",
             asOfNote: plan?.asOfNote ?? "",
@@ -68,7 +94,10 @@ enum OnePagerBuilder {
             memberSeries: memberSeries(plan: plan, members: members, rollup: rollup,
                                        years: stops.map(\.year), calendar: calendar),
             today: today,
-            nextReview: ReviewWeek.nextSaturday(after: today, calendar: calendar)
+            nextReview: ReviewWeek.nextSaturday(after: today, calendar: calendar),
+            goal: goal,
+            mixes: mixes,
+            diagnoses: diagnosis?.diagnoses.map { .init(title: $0.title, status: $0.status) } ?? []
         )
     }
 
@@ -127,7 +156,9 @@ enum OnePagerBuilder {
 
             // 아이 카드에만 나이를 적는다. 원본이 그랬고, "2035년 = 13세" 가
             // 보이면 그 해가 무엇을 뜻하는지 바로 읽힌다.
-            let showsAge = member.age < 20
+            // **모두에게 나이를 적는다** (254번, 12-05 사용자: "년도(나이) 그리고 해당 시점의 자산 금액을 표시하자").
+            // 예전에는 아이 카드에만 적었다.
+            let showsAge = true
 
             let bars = years.map { year -> OnePagerView.MemberSeries.Bar in
                 let minor = year <= thisYear
