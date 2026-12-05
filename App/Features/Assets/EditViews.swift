@@ -16,6 +16,12 @@ struct MemberEditView: View {
     /// (docs/08-feedback.md 29번). 만들자마자 기록하면 취소한 것까지 남는다.
     @State private var nameOnOpen: String?
 
+    /// **월 적립을 사람마다 나눠 넣는가** (241번). 계획 탭의 `구성원별로 나눠 넣기` 가 꺼져 있으면 궤적 · 저축률 ·
+    /// 구성원 몫 모두 계획의 `매월 적립` 한 칸을 쓰고 아래 두 칸은 읽지 않는다(`Plan.effectiveMonthlyContribution`).
+    /// 예전에는 꺼져 있어도 칸이 그대로 보이고 바닥글이 "궤적에는 합계가 쓰이고" 라고 해, 적은 값이 조용히 버려졌다.
+    @Fetched(sort: \Plan.createdAt) private var plans: [Plan]
+    private var splitsByMember: Bool { Plan.primary(plans)?.usesMemberContributions ?? false }
+
     private let birthYears = 1930...Calendar.app.component(.year, from: .now)
 
     /// 폼이 보여 주는 은퇴 목표 **연도** — 적어 둔 나이를 그대로 더한 값이다.
@@ -132,14 +138,26 @@ struct MemberEditView: View {
                     }
                 }
 
-                Section {
-                    MoneyField(title: "월 적립 (본인 부담)",
-                               minorUnits: $member.monthlyContributionMinor)
-                    MoneyField(title: "회사 매칭", minorUnits: $member.employerMatchMinor)
-                } header: {
-                    Text("월 적립")
-                } footer: {
-                    Text("궤적에는 합계가 쓰이고, 저축률 진단에는 본인 부담만 씁니다. 회사가 넣어 주는 돈을 내 저축으로 세면 저축률이 실제보다 높게 나옵니다.")
+                if splitsByMember {
+                    Section {
+                        MoneyField(title: "월 적립 (본인 부담)",
+                                   minorUnits: $member.monthlyContributionMinor)
+                        MoneyField(title: "회사 매칭", minorUnits: $member.employerMatchMinor)
+                    } header: {
+                        Text("월 적립")
+                    } footer: {
+                        Text("궤적에는 합계가 쓰이고, 저축률 진단에는 본인 부담만 씁니다. 회사가 넣어 주는 돈을 내 저축으로 세면 저축률이 실제보다 높게 나옵니다.")
+                    }
+                } else {
+                    Section {
+                        Text("지금은 계획 탭의 매월 적립 한 칸(가족 합계)을 씁니다.")
+                            .font(.scaled(13))
+                            .foregroundStyle(Color.muted)
+                    } header: {
+                        Text("월 적립")
+                    } footer: {
+                        Text("사람마다 나눠 적으려면 계획 탭에서 구성원별로 나눠 넣기를 켜세요. 켜면 여기에 본인 부담과 회사 매칭을 적습니다.")
+                    }
                 }
 
                 Section {
@@ -585,10 +603,15 @@ struct AccountEditView: View {
             return "궤적에서 이 계좌의 돈이 자라는 속도입니다. 비워 두면 주식·ETF 는 계획의 연 기대수익률로, 채권·금·예수금은 계획의 자산군별 값으로 굴립니다. 여기 적으면 이 계좌의 모든 종목에 이 값이 걸립니다."
         case .lowYield:
             return "예적금·연금보험은 투자 수익률로 굴리지 않습니다. 금리가 바뀌면 여기서 고치세요."
+        // 켜 두면 실제로 그 값이 쓰인다(`Plan` 의 계좌 수익률이 이긴다) — 바닥글이 토글 상태와 어긋나지 않게 (246번).
         case .realEstate:
-            return "부동산은 계획의 부동산 상승률을 따릅니다."
+            return !account.isGone && account.expectedReturnBP != nil
+                ? "이 계좌는 위 값으로 굴립니다 — 계획의 부동산 상승률 대신 씁니다."
+                : "부동산은 계획의 부동산 상승률을 따릅니다. 이 집만 다르게 보려면 위를 켜세요."
         case .fixed:
-            return "전월세보증금·받을 돈은 자라지 않는 돈으로 봅니다. 궤적에서 명목 그대로 남습니다."
+            return !account.isGone && account.expectedReturnBP != nil
+                ? "켜 두어 위 값으로 굴립니다. 전월세보증금 · 받을 돈은 보통 자라지 않는 돈이라 끄고 둡니다."
+                : "전월세보증금·받을 돈은 자라지 않는 돈으로 봅니다. 궤적에서 명목 그대로 남습니다."
         }
     }
 }
@@ -653,7 +676,7 @@ struct HoldingEditView: View {
                 } header: {
                     Text("목표 비중")
                 } footer: {
-                    Text("같은 자산군 안에서의 비중입니다. 자산군끼리의 비중은 자산 탭 → 구성원 → 목표 비중에서 정합니다. 정해 두면 매주 점검할 때 어긋난 종목에 배지가 뜹니다.")
+                    Text("이 계좌 안에서의 비중입니다 — 계좌 안 종목을 더해 100%. 자산군 · 지역 목표는 자산 탭 → 가족 총자산에서 정합니다. 정해 두면 매주 점검할 때 어긋난 종목에 배지가 뜹니다.")
                 }
 
                 Section {

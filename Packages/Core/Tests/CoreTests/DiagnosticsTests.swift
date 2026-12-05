@@ -229,6 +229,33 @@ struct DiagnosticsTests {
         #expect(noMonthly.action.hasSuffix("약 3억 7,450만원입니다."))
     }
 
+    @Test("경계값은 정확히 — 딱 허용 오차 · 딱 80% 선 · 딱 90% 는 한 단계 나쁘게 읽지 않는다 (245번)")
+    func exactBoundaries() {
+        // 투자자산 7억, 목표 60%, 허용 ±3%p. 미국 4억 4,100만 = 정확히 63% → 지킴(Double 로는 0.030000000000000027 이라 주의였다)
+        #expect(Diagnostics.run(input(us: 441_000_000, kr: 259_000_000, toleranceBP: 300))
+                .diagnosis(.countryMix)?.status == .pass)
+        // 정확히 −3%p(57%)도 지킴 — 양쪽이 같아야 한다
+        #expect(Diagnostics.run(input(us: 399_000_000, kr: 301_000_000, toleranceBP: 300))
+                .diagnosis(.countryMix)?.status == .pass)
+        // 정확히 +6%p(66%) · −6%p(54%) 는 둘 다 주의
+        #expect(Diagnostics.run(input(us: 462_000_000, kr: 238_000_000, toleranceBP: 300))
+                .diagnosis(.countryMix)?.status == .watch)
+        #expect(Diagnostics.run(input(us: 378_000_000, kr: 322_000_000, toleranceBP: 300))
+                .diagnosis(.countryMix)?.status == .watch)
+        // 저축률: 소득 800만, 기준 10% → 80% 선 64만 정확히 → 주의(Double 로는 조치였다)
+        #expect(Diagnostics.run(input(monthlyContribution: 640_000))
+                .diagnosis(.savingsRate)?.status == .watch)
+        // 부동산: 순자산 10억, 상한 35%, 비유동 3억 5,000만 정확히 → 상한 안(주의 — 90% 넘음)
+        #expect(Diagnostics.run(input(illiquid: 350_000_000))
+                .diagnosis(.realEstateShare)?.status == .watch)
+    }
+
+    @Test("월 소득이 없을 때 안내는 구성원 편집으로 보낸다 (240 · 245번)")
+    func savingsUnknownPointsToMembers() {
+        let diagnosis = Diagnostics.run(input(monthlyIncome: 0)).diagnosis(.savingsRate)
+        #expect(diagnosis?.action.contains("구성원 줄의 편집 → 월 소득") == true)
+    }
+
     // MARK: - 4) 세제혜택 계좌
 
     private func account(_ kind: AccountKind, paid: Int, limit: Int) -> LimitAccountInput {

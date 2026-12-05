@@ -34,7 +34,7 @@ extension FamilyTarget {
         var footnote: String {
             switch self {
             case .region:
-                return "상장 국가로 가릅니다. 부동산·전월세보증금·예적금처럼 상장되지 않은 것은 한국으로 잡힙니다."
+                return "투자자산을 상장 국가로 가릅니다 — 부동산 · 전월세보증금 · 받을 돈은 빼고 잽니다. 자산 진단의 국가 배분과 같은 기준입니다. 예적금처럼 상장되지 않은 것은 한국으로 잡힙니다."
             case .assetClass:
                 return "계좌를 가로질러 봅니다. 같은 자산군이 여러 계좌에 흩어져 있어도 하나로 합칩니다."
             }
@@ -251,6 +251,14 @@ enum FamilyAllocation {
         members.flatMap(\.sortedAccounts).filter { !$0.isArchived && !$0.kind.isLiability }
     }
 
+    /// 축마다 재는 계좌 (243번). **지역은 투자자산만** — 자산 진단의 국가 배분(`Valuation` 의 `countsAsInvestable`)과
+    /// 같은 분모다. 예전에는 가족 자산 전체(부동산 · 보증금 포함, 한국으로 잡힘)로 재서, 같은 "미국 30%" 목표를
+    /// 이 화면은 "미국 부족", 진단은 "미국에서 줄이세요" 로 정반대로 말할 수 있었다. 자산군은 그대로 전체.
+    private static func accounts(_ members: [Member], for dimension: FamilyTarget.Dimension) -> [Account] {
+        let all = assetAccounts(members)
+        return dimension == .region ? all.filter { $0.kind.countsAsInvestable } : all
+    }
+
     /// **1층 — 구성원 비중.** 분모는 가족 자산 합계다. 목표는 두지 않는다.
     static func memberSlices(_ members: [Member]) -> [Allocation.Slice] {
         let entries = members
@@ -295,7 +303,7 @@ enum FamilyAllocation {
         // 목표는 한 축에 한 번만 붙인다. 종목마다 붙이면 합쳐지면서 몇 배가 된다.
         var attached = Set<String>()
         var entries: [Allocation.Entry] = []
-        for account in assetAccounts(members) {
+        for account in accounts(members, for: dimension) {
             for holding in account.weightedHoldings {
                 let key = self.key(of: holding, dimension: dimension)
                 let bp = attached.insert(key).inserted ? targetByKey[key] : nil
@@ -318,7 +326,7 @@ enum FamilyAllocation {
     static func usedKeys(_ members: [Member],
                          dimension: FamilyTarget.Dimension) -> [String] {
         var seen: [String] = []
-        for account in assetAccounts(members) {
+        for account in accounts(members, for: dimension) {
             for holding in account.weightedHoldings {
                 let key = self.key(of: holding, dimension: dimension)
                 if !seen.contains(key) { seen.append(key) }

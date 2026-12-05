@@ -97,7 +97,8 @@ struct RoadmapStopSheet: View {
             row("넣을 돈 (적립)", contributed, sign: true)
             if !lumps.isZero { row("목돈 이벤트", lumps, sign: true) }
             row("자랄 돈 (수익)", gained, sign: true, tone: true)
-            if !withdrawn.isZero { row("꺼내 쓸 돈 (인출)", withdrawn, sign: true) }
+            // **꺼내는 돈은 빼기다** (244번). 인출은 양수로 저장돼 `+2.4억` 으로 찍혀, 줄을 더해도 연말 값이 안 나왔다.
+            if !withdrawn.isZero { row("꺼내 쓸 돈 (인출)", Money(minorUnits: -withdrawn.minorUnits, currency: .krw), sign: true) }
             row(stop.isNow ? "올해 말 예상" : "그 해 말 예상", point?.nominal ?? .zero(.krw), emphasized: true)
         }
     }
@@ -109,7 +110,7 @@ struct RoadmapStopSheet: View {
                 Rectangle().fill(Color.rule).frame(height: 1)
                 row("적립", summary.contributed, sign: true)
                 row("수익", summary.gain, sign: true, tone: true)
-                if !summary.withdrawn.isZero { row("인출", summary.withdrawn, sign: true) }
+                if !summary.withdrawn.isZero { row("인출", Money(minorUnits: -summary.withdrawn.minorUnits, currency: .krw), sign: true) }
             }
         }
     }

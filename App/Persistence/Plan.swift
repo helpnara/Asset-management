@@ -95,12 +95,15 @@ extension Plan {
     }
 
     /// 가족 자산 배분에 적힌 미국 목표. 없으면 `nil`.
+    ///
+    /// **지역 목표를 하나라도 적었으면 미국 0% 도 목표다** (242번). 예전에는 미국 줄의 `targetBP > 0` 만 봐서,
+    /// `한국 100 · 미국 0` 을 적은 집이 "목표 없음" 으로 읽혀 진단 기준의 기본 50% 로 돌아갔다.
+    /// 지역 목표가 모두 0 이면(아직 아무것도 안 적음) 그대로 `nil`.
     var familyUSTargetBP: Int? {
-        guard let targets = household?.familyTargets as? Set<FamilyTarget>,
-              let us = FamilyAllocation.canonical(Array(targets)).first(where: {
-                  $0.dimension == .region && $0.key == Region.unitedStates.rawValue && $0.targetBP > 0
-              }) else { return nil }
-        return us.targetBP
+        guard let targets = household?.familyTargets as? Set<FamilyTarget> else { return nil }
+        let region = FamilyAllocation.canonical(Array(targets)).filter { $0.dimension == .region }
+        guard region.contains(where: { $0.targetBP > 0 }) else { return nil }
+        return region.first { $0.key == Region.unitedStates.rawValue }?.targetBP ?? 0
     }
     /// 국가 배분의 허용 오차. **목표 비중 허용 오차와 같은 값**이다 (173번) —
     /// 사용자가 둘을 따로 둘 이유가 없다고 했다. `mixToleranceBP` 칸은 남아 있지만

@@ -359,7 +359,7 @@ public enum Diagnostics {
             let surplus = Money(minorUnits: projected.minorUnits - required.minorUnits,
                                 currency: required.currency)
             action = "은퇴 시점 예상이 필요액을 \(KoreanAmountFormatter.abbreviated(surplus, suffix: "원")) 넘습니다. 지금 속도를 유지하세요."
-        } else if share >= 0.9 {
+        } else if exactRatio(projected.minorUnits, of: required.minorUnits) >= Decimal(9) / 10 {
             status = .watch
             action = "\(KoreanAmountFormatter.abbreviated(gap, suffix: "원")) 모자랍니다. 시뮬레이션 탭에서 월 적립을 조금 올려 보면 언제 닿는지 보입니다."
         } else {
@@ -399,9 +399,11 @@ public enum Diagnostics {
 
         let status: DiagnosisStatus
         let action: String
-        if share <= cap {
+        // 경계는 `Decimal` 로 견준다 (245번) — 소수(Double)로는 정확히 상한인 값이 넘는 쪽으로 읽힐 수 있다.
+        let exactShare = exactRatio(input.illiquid.minorUnits, of: input.netWorth.minorUnits)
+        if exactShare <= input.illiquidCap.fraction {
             // 상한의 90%를 넘으면 미리 알린다. 부동산은 하루아침에 못 줄인다.
-            status = share >= cap * 0.9 ? .watch : .pass
+            status = exactShare >= input.illiquidCap.fraction * 9 / 10 ? .watch : .pass
             action = status == .watch
                 ? "상한 \(capText)%에 가깝습니다. 앞으로의 적립은 금융자산 쪽으로 두세요."
                 : "상한 \(capText)% 안입니다. 새로 부동산을 늘릴 때만 다시 보면 됩니다."
@@ -438,15 +440,19 @@ public enum Diagnostics {
         let us = ratio(input.byCountry["US"] ?? .zero(input.investable.currency), of: input.investable)
         let kr = ratio(input.byCountry["KR"] ?? .zero(input.investable.currency), of: input.investable)
         let target = decimalToDouble(input.usTarget.fraction)
-        let tolerance = decimalToDouble(input.mixTolerance.fraction)
         let drift = us - target
+        // **판정은 `Decimal` 로** (245번). Double 로는 0.63 − 0.6 = 0.030000000000000027 이라 정확히 +3%p 가
+        // 허용 오차를 넘은 것으로 읽혔다(−3%p 는 안 넘고). 문구의 %p 숫자만 위 Double 을 쓴다.
+        let usMinor = (input.byCountry["US"] ?? .zero(input.investable.currency)).minorUnits
+        let exactDrift = abs(exactRatio(usMinor, of: input.investable.minorUnits) - input.usTarget.fraction)
+        let exactTolerance = input.mixTolerance.fraction
 
         let status: DiagnosisStatus
         var action: String
-        if abs(drift) <= tolerance {
+        if exactDrift <= exactTolerance {
             status = .pass
             action = "목표 \(PercentFormatter.integer(input.usTarget.fraction))% 근처입니다. 다음 적립을 적은 쪽에 넣으면 저절로 맞춰집니다."
-        } else if abs(drift) <= tolerance * 2 {
+        } else if exactDrift <= exactTolerance * 2 {
             status = .watch
             action = drift > 0
                 ? "미국이 목표보다 \(points(drift)) 많습니다. 파는 대신 다음 적립을 한국 쪽에 넣어 맞추세요 — 팔면 세금이 붙습니다."
@@ -590,8 +596,8 @@ public enum Diagnostics {
     private static func savingsRate(_ input: DiagnosticsInput) -> Diagnosis {
         guard input.monthlyIncome.minorUnits > 0 else {
             return Diagnosis(kind: .savingsRate, status: .unknown,
-                             headline: "세후 월 소득을 넣어야 계산할 수 있습니다",
-                             action: "진단 기준에서 세후 월 소득을 넣으세요. 이 값은 저축률 계산에만 쓰고 다른 화면에는 나오지 않습니다.",
+                             headline: "월 소득을 넣어야 계산할 수 있습니다",
+                             action: "구성원마다 자산 탭 → 구성원 줄의 편집 → 월 소득에서 세후 월급을 적으세요 (240번 — 진단 기준에는 합계만 보입니다).",
                              progress: nil)
         }
 
@@ -601,10 +607,13 @@ public enum Diagnostics {
 
         let status: DiagnosisStatus
         let action: String
-        if rate >= floor {
+        // 경계는 `Decimal` 로 (245번) — Double 로는 0.1 × 0.8 = 0.08000000000000002 라 정확히 80% 선이 조치로 읽혔다.
+        let exactRate = exactRatio(input.monthlyContribution.minorUnits, of: input.monthlyIncome.minorUnits)
+        let exactFloor = input.savingsFloor.fraction
+        if exactRate >= exactFloor {
             status = .pass
             action = "기준 \(floorText)%를 넘습니다. 월급이 오르면 오른 만큼 적립도 올리면 비율이 유지됩니다."
-        } else if rate >= floor * 0.8 {
+        } else if exactRate >= exactFloor * 8 / 10 {
             status = .watch
             let need = neededContribution(input)
             action = "기준까지 월 \(KoreanAmountFormatter.abbreviated(need, suffix: "원")) 남았습니다. 월급날 자동이체를 먼저 걸어 두는 것이 가장 확실합니다."
@@ -674,10 +683,12 @@ public enum Diagnostics {
 
         let status: DiagnosisStatus
         let action: String
-        if rate <= cap {
+        // 경계는 `Decimal` 로 (245번).
+        let exactRent = exactRatio(input.annualRent.minorUnits, of: input.homePrice.minorUnits)
+        if exactRent <= input.rentCap.fraction {
             status = .pass
             action = "매매가 대비 월세가 기준 안입니다. 세 들어 살며 차액을 굴리는 것이 손해가 아닙니다."
-        } else if rate <= cap * 1.2 {
+        } else if exactRent <= input.rentCap.fraction * 12 / 10 {
             status = .watch
             action = "기준을 조금 넘습니다. 재계약 때 월세를 낮추거나 보증금을 올려 월세를 줄이는 쪽을 봅니다."
         } else {
@@ -691,6 +702,12 @@ public enum Diagnostics {
             action: action,
             progress: cap > 0 ? min(rate / cap, 1.5) : nil
         )
+    }
+
+    /// 판정용 정확한 비율 (245번). 표시용 `ratio`(Double)와 따로 둔다 — 경계에서 한 단계 나쁘게 읽히지 않게.
+    static func exactRatio(_ value: Int, of base: Int) -> Decimal {
+        guard base != 0 else { return 0 }
+        return Decimal(value) / Decimal(base)
     }
 
     private static func ratio(_ value: Money, of base: Money) -> Double {
