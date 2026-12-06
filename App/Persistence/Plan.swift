@@ -625,7 +625,9 @@ extension Plan {
                         kind: $0.kind,
                         name: $0.name,
                         contributedThisYear: Money(minorUnits: $0.contributedMinor(in: year), currency: .krw),
-                        annualLimit: Money(minorUnits: $0.annualLimitMinor, currency: .krw)
+                        annualLimit: Money(minorUnits: $0.annualLimitMinor, currency: .krw),
+                        // 지금 평가액 (259번) — 계좌 줄에 보이는 그 합계. 보관한 계좌는 0(합계에 안 잡히는 돈이다)
+                        balance: Money(minorUnits: $0.isArchived ? 0 : $0.totalMinor, currency: .krw)
                     )
                 },
             // 켜 둔 규칙과 채우는 순서는 계획에 저장된 사용자의 것이다 (47번).
