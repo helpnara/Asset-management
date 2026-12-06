@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>느린 부자 쇼츠 — 주식 창</title>
+<!--
+  느린 부자 유튜브 쇼츠 35편 (2026-12-06). 1080×1920 세로, 34.4초, 소리 없음.
+  기획: youtube-shorts.md 맨 아래 35편 기획(개발 세션 12-06 · 08 피드백 256번). 숫자 계산이 아닌 습관 — 덜 보고, 할 일만 한다.
+  비유(씨앗 · 우물)만 빌리고 강의 이름 · 출연자 · 영상은 쓰지 않는다. 두 농부는 그림이다(앱 화면 아님).
+  앱 문구(코드 그대로):
+    원칙 — App/Persistence/Principles.swift DefaultPrinciples `내가 할 일과 시간이 할 일을 나눕니다` + 설명(1.0.28 · 256).
+      새로 시작한 기기는 16번째, 이미 쓰는 기기는 `기본 원칙 넣기` 로 맨 뒤 — 번호가 갈려 영상에는 번호를 넣지 않았다.
+    주간 점검 — WeeklyReviewView.monthlyHint `10주째 그대로입니다 — 월 1회로 바꿀까요?` · `월 1회로` · `그대로 두기`
+      (StableHolding.weeks = 10 · 237번 · 1.0.25 부터). 종목 · 금액은 예시.
+    회고 — RetroNoteCard `원칙대로 했나요?` · `지켰다 · 일부 · 못 지켰다` · `편집` · 예시 글 · `2026.12.05 · 아빠` · 안내 줄(screenshots/23-retrospective 의 꼴 · 1.0.28).
+  **1.0.28 이 App Store 에 공개된 뒤에 게시한다** — 원칙 카드 · 회고 카드가 1.0.28 몫(12-06 심사 중).
+-->
+<style>
+  @font-face { font-family: "Pretendard"; font-weight: 500; src: url("fonts/Pretendard-Medium.woff2") format("woff2"); }
+  @font-face { font-family: "Pretendard"; font-weight: 700; src: url("fonts/Pretendard-Bold.woff2") format("woff2"); }
+  @font-face { font-family: "Pretendard"; font-weight: 800; src: url("fonts/Pretendard-ExtraBold.woff2") format("woff2"); }
+
+  :root {
+    --ink: #0B1017;
+    --muted: #5E6A75;
+    --surface: #F4F7F8;
+    --forest: #173D2E;
+    --forest-2: #1F5640;
+    --gold: #F2C94C;
+    --gain: #2E7D5B;
+    --dad: #1F5A7A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--surface); }
+  body { font-family: "Pretendard", sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+  .layer { position: absolute; inset: 0; will-change: opacity, transform; }
+  #bg-dark { background: radial-gradient(1200px 900px at 50% 30%, var(--forest-2), var(--forest) 70%); }
+  #bg-light { background: var(--surface); }
+  .blob { position: absolute; border-radius: 50%; filter: blur(60px); opacity: .55; }
+
+  .center { position: absolute; left: 0; right: 0; text-align: center; }
+
+  /* 물음 */
+  .q1 { top: 640px; font-size: 84px; font-weight: 800; color: #fff; letter-spacing: -2px; }
+  .q2 { top: 770px; font-size: 96px; font-weight: 800; color: var(--gold); letter-spacing: -2px; }
+  .q3 { top: 960px; font-size: 40px; font-weight: 500; color: rgba(255,255,255,.75); }
+
+  /* 앱 장면 — 위에 글, 아래에 화면 창 */
+  .title { position: absolute; left: 70px; right: 70px; top: 130px; font-size: 76px; font-weight: 800; letter-spacing: -1.8px; line-height: 1.12; }
+  .sub { position: absolute; left: 70px; right: 70px; top: 240px; font-size: 40px; font-weight: 500; color: var(--muted); line-height: 1.35; }
+  .window { position: absolute; left: 70px; top: 360px; width: 940px; height: 1300px; border-radius: 48px; overflow: hidden;
+            background: #fff; box-shadow: 0 40px 90px rgba(11,16,23,.22); }
+  .window img { position: absolute; left: 0; width: 940px; display: block; transform-origin: 50% 50%; }
+
+  .ring { position: absolute; border: 7px solid var(--gold); border-radius: 22px; box-shadow: 0 0 0 9999px rgba(11,16,23,0); }
+  .tag { position: absolute; padding: 12px 22px; border-radius: 18px; background: var(--forest); color: var(--gold);
+         font-size: 34px; font-weight: 800; white-space: nowrap; box-shadow: 0 12px 30px rgba(11,16,23,.25); }
+
+  .card { position: absolute; padding: 34px 44px; border-radius: 34px; background: #fff; box-shadow: 0 26px 70px rgba(11,16,23,.28); }
+
+  .chip { position: absolute; left: 140px; right: 140px; height: 140px; border-radius: 40px; background: rgba(255,255,255,.08);
+          border: 2px solid rgba(255,255,255,.18); color: #fff; font-size: 52px; font-weight: 800; display: flex; align-items: center; padding-left: 60px; }
+  .chip .x { width: 70px; height: 70px; border-radius: 35px; background: var(--gold); color: var(--forest); display: flex; align-items: center;
+             justify-content: center; font-size: 42px; font-weight: 800; margin-right: 40px; }
+
+  .icon { position: absolute; width: 320px; height: 320px; left: 380px; top: 420px; border-radius: 72px;
+          box-shadow: 0 30px 80px rgba(0,0,0,.35); overflow: hidden; }
+  .icon img { width: 100%; height: 100%; display: block; }
+  .brand { top: 800px; font-size: 104px; font-weight: 800; color: #fff; letter-spacing: -2px; }
+  .brand b { color: var(--gold); font-weight: 800; }
+  .tagline { top: 950px; font-size: 44px; font-weight: 500; color: rgba(255,255,255,.85); }
+  .cta-pill { display: inline-block; padding: 30px 56px; border-radius: 60px; background: #fff; color: var(--ink); font-size: 48px; font-weight: 800; }
+  .fine { font-size: 26px; font-weight: 500; color: rgba(255,255,255,.55); }
+
+  /* 셈 줄 */
+  .calc { position: absolute; left: 70px; right: 70px; top: 400px; padding: 50px 56px; border-radius: 40px; background: #fff;
+          box-shadow: 0 26px 70px rgba(11,16,23,.14); }
+  .ln { display: flex; justify-content: space-between; align-items: baseline; font-size: 50px; font-weight: 700; padding: 14px 0;
+        font-variant-numeric: tabular-nums; }
+  .ln .l { color: var(--muted); }
+  .ln.sum { border-top: 4px solid #E3E8EB; margin-top: 12px; padding-top: 30px; }
+  .ln.sum .r { font-size: 110px; font-weight: 800; color: var(--forest-2); letter-spacing: -2px; }
+  .pills { position: absolute; left: 70px; right: 70px; top: 1120px; display: flex; flex-direction: column; gap: 22px; }
+  .pill { display: flex; justify-content: space-between; padding: 30px 46px; border-radius: 30px; background: #fff;
+          box-shadow: 0 16px 40px rgba(11,16,23,.10); font-size: 48px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .pill .r { color: var(--forest-2); }
+  .pill.hi { background: #FFF4CF; border: 4px solid var(--gold); }
+
+  .row { position: absolute; left: 70px; right: 70px; padding: 40px 50px; border-radius: 36px; background: #fff;
+         box-shadow: 0 26px 70px rgba(11,16,23,.16); }
+  .row .k { font-size: 40px; font-weight: 700; color: var(--muted); line-height: 1.35; }
+  .row .v { margin-top: 8px; font-size: 92px; font-weight: 800; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
+  .row.big { background: #FFF4CF; border: 5px solid var(--gold); }
+  .row.big .v { color: var(--gain); }
+  .row.warn .v { color: #9A2B2B; }
+
+  .path { position: absolute; left: 70px; right: 70px; top: 1300px; padding: 40px 48px; border-radius: 34px; background: var(--forest);
+          color: #fff; box-shadow: 0 26px 70px rgba(11,16,23,.25); }
+  .path .k { font-size: 34px; font-weight: 700; color: rgba(255,255,255,.7); }
+  .path .v { margin-top: 12px; font-size: 44px; font-weight: 800; line-height: 1.35; }
+  .path .v b { color: var(--gold); }
+
+  .msg1 { top: 700px; font-size: 76px; font-weight: 800; color: rgba(255,255,255,.9); letter-spacing: -1.5px; }
+  .msg2 { top: 830px; font-size: 84px; font-weight: 800; color: var(--gold); letter-spacing: -1.5px; }
+  .msg3 { top: 1010px; font-size: 42px; font-weight: 500; color: rgba(255,255,255,.75); }
+
+  /* 그린 앱 화면 — 계획 탭의 자산군별 기대수익률 (PlanView.swift 문구 · 기본값 그대로) */
+  .ios { position: absolute; left: 70px; right: 70px; top: 380px; padding: 40px 0 34px; border-radius: 48px; background: #F2F2F7;
+         box-shadow: 0 40px 90px rgba(11,16,23,.22); }
+  .ios .nav { text-align: center; font-size: 40px; font-weight: 800; margin-bottom: 26px; }
+  .ios .hd { margin: 0 64px 14px; font-size: 32px; font-weight: 700; color: #6B6B70; }
+  .ios .grp { margin: 0 34px; border-radius: 30px; background: #fff; overflow: hidden; }
+  .ios .it { position: relative; display: flex; justify-content: space-between; align-items: center; height: 116px; padding: 0 34px;
+             font-size: 38px; font-weight: 500; }
+  .ios .it + .it::before { content: ""; position: absolute; left: 34px; right: 0; top: 0; border-top: 2px solid #E5E5EA; }
+  .ios .it .val { display: flex; align-items: center; gap: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ios .step { display: flex; width: 170px; height: 60px; border-radius: 16px; background: #EEEEF0; font-size: 40px; font-weight: 500;
+               color: #3A3A3C; }
+  .ios .step span { flex: 1; display: flex; align-items: center; justify-content: center; }
+  .ios .step span + span { border-left: 2px solid #D8D8DC; }
+  .bars { position: absolute; left: 70px; right: 70px; top: 1060px; display: flex; flex-direction: column; gap: 46px; }
+  .bar .k { font-size: 38px; font-weight: 700; color: var(--muted); margin-bottom: 14px; }
+  .bar .track { height: 96px; border-radius: 24px; background: #E3E8EB; overflow: hidden; }
+  .bar .fill { height: 100%; border-radius: 24px; transform-origin: left center; }
+  .ios .ft { margin: 16px 64px 0; font-size: 28px; font-weight: 500; color: #6B6B70; line-height: 1.4; }
+
+  .seg2 { display:flex; width:300px; height:64px; border-radius:16px; background:#EEEEF0; padding:4px; font-size:34px; font-weight:600; }
+  .seg2 span { flex:1; display:flex; align-items:center; justify-content:center; border-radius:12px; color:#3A3A3C; }
+  .seg2 span.on { background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.12); color:#0B1017; font-weight:800; }
+  .tg { width:100px; height:60px; border-radius:30px; background:#34C759; position:relative; display:inline-block; }
+  .tg i { position:absolute; top:4px; left:44px; width:52px; height:52px; border-radius:26px; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.2); }
+  .tg.off { background:#E5E5EA; } .tg.off i { left:4px; }
+  .chipd { padding:10px 22px; border-radius:14px; background:#EEEEF0; font-size:34px; font-weight:600; }
+
+  /* 35편 — 두 농부 (그림 · 앱 화면 아님) */
+  .farm { position:absolute; top:430px; width:450px; height:900px; border-radius:40px; background:#fff; box-shadow:0 26px 70px rgba(11,16,23,.14); overflow:hidden; }
+  .farm .sky { position:absolute; left:0; right:0; top:0; height:520px; background:linear-gradient(180deg,#EAF3EE,#F7FAF8); }
+  .farm .soil { position:absolute; left:0; right:0; top:520px; bottom:0; background:linear-gradient(180deg,#8A6A4A,#6E5236); }
+  .farm .hole { position:absolute; left:155px; top:500px; width:140px; height:70px; border-radius:50%; background:#5A4029; }
+  .farm .seed { position:absolute; left:205px; width:40px; height:28px; border-radius:50%; background:#D9B57A; border:3px solid #A6844F; }
+  .farm .stem { position:absolute; left:221px; width:8px; background:#2E7D5B; border-radius:4px; transform-origin:bottom center; }
+  .farm .leaf { position:absolute; width:70px; height:38px; background:#3E9A6E; border-radius:70px 0; }
+  .farm .cap1 { position:absolute; left:30px; right:30px; top:640px; text-align:center; font-size:40px; font-weight:800; color:#fff; line-height:1.3; }
+  .farm .cap2 { position:absolute; left:30px; right:30px; top:770px; text-align:center; font-size:32px; font-weight:600; color:rgba(255,255,255,.85); }
+  .farm .day { position:absolute; left:0; right:0; top:40px; text-align:center; font-size:34px; font-weight:800; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .drop { position:absolute; width:16px; height:24px; border-radius:50% 50% 50% 50% / 60% 60% 40% 40%; background:#5AA9E6; }
+  /* 원칙 카드 · 회고 카드 */
+  .pcard { position:absolute; left:70px; right:70px; top:470px; padding:56px 56px 60px; border-radius:40px; background:#fff; box-shadow:0 26px 70px rgba(11,16,23,.16); }
+  .pcard .pt { font-size:58px; font-weight:800; letter-spacing:-1.2px; line-height:1.25; }
+  .pcard .pd { margin-top:28px; font-size:40px; font-weight:500; color:#3B4650; line-height:1.55; }
+  .pcard .pd b { color:var(--forest-2); }
+  .hint { margin:6px 34px 0; padding:18px 34px 26px; }
+  .hint .t { font-size:30px; color:#8E8E93; }
+  .hint .b { margin-top:14px; display:flex; gap:40px; font-size:32px; }
+  .seg3 { display:flex; height:84px; border-radius:22px; background:#EEEEF0; padding:6px; font-size:36px; font-weight:600; margin-top:26px; }
+  .seg3 span { flex:1; display:flex; align-items:center; justify-content:center; border-radius:18px; color:#3A3A3C; }
+  .seg3 span.on { background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.12); color:#0B1017; font-weight:800; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg-dark" class="layer"></div>
+  <div id="bg-light" class="layer">
+    <div class="blob" style="width:700px;height:700px;left:-220px;top:-200px;background:#CFE8D6"></div>
+    <div class="blob" style="width:600px;height:600px;right:-240px;top:1100px;background:#FBE9B5"></div>
+  </div>
+
+  <div id="s-hook" class="layer">
+    <div class="center q1" id="q1">주식 창,</div>
+    <div class="center q2" id="q2">하루에 몇 번 여세요?</div>
+    <div class="center q3" id="q3">자주 보는 것이 지키는 것은 아닙니다</div>
+  </div>
+
+  <div id="s-farm" class="layer">
+    <div class="title" id="farm-title">씨앗을 심은 두 농부</div>
+    <div class="sub" id="farm-sub">같은 날 심고, 다르게 기다렸다면</div>
+    <div class="farm" id="fa" style="left:70px">
+      <div class="sky"></div><div class="soil"></div><div class="day" id="fa-day">1일째</div>
+      <div class="hole" id="fa-hole"></div>
+      <div class="seed" id="fa-seed" style="top:520px"></div>
+      <div class="cap1">날마다 파헤쳐<br>잘 크나 확인</div>
+      <div class="cap2" id="fa-res">싹이 나지 않습니다</div>
+    </div>
+    <div class="farm" id="fb" style="left:560px">
+      <div class="sky"></div><div class="soil"></div><div class="day" id="fb-day">1일째</div>
+      <div class="seed" style="top:560px"></div>
+      <div class="stem" id="fb-stem" style="top:330px;height:230px"></div>
+      <div class="leaf" id="fb-l1" style="left:155px;top:360px"></div>
+      <div class="leaf" id="fb-l2" style="left:228px;top:320px;border-radius:0 70px;"></div>
+      <div class="drop" id="fb-d1" style="left:190px;top:120px"></div>
+      <div class="drop" id="fb-d2" style="left:240px;top:90px"></div>
+      <div class="drop" id="fb-d3" style="left:280px;top:140px"></div>
+      <div class="cap1">물 주고, 잡초 뽑고<br>기다림</div>
+      <div class="cap2" id="fb-res">싹이 올라옵니다</div>
+    </div>
+  </div>
+
+  <div id="s-rule" class="layer">
+    <div class="title" id="rule-title">내가 할 일과<br>시간이 할 일</div>
+    <div class="pcard" id="rule-card" style="top:470px">
+      <div class="pt">내가 할 일과 시간이 할 일을 나눕니다</div>
+      <div class="pd">매주 적고, 원칙대로 넣고, 돌아보는 것은 <b>내 일</b>입니다. 불어나는 것은 <b>시간의 일</b>입니다. 심은 씨앗을 날마다 파헤치면 싹이 나지 않습니다 — 주식 창 대신 물을 주고 잡초를 뽑습니다.</div>
+    </div>
+    <div class="path" id="rule-path" style="top:1330px">
+      <div class="k">더보기 → 운용 원칙</div>
+      <div class="v">느린 부자의 <b>기본 원칙</b> 한 줄</div>
+    </div>
+  </div>
+
+  <div id="s-week" class="layer">
+    <div class="title" id="week-title">시세는 안 가져옵니다</div>
+    <div class="sub" id="week-sub">토요일 한 번, 직접 적습니다</div>
+    <div class="ios" id="week-win">
+      <div class="nav">주간 점검</div>
+      <div class="hd">종합계좌 · 증권사 A</div>
+      <div class="grp">
+        <div class="it"><span>해외 ETF A</span><span class="val">48,200,000</span></div>
+        <div class="it"><span>국내 대형주</span><span class="val">9,100,000</span></div>
+      </div>
+      <div class="grp" style="margin-top:22px">
+        <div class="it" style="border-left:8px solid #1F5640"><span>배당 ETF C</span><span class="val">12,400,000</span></div>
+        <div class="hint" id="week-hint">
+          <div class="t">10주째 그대로입니다 — 월 1회로 바꿀까요?</div>
+          <div class="b"><span style="color:#1F5640;font-weight:700">월 1회로</span><span style="color:#8E8E93">그대로 두기</span></div>
+        </div>
+      </div>
+      <div class="ring" id="week-r" style="left:20px;top:440px;width:900px;height:250px"></div>
+    </div>
+    <div class="path" id="week-path" style="top:1330px">
+      <div class="k">자주 보지 않아도 되는 종목은</div>
+      <div class="v">앱이 먼저 <b>덜 보자</b>고 묻습니다</div>
+    </div>
+  </div>
+
+  <div id="s-retro" class="layer">
+    <div class="title" id="retro-title">한 달에 한 번, 돌아보기</div>
+    <div class="sub" id="retro-sub">더보기 → 회고 → 월간</div>
+    <div class="pcard" id="retro-card" style="top:420px">
+      <div style="display:flex;justify-content:space-between;font-size:40px;font-weight:800"><span>원칙대로 했나요?</span><span style="font-size:34px;font-weight:600;color:#1F5640">편집</span></div>
+      <div class="seg3"><span id="k1">지켰다</span><span id="k2">일부</span><span id="k3">못 지켰다</span></div>
+      <div class="pd" style="font-size:38px;color:#0B1017">둘째 주 적립을 한 주 미뤘다 — 월급날이 바뀐 줄 몰랐다. 다음 달부터 자동이체 날짜를 월급 다음 날로.</div>
+      <div style="margin-top:22px;font-size:30px;color:#8E8E93">2026.12.05 · 아빠</div>
+      <div style="margin-top:22px;font-size:28px;color:#8E8E93;line-height:1.5">넣은 돈 · 자란 돈은 시간이 하는 일입니다. 여기에는 우리가 한 일을 적습니다 — 원칙대로 넣고 기다렸는지, 안 됐다면 왜인지.</div>
+    </div>
+    <div class="path" id="retro-path" style="top:1330px">
+      <div class="k">가족이 함께 봅니다</div>
+      <div class="v">못 지킨 달도 <b>다음에 쓸 한 줄</b>이 남습니다</div>
+    </div>
+  </div>
+
+  <div id="s-msg" class="layer">
+    <div class="center msg1" id="m1">날마다 파헤치지 않고</div>
+    <div class="center msg2" id="m2">물 주고, 기다리고, 돌아보기</div>
+    <div class="center msg3" id="m3">내 일은 내가 — 불어나는 건 시간이</div>
+  </div>
+
+  <div id="s-cta" class="layer">
+    <div class="icon" id="cta-icon"><img src="../../App/Assets.xcassets/AppIcon.appiconset/icon-1024.png" alt=""></div>
+    <div class="center brand" id="cta-name">느린 <b>부자</b></div>
+    <div class="center tagline" id="cta-tag">느리게, 그래도 꾸준히</div>
+    <div class="center" id="cta-store" style="top:1100px"><span class="cta-pill">App Store 에서 ‘느린 부자’</span></div>
+    <div class="center" id="cta-free" style="top:1270px;font-size:38px;font-weight:500;color:rgba(255,255,255,.8)">무료 · iPhone · iPad · 서버 · 광고 · 회원가입 없음</div>
+    <div class="center fine" id="cta-fine" style="top:1400px">앱은 시세를 가져오지 않습니다 — 일주일에 한 번 직접 적습니다<br>투자에는 손실이 날 수 있습니다 · 앱 화면의 종목 · 금액 · 글은 예시이며 투자 조언이 아닙니다</div>
+  </div>
+</div>
+
+<script>
+const T = {
+  hook:  [0.0, 3.4],
+  farm:  [3.4, 9.8],
+  rule:  [9.8, 15.4],
+  week:  [15.4, 20.8],
+  retro: [20.8, 26.2],
+  msg:   [26.2, 29.6],
+  cta:   [29.6, 34.4],
+};
+const DURATION = 34.4;
+// ── 도움 함수 (9편과 같다) ─────────────────────────────────────
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const easeOut = x => 1 - Math.pow(1 - x, 3);
+const easeInOut = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const back = x => { const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const $ = id => document.getElementById(id);
+
+const IN = 0.3, OUT = 0.25;
+function sceneAlpha(t, [a, b]) {
+  if (t < a || t > b) return 0;
+  return Math.min(prog(t, a, a + IN), 1 - prog(t, b - OUT, b));
+}
+function rise(el, t, at, dur = 0.5, dy = 50) {
+  const p = easeOut(prog(t, at, at + dur));
+  el.style.opacity = p;
+  el.style.transform = `translateY(${(1 - p) * dy}px)`;
+}
+function pop(el, t, at, dur = 0.45) {
+  const p = prog(t, at, at + dur);
+  el.style.opacity = clamp(p * 2);
+  el.style.transform = `scale(${0.6 + 0.4 * back(p)})`;
+}
+function ring(el, t, at, stay = 1.4) {
+  const p = prog(t, at, at + 0.35);
+  const out = prog(t, at + stay, at + stay + 0.3);
+  el.style.opacity = clamp(p * 2) * (1 - out);
+  el.style.transform = `scale(${1.12 - 0.12 * easeOut(p)})`;
+}
+function tag(el, t, at, stay = 1.4) {
+  el.style.opacity = prog(t, at + 0.15, at + 0.5) * (1 - prog(t, at + stay, at + stay + 0.3));
+}
+function show(el, a) { el.style.opacity = a; el.style.visibility = a > 0.001 ? "visible" : "hidden"; }
+
+/** 앱 화면 장면 하나 — 제목 · 부제가 오르고 창이 아래서 올라온다. */
+function screenScene(t, key, prefix) {
+  const [a] = T[key];
+  rise($(`${prefix}-title`), t, a + 0.05);
+  rise($(`${prefix}-sub`), t, a + 0.25, 0.5, 30);
+  const winIn = easeOut(prog(t, a, a + 0.6));
+  $(`${prefix}-win`).style.transform = `translateY(${(1 - winIn) * 300}px)`;
+  return a;
+}
+
+// ── 한 장 그리기 ─────────────────────────────────────────────
+function render(t) {
+  const darkA = t < (T.hook[1] + T.farm[0]) / 2 + 0.2
+    ? 1 - prog(t, T.hook[1] - OUT, T.hook[1] + 0.1)
+    : prog(t, T.msg[0] - OUT, T.msg[0] + 0.1);
+  show($("bg-dark"), 1);
+  show($("bg-light"), 1 - darkA);
+  const hookA = t <= T.hook[1] ? 1 - prog(t, T.hook[1] - OUT, T.hook[1]) : 0;
+  show($("s-hook"), hookA);
+
+  const fA = sceneAlpha(t, T.farm);
+  show($("s-farm"), fA);
+  if (fA) {
+    const a = T.farm[0];
+    rise($("farm-title"), t, a + 0.05);
+    rise($("farm-sub"), t, a + 0.25, 0.5, 30);
+    rise($("fa"), t, a + 0.4, 0.5, 60);
+    rise($("fb"), t, a + 0.6, 0.5, 60);
+    // 날이 간다 — 1일째 → 30일째
+    const days = Math.round(1 + 29 * easeInOut(prog(t, a + 1.0, a + 4.6)));
+    $("fa-day").textContent = days + "일째"; $("fb-day").textContent = days + "일째";
+    // 왼쪽 — 날마다 씨앗을 꺼내 본다 (위아래로 들썩)
+    const dig = Math.abs(Math.sin((t - a) * 5.0)) * prog(t, a + 1.0, a + 1.3) * (1 - prog(t, a + 4.6, a + 4.8));
+    $("fa-seed").style.top = (520 - 90 * dig) + "px";
+    $("fa-hole").style.opacity = 0.6 + 0.4 * dig;
+    // 오른쪽 — 물방울이 떨어지고 싹이 자란다
+    const g = easeOut(prog(t, a + 1.4, a + 4.6));
+    $("fb-stem").style.transform = `scaleY(${g})`;
+    $("fb-l1").style.opacity = prog(t, a + 3.0, a + 3.5); $("fb-l2").style.opacity = prog(t, a + 3.4, a + 3.9);
+    ["fb-d1","fb-d2","fb-d3"].forEach((id, i) => {
+      const p = ((t - a) * 0.9 + i * 0.33) % 1;
+      $(id).style.transform = `translateY(${p * 380}px)`; $(id).style.opacity = (t > a + 1.0 && t < a + 4.8) ? 1 - p : 0;
+    });
+    $("fa-res").style.opacity = prog(t, a + 4.6, a + 5.0); $("fb-res").style.opacity = prog(t, a + 4.8, a + 5.2);
+  }
+
+  const rA = sceneAlpha(t, T.rule);
+  show($("s-rule"), rA);
+  if (rA) {
+    const a = T.rule[0];
+    rise($("rule-title"), t, a + 0.05);
+    rise($("rule-card"), t, a + 0.4, 0.6, 60);
+    rise($("rule-path"), t, a + 2.2, 0.5, 40);
+  }
+
+  const wA = sceneAlpha(t, T.week);
+  show($("s-week"), wA);
+  if (wA) {
+    const a = screenScene(t, "week", "week");
+    $("week-hint").style.opacity = prog(t, a + 1.2, a + 1.6);
+    ring($("week-r"), t, a + 1.7, 3.0);
+    rise($("week-path"), t, a + 2.3, 0.5, 40);
+  }
+
+  const tA = sceneAlpha(t, T.retro);
+  show($("s-retro"), tA);
+  if (tA) {
+    const a = T.retro[0];
+    rise($("retro-title"), t, a + 0.05);
+    rise($("retro-sub"), t, a + 0.25, 0.5, 30);
+    rise($("retro-card"), t, a + 0.4, 0.6, 60);
+    const on = t > a + 1.4 ? "k2" : null;
+    ["k1","k2","k3"].forEach(id => $(id).className = id === on ? "on" : "");
+    rise($("retro-path"), t, a + 2.4, 0.5, 40);
+  }
+
+  const gA = sceneAlpha(t, T.msg);
+  show($("s-msg"), gA);
+  if (gA) { const a = T.msg[0]; rise($("m1"), t, a + 0.1); pop($("m2"), t, a + 0.6, 0.5); rise($("m3"), t, a + 1.4, 0.5, 30); }
+
+  const cA = sceneAlpha(t, [T.cta[0], DURATION + 1]);
+  show($("s-cta"), cA);
+  if (cA) {
+    const a = T.cta[0];
+    pop($("cta-icon"), t, a + 0.05, 0.6);
+    rise($("cta-name"), t, a + 0.45);
+    rise($("cta-tag"), t, a + 0.85, 0.5, 30);
+    pop($("cta-store"), t, a + 1.3, 0.5);
+    rise($("cta-free"), t, a + 1.7, 0.5, 20);
+    rise($("cta-fine"), t, a + 2.0, 0.5, 10);
+  }
+}
+window.DURATION = DURATION;
+window.render = render;
+window.ready = Promise.all([document.fonts.ready, ...[...document.images].map(img => img.decode().catch(() => {}))]);
+
+if (!location.search.includes("frames")) {
+  window.ready.then(() => {
+    const start = performance.now();
+    const tick = now => { render(((now - start) / 1000) % (DURATION + 1)); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  });
+}
+</script>
+</body>
+</html>
