@@ -583,6 +583,12 @@ extension Plan {
         // 머리줄은 "부동산 · 전월세보증금" 이라고 말했다. 리츠(투자 계좌의 부동산 자산군)도 안 든다.
         let illiquid = rollup.illiquid
         let year = calendar.component(.year, from: .now)
+        // 올해가 시작되기 전 마지막 점검의 종목별 값 (260번) — 세제혜택 계좌의 "올해 증감".
+        let lastYearValues: [UUID: Int]? = {
+            guard let context = managedObjectContext,
+                  let boundary = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) else { return nil }
+            return HoldingRecord.lastValues(before: boundary, in: context)
+        }()
 
         // **소득은 구성원 합이 먼저다** (docs/05-roadmap.md 마지막 묶음 3).
         // 사람마다 월급·기타 수입을 적었으면 그 합이 가족 월 소득이고, 아무도 안
@@ -620,14 +626,20 @@ extension Plan {
             currentYear: year,
             limitAccounts: accounts
                 .filter { $0.kind.hasContributionLimit }
-                .map {
-                    LimitAccountInput(
-                        kind: $0.kind,
-                        name: $0.name,
-                        contributedThisYear: Money(minorUnits: $0.contributedMinor(in: year), currency: .krw),
-                        annualLimit: Money(minorUnits: $0.annualLimitMinor, currency: .krw),
+                .map { account -> LimitAccountInput in
+                    // 작년 마지막 점검에서 지금 이 계좌 종목들의 값 (260번). 올해 생긴 종목은 0, 작년 점검이 없으면 nil.
+                    // 보관한 계좌는 지금도 작년도 0 — 그 종류의 증감을 흔들지 않게.
+                    let start = lastYearValues.map { values in
+                        account.isArchived ? 0 : account.sortedHoldings.reduce(0) { $0 + (values[$1.id] ?? 0) }
+                    }
+                    return LimitAccountInput(
+                        kind: account.kind,
+                        name: account.name,
+                        contributedThisYear: Money(minorUnits: account.contributedMinor(in: year), currency: .krw),
+                        annualLimit: Money(minorUnits: account.annualLimitMinor, currency: .krw),
                         // 지금 평가액 (259번) — 계좌 줄에 보이는 그 합계. 보관한 계좌는 0(합계에 안 잡히는 돈이다)
-                        balance: Money(minorUnits: $0.isArchived ? 0 : $0.totalMinor, currency: .krw)
+                        balance: Money(minorUnits: account.isArchived ? 0 : account.totalMinor, currency: .krw),
+                        yearStartBalance: start.map { Money(minorUnits: $0, currency: .krw) }
                     )
                 },
             // 켜 둔 규칙과 채우는 순서는 계획에 저장된 사용자의 것이다 (47번).

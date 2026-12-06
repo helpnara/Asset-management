@@ -313,8 +313,33 @@ struct DiagnosticsTests {
         ]
         let diagnosis = try #require(Diagnostics.run(input(accounts: accounts)).diagnosis(.taxAdvantagedOrder))
         #expect(diagnosis.headline == "세제혜택 계좌 4개 · 평가액 1억 2,000만원 (투자자산의 17%)")
-        #expect(diagnosis.detail == "IRP 3,500만원 · 연금저축 4,500만원 · ISA 4,000만원 · 올해 한도 합계 3,200만원 — 올해 넣은 돈은 증권사 앱에서")
+        // 작년 기록을 안 넘기면 올해 증감은 적지 않는다 — 종류마다 한 줄 · 한도 합계 · 증권사 앱 안내
+        #expect(diagnosis.detail == "IRP 3,500만원\n연금저축 4,500만원\nISA 4,000만원\n올해 한도 합계 3,200만원\n올해 넣은 돈은 증권사 앱에서 확인하세요.")
         #expect(diagnosis.progress == nil)
+    }
+
+    @Test("작년 마지막 점검 대비 올해 증감 — 종류별 · 부호 · 넣은 돈 + 수익이라는 안내 (260번)")
+    func limitsShowYearGrowth() throws {
+        func line(_ kind: AccountKind, balance: Int, start: Int?) -> LimitAccountInput {
+            LimitAccountInput(kind: kind, name: kind.label, contributedThisYear: won(0), annualLimit: won(0),
+                              balance: won(balance), yearStartBalance: start.map { won($0) })
+        }
+        // IRP 3,000만(작년 말 2,700만) + 올해 연 IRP 500만(작년 말 0) → +800만 · 연금저축 4,500만(3,900만) → +600만 ·
+        // ISA 4,000만(4,200만) → -200만 (파이썬으로 따로 셈). 한도를 안 적어 한도 합계 줄은 없다.
+        let accounts = [
+            line(.irp, balance: 30_000_000, start: 27_000_000),
+            line(.irp, balance: 5_000_000, start: 0),
+            line(.pensionSavings, balance: 45_000_000, start: 39_000_000),
+            line(.isa, balance: 40_000_000, start: 42_000_000),
+        ]
+        let diagnosis = try #require(Diagnostics.run(input(accounts: accounts)).diagnosis(.taxAdvantagedOrder))
+        #expect(diagnosis.detail == "IRP 3,500만원 · 올해 +800만원\n연금저축 4,500만원 · 올해 +600만원\nISA 4,000만원 · 올해 -200만원\n올해 증감은 넣은 돈과 수익을 합친 값입니다. 실제로 넣은 돈은 증권사 앱에서 확인하세요.")
+
+        // ISA 만 작년 기록이 없으면 그 줄만 `작년 말 기록 없음`
+        let partly = accounts.map { $0.kind == .isa ? line(.isa, balance: 40_000_000, start: nil) : $0 }
+        let other = try #require(Diagnostics.run(input(accounts: partly)).diagnosis(.taxAdvantagedOrder))
+        #expect(other.detail?.contains("ISA 4,000만원 · 작년 말 기록 없음") == true)
+        #expect(other.detail?.contains("IRP 3,500만원 · 올해 +800만원") == true)
     }
 
     @Test("10 ~ 12월에만 주의, 그 밖은 지킴 · 문구가 계좌 종류에 맞다 (239번)")
