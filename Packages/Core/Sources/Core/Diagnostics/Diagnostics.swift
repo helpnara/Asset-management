@@ -113,12 +113,20 @@ public struct LimitAccountInput: Sendable, Hashable {
     public var contributedThisYear: Money
     /// 연간 한도. 0이면 판단하지 않는다.
     public var annualLimit: Money
+    /// **지금 평가액** — 매주 점검에서 적은 그 계좌 종목의 합 (259번). 올해 넣은 돈이 아니다 — 수익까지 든 잔액이다.
+    public var balance: Money
+    /// **작년 마지막 점검의 평가액** (260번). nil = 작년에 점검 기록이 없다(올해 증감을 셀 수 없다).
+    /// 올해 생긴 계좌 · 종목은 0 — 올해 들어온 돈이다.
+    public var yearStartBalance: Money?
 
-    public init(kind: AccountKind, name: String, contributedThisYear: Money, annualLimit: Money) {
+    public init(kind: AccountKind, name: String, contributedThisYear: Money, annualLimit: Money,
+                balance: Money = Money(minorUnits: 0, currency: .krw), yearStartBalance: Money? = nil) {
         self.kind = kind
         self.name = name
         self.contributedThisYear = contributedThisYear
         self.annualLimit = annualLimit
+        self.balance = balance
+        self.yearStartBalance = yearStartBalance
     }
 
     public var remaining: Money {
@@ -595,16 +603,60 @@ public enum Diagnostics {
         let monthsLeft = max(12 - monthOfYear + 1, 0)
         let kinds = fillOrder(tracked, order: input.contributionOrder)
         let totalLimit = tracked.reduce(0) { $0 + max($1.annualLimit.minorUnits, 0) }
-        let limitText = totalLimit > 0
-            ? " · 한도 합계 \(KoreanAmountFormatter.abbreviated(Money(minorUnits: totalLimit, currency: input.netWorth.currency), suffix: "원"))"
-            : ""
+        let currency = input.netWorth.currency
+        func won(_ minor: Int) -> String {
+            KoreanAmountFormatter.abbreviated(Money(minorUnits: minor, currency: currency), suffix: "원")
+        }
+        let limitText = totalLimit > 0 ? " · 한도 합계 \(won(totalLimit))" : ""
+        // **지금 얼마가 들어 있나** (259번, 12-06 사용자: "세제혜택 계좌에 얼마가 들어 있는지 확인해서 보여줘야하지 않을까?").
+        // 매주 점검에서 적은 평가액을 더할 뿐이라 새로 적을 것이 없다. **올해 넣은 돈은 아니다** — 수익이 섞여 있어
+        // 한도를 채웠는지는 여전히 모른다(239번). 그래서 한도 합계 옆에 "증권사 앱에서" 를 붙인다.
+        let balanceTotal = tracked.reduce(0) { $0 + max($1.balance.minorUnits, 0) }
+        guard balanceTotal > 0 else {
+            return Diagnosis(
+                kind: .taxAdvantagedOrder,
+                status: taxStatus(monthsLeft: monthsLeft),
+                // 순서는 카드 아래 `채우는 순서:` 줄이 이미 보인다 — 제목은 계좌 수와 한도 합계만.
+                headline: "세제혜택 계좌 \(tracked.count)개" + limitText,
+                action: taxAction(kinds: kinds, monthsLeft: monthsLeft),
+                progress: nil
+            )
+        }
+        var shareText = ""
+        if input.investable.minorUnits > 0 {
+            let percent = Decimals.roundedInt(exactRatio(balanceTotal, of: input.investable.minorUnits) * 100, rounding: .plain)
+            shareText = " (투자자산의 \(percent)%)"
+        }
+        // 종류별 평가액 — 채우는 순서대로, 한 줄에 하나. 같은 종류가 둘이면(아빠 IRP · 엄마 IRP) 더한다.
+        // **올해 증감** (260번, 12-06 사용자: "작년 연말 마지막 금액 대비 올해 얼마나 증가했는지는 연간 단위로 구분될 수 있다")
+        // — 작년 마지막 점검의 평가액에서 지금까지. **넣은 돈 + 수익 − 뺀 돈** 이라 한도를 채웠는지는 여전히 모른다(239번) —
+        // 그래서 끝줄에 그 뜻을 밝힌다. 그 종류 계좌 중 하나라도 작년 기록이 없으면 `작년 말 기록 없음`.
+        var anyGrowth = false
+        var lines: [String] = kinds.map { kind in
+            let mine = tracked.filter { $0.kind == kind }
+            let now = mine.reduce(0) { $0 + max($1.balance.minorUnits, 0) }
+            var line = "\(kind.label) \(won(now))"
+            if mine.allSatisfy({ $0.yearStartBalance != nil }) {
+                let start = mine.reduce(0) { $0 + max($1.yearStartBalance?.minorUnits ?? 0, 0) }
+                line += " · 올해 " + KoreanAmountFormatter.abbreviated(Money(minorUnits: now - start, currency: currency),
+                                                                    suffix: "원", sign: .always)
+                anyGrowth = true
+            } else if tracked.contains(where: { $0.yearStartBalance != nil }) {
+                line += " · 작년 말 기록 없음"
+            }
+            return line
+        }
+        if totalLimit > 0 { lines.append("올해 한도 합계 \(won(totalLimit))") }
+        lines.append(anyGrowth
+                     ? "올해 증감은 넣은 돈과 수익을 합친 값입니다. 실제로 넣은 돈은 증권사 앱에서 확인하세요."
+                     : "올해 넣은 돈은 증권사 앱에서 확인하세요.")
         return Diagnosis(
             kind: .taxAdvantagedOrder,
             status: taxStatus(monthsLeft: monthsLeft),
-            // 순서는 카드 아래 `채우는 순서:` 줄이 이미 보인다 — 제목은 계좌 수와 한도 합계만.
-            headline: "세제혜택 계좌 \(tracked.count)개" + limitText,
+            headline: "세제혜택 계좌 \(tracked.count)개 · 평가액 \(won(balanceTotal))" + shareText,
             action: taxAction(kinds: kinds, monthsLeft: monthsLeft),
-            progress: nil
+            progress: nil,
+            detail: lines.joined(separator: "\n")
         )
     }
 

@@ -15,6 +15,8 @@ public struct Position: Sendable, Hashable {
     /// **부동산 · 전월세보증금 계좌인가** (257번). 자산 진단의 부동산 비중이 이것만 센다 —
     /// 예전에는 `자산 − 투자자산` 이라 받을 돈까지 섞였다. 리츠처럼 투자 계좌 안의 부동산 자산군은 아니다.
     public var isIlliquid: Bool
+    /// **혼합형 펀드의 주식 비중** (258번, basis point). 0 = 나누지 않음. 자산군 합계만 이것으로 나눈다(`MixedFund`).
+    public var equityShareBP: Int
 
     public init(
         memberID: UUID,
@@ -24,7 +26,8 @@ public struct Position: Sendable, Hashable {
         value: Money,
         isLiability: Bool,
         countsAsInvestable: Bool,
-        isIlliquid: Bool = false
+        isIlliquid: Bool = false,
+        equityShareBP: Int = 0
     ) {
         self.memberID = memberID
         self.accountID = accountID
@@ -34,6 +37,7 @@ public struct Position: Sendable, Hashable {
         self.isLiability = isLiability
         self.countsAsInvestable = countsAsInvestable
         self.isIlliquid = isIlliquid
+        self.equityShareBP = equityShareBP
     }
 }
 
@@ -105,7 +109,11 @@ public enum Valuation {
             if position.countsAsInvestable {
                 investable += value
                 byCountry[position.countryCode, default: .zero(base)] += value
-                byAssetClass[position.assetClass, default: .zero(base)] += value
+                // 혼합형 펀드는 주식 · 채권으로 나눠 센다 (258번). 나누지 않으면 조각 하나.
+                for part in MixedFund.parts(value: value.minorUnits, assetClass: position.assetClass,
+                                            equityShareBP: position.equityShareBP) {
+                    byAssetClass[part.assetClass, default: .zero(base)] += Money(minorUnits: part.value, currency: base)
+                }
             }
         }
 

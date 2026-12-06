@@ -493,28 +493,8 @@ struct AccountEditView: View {
         return "이 계좌에 담긴 종목 \(count)개와 적어 온 평가액이 함께 사라집니다. 되돌릴 수 없습니다."
     }
 
-    /// **올해 납입액 칸** (199번 B2). 지난해 값이면 0 으로 보이고, 적으면 올해 것으로 적힌다.
-    private var thisYearContribution: Binding<Int> {
-        Binding(
-            get: {
-                guard !account.isGone else { return 0 }
-                return account.contributedMinor(in: Calendar.app.component(.year, from: .now))
-            },
-            set: { newValue in
-                guard !account.isGone else { return }
-                account.annualContributionMinor = newValue
-                account.annualContributionYear = Calendar.app.component(.year, from: .now)
-            }
-        )
-    }
-
-    /// 지난해에 적어 둔 값이 있으면 한 줄 덧붙인다 — 0 으로 보이는 까닭.
-    private var lastYearNote: String {
-        guard !account.isGone, account.annualContributionMinor > 0 else { return "" }
-        let year = account.contributionYear
-        guard year != Calendar.app.component(.year, from: .now) else { return "" }
-        return " (\(year)년에 적은 \(Won.grouped(account.annualContributionMinor))원은 지난해 것으로 둡니다.)"
-    }
+    // 올해 납입액 칸은 239번에서 화면에서 뺐다 — 묶던 코드도 261번 전수 조사에서 지웠다.
+    // 저장 칸(`annualContributionMinor` · `annualContributionYear`)은 CloudKit 에 올라가 있어 남기고 백업에도 싣는다.
 
     private func cancel() {
         MoneyKeyboard.shared.discardActive()
@@ -744,6 +724,33 @@ struct HoldingEditView: View {
                     // 자산군을 바꿨는데 상품 종류가 안 맞으면 그 자산군의 기본으로.
                     if !assetClass.allowedInstrumentTypes.contains(holding.instrumentType) {
                         holding.instrumentType = assetClass.defaultInstrumentType
+                    }
+                    // 주식 · 채권 밖으로 옮기면 혼합형 비중은 뜻이 없다 — 안 보이는 값을 남기지 않는다 (258번).
+                    if !MixedFund.canMix(assetClass), holding.equityShareBP != 0 {
+                        holding.equityShareBP = 0
+                    }
+                }
+
+                // **혼합형 펀드 · TDF** (258번, 모델 5판). 주식 · 채권 종목에서만 — 주식 비중을 적으면
+                // 그만큼 주식, 나머지를 채권으로 나눠 센다(가족 자산 배분 자산군 · 주식 비중 진단 · 궤적 수익률).
+                if MixedFund.canMix(holding.assetClass) {
+                    Section {
+                        Toggle("주식과 채권이 섞인 펀드", isOn: Binding(
+                            get: { holding.equityShareBP > 0 },
+                            set: { holding.equityShareBP = $0 ? 6_000 : 0 }
+                        ))
+                        if holding.equityShareBP > 0 {
+                            PercentStepper(title: "주식 비중", basisPoints: Binding(
+                                get: { holding.equityShareBP },
+                                set: { holding.equityShareBP = $0 }
+                            ), range: 500...9_500, step: 500, isLive: { !isCancelled && !holding.isGone })
+                        }
+                    } header: {
+                        Text("혼합형 펀드")
+                    } footer: {
+                        Text(holding.equityShareBP > 0
+                             ? "TDF · 자산배분형처럼 섞인 펀드입니다. 주식 \(holding.equityShareBP / 100)% · 채권 \(100 - holding.equityShareBP / 100)% 로 나눠 셉니다 — 가족 자산 배분의 자산군, 자산 진단의 주식 비중, 궤적의 수익률에. 비중은 운용사 안내(투자설명서 · 월간 운용보고서)의 주식 비중을 적으세요. TDF 는 해마다 주식이 줄어드니 가끔 고쳐 주세요."
+                             : "TDF · 자산배분형처럼 주식과 채권이 섞인 펀드면 켜세요. 주식 비중만큼 주식, 나머지를 채권으로 나눠 셉니다.")
                     }
                 }
 

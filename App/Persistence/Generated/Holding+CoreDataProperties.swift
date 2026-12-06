@@ -65,6 +65,11 @@ extension Holding {
         set { targetWeightBPNumber = newValue.map(NSNumber.init(value:)) }
     }
 
+    /// **혼합형 펀드 · TDF 의 주식 비중** (258번, 모델 5판, basis point). 0 = 나누지 않음.
+    /// 자산군이 주식 · 채권일 때만 쓴다 — 이 비율만큼 주식, 나머지를 채권으로 센다(`MixedFund`).
+    /// 옛 판 앱은 이 칸을 모르고 종목 하나를 자산군 하나로 그대로 센다(자료는 그대로).
+    @NSManaged var equityShareBP: Int
+
     @NSManaged var sortIndex: Int
 
     @NSManaged var createdAt: Date

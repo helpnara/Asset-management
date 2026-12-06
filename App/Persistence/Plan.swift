@@ -472,22 +472,25 @@ extension Plan {
             for account in member.sortedAccounts where !account.isArchived {
                 let profile = account.kind.returnProfile
                 for holding in account.sortedHoldings where holding.valueMinor != 0 {
-                    let value = holding.valueMinor
-                    let key: Key
-                    if let custom = account.expectedReturnBP {
-                        // 계좌에 따로 적은 수익률이 그 안의 모든 종목에 이긴다.
-                        key = Key(profile: profile, bp: custom, custom: true)
-                    } else if profile == .investment,
-                              let rate = classReturnBP(for: holding.assetClass) {
-                        // **투자 계좌 안의 채권·금·예수금** (D6). 계좌는 투자자산인데
-                        // 종목은 주식 속도로 안 자라는 것들 — 자산군의 수익률로
-                        // 따로 굴리고, 계획 수익률 손잡이는 건드리지 않는다.
-                        key = Key(profile: rate.profile, bp: rate.bp, custom: true)
-                    } else {
-                        key = Key(profile: profile, bp: defaultReturnBP(for: profile), custom: false)
+                    // 혼합형 펀드는 주식 몫 · 채권 몫을 따로 굴린다 (258번). 나누지 않으면 조각 하나.
+                    for part in holding.assetClassParts where part.value != 0 {
+                        let value = part.value
+                        let key: Key
+                        if let custom = account.expectedReturnBP {
+                            // 계좌에 따로 적은 수익률이 그 안의 모든 종목에 이긴다.
+                            key = Key(profile: profile, bp: custom, custom: true)
+                        } else if profile == .investment,
+                                  let rate = classReturnBP(for: part.assetClass) {
+                            // **투자 계좌 안의 채권·금·예수금** (D6). 계좌는 투자자산인데
+                            // 종목은 주식 속도로 안 자라는 것들 — 자산군의 수익률로
+                            // 따로 굴리고, 계획 수익률 손잡이는 건드리지 않는다.
+                            key = Key(profile: rate.profile, bp: rate.bp, custom: true)
+                        } else {
+                            key = Key(profile: profile, bp: defaultReturnBP(for: profile), custom: false)
+                        }
+                        // 부채는 음수로 담는다. 그래야 덩어리의 합이 순자산과 맞는다.
+                        sums[key, default: 0] += account.kind.isLiability ? -value : value
                     }
-                    // 부채는 음수로 담는다. 그래야 덩어리의 합이 순자산과 맞는다.
-                    sums[key, default: 0] += account.kind.isLiability ? -value : value
                 }
             }
         }
@@ -580,6 +583,12 @@ extension Plan {
         // 머리줄은 "부동산 · 전월세보증금" 이라고 말했다. 리츠(투자 계좌의 부동산 자산군)도 안 든다.
         let illiquid = rollup.illiquid
         let year = calendar.component(.year, from: .now)
+        // 올해가 시작되기 전 마지막 점검의 종목별 값 (260번) — 세제혜택 계좌의 "올해 증감".
+        let lastYearValues: [UUID: Int]? = {
+            guard let context = managedObjectContext,
+                  let boundary = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) else { return nil }
+            return HoldingRecord.lastValues(before: boundary, in: context)
+        }()
 
         // **소득은 구성원 합이 먼저다** (docs/05-roadmap.md 마지막 묶음 3).
         // 사람마다 월급·기타 수입을 적었으면 그 합이 가족 월 소득이고, 아무도 안
@@ -617,12 +626,20 @@ extension Plan {
             currentYear: year,
             limitAccounts: accounts
                 .filter { $0.kind.hasContributionLimit }
-                .map {
-                    LimitAccountInput(
-                        kind: $0.kind,
-                        name: $0.name,
-                        contributedThisYear: Money(minorUnits: $0.contributedMinor(in: year), currency: .krw),
-                        annualLimit: Money(minorUnits: $0.annualLimitMinor, currency: .krw)
+                .map { account -> LimitAccountInput in
+                    // 작년 마지막 점검에서 지금 이 계좌 종목들의 값 (260번). 올해 생긴 종목은 0, 작년 점검이 없으면 nil.
+                    // 보관한 계좌는 지금도 작년도 0 — 그 종류의 증감을 흔들지 않게.
+                    let start = lastYearValues.map { values in
+                        account.isArchived ? 0 : account.sortedHoldings.reduce(0) { $0 + (values[$1.id] ?? 0) }
+                    }
+                    return LimitAccountInput(
+                        kind: account.kind,
+                        name: account.name,
+                        contributedThisYear: Money(minorUnits: account.contributedMinor(in: year), currency: .krw),
+                        annualLimit: Money(minorUnits: account.annualLimitMinor, currency: .krw),
+                        // 지금 평가액 (259번) — 계좌 줄에 보이는 그 합계. 보관한 계좌는 0(합계에 안 잡히는 돈이다)
+                        balance: Money(minorUnits: account.isArchived ? 0 : account.totalMinor, currency: .krw),
+                        yearStartBalance: start.map { Money(minorUnits: $0, currency: .krw) }
                     )
                 },
             // 켜 둔 규칙과 채우는 순서는 계획에 저장된 사용자의 것이다 (47번).

@@ -172,6 +172,7 @@ DEFINE SCHEMA
         CD_note STRING,
         CD_note_ckAsset ASSET,
         CD_targetWeightBP INT64,
+        CD_equityShareBP INT64,
         CD_sortIndex INT64,
         CD_createdAt TIMESTAMP,
         CD_accountID STRING,

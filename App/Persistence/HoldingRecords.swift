@@ -38,6 +38,24 @@ extension HoldingRecord {
         }
     }
 
+    /// **올해가 시작되기 전 마지막 점검의 종목별 값** (260번). 그런 점검이 없으면 nil — 세제혜택 진단이 "올해 증감" 을
+    /// 적지 않는다. 점검을 끝낼 때 모든 종목(고정 포함)이 한 줄씩 남으므로 그 주의 줄만 읽으면 된다.
+    static func lastValues(before boundary: Date, in context: NSManagedObjectContext) -> [UUID: Int]? {
+        guard let anchor = context.all(
+            HoldingRecord.self,
+            sortedBy: [NSSortDescriptor(key: "weekAnchor", ascending: false)],
+            predicate: NSPredicate(format: "weekAnchor < %@", boundary as NSDate),
+            limit: 1).first?.weekAnchor else { return nil }
+        let range = ReviewWeek.nearbyRange(of: anchor)
+        let lines = context.all(
+            HoldingRecord.self,
+            predicate: NSPredicate(format: "weekAnchor > %@ AND weekAnchor < %@", range.lower as NSDate, range.upper as NSDate))
+            .filter { ReviewWeek.isSameWeek($0.weekAnchor, anchor) }
+        var values: [UUID: Int] = [:]
+        for line in lines { values[line.holdingID] = line.valueMinor }
+        return values
+    }
+
     /// 한 종목의 지난 값들, **오래된 주가 앞**. 최근 `limit` 주만.
     static func history(of holdingID: UUID, in context: NSManagedObjectContext,
                         limit: Int = 26) -> [HoldingRecord] {
