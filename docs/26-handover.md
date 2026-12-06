@@ -13,13 +13,13 @@
 
 | | 상태 | 원본 |
 |---|---|---|
-| App Store | **1.0.27 = 빌드 176 — 12-06 공개** · **1.0.28(256) = 빌드 177 — 12-06 제출 · 심사 중** · **1.0.29(257) = 빌드 178 — 제출 시트 준비됨, 1.0.28 공개 뒤 낸다**(시트 [15](15-app-store-submission-sheet.md) 맨 위) | [15](15-app-store-submission-sheet.md) 맨 위 |
-| TestFlight | 마지막 빌드 **179** = 1.0.30 (12-06 19:57, 258 — 곁가지 브랜치, 모델 5판) · 178 = 1.0.29 (12-06 18:33, 257 — 본 브랜치) — **2027-03-06 만료**. 그 전에 새 빌드가 하나 있어야 가족 폰 앱이 계속 열린다 | [05](05-roadmap.md) 출시 일정 `TestFlight 빌드 만료` |
-| 데이터 모델 | 본 브랜치 **4판**(256 — `RetroNote`) · 곁가지 브랜치 **5판**(258 — `Holding.equityShareBP`). **CloudKit Production 은 5판까지 Deploy 끝(12-06)** — 옛 판 앱은 새 칸을 모르고 지나간다 | [18](18-stage5-foundation.md) · `Tools/coredata/migration-baselines.txt` |
-| 열린 확인 | 빌드 178 · 179 체크리스트는 12-06 확인 완료 · 1.0.28 공개 뒤 **아이 폰** — `버전` `1.0.28 (177)` · `더보기 → 회고` 이번 달 `원칙대로 했나요?` 에 부모가 적은 글(1.0.25 · 1.0.27 몫은 12-06 확인 끝) | [08](08-feedback.md) 맨 아래 |
-| 다음 피드백 번호 | **259** (258 = 1.0.30 혼합형 펀드 · 모델 5판 — 곁가지 브랜치 08 에 기록 · 257 = 1.0.29 자산 분류 정리, 빌드 178 확인 완료 — App Store 제출은 1.0.28 심사 결과 뒤 · 혼합형 펀드 나눠 적기는 다음 판 모델 5판) · 캡처 예외는 계속 모은다 · `project.yml` 의 `MARKETING_VERSION` 은 `1.0.29` | [08](08-feedback.md) |
-| 작업 브랜치 | `claude/iphone-asset-management-design-7aafjc` (기본 브랜치가 아니다 — 모든 작업 · CI · 배포가 이 브랜치) · **곁가지 `claude/mixed-fund-equity-share`** — 258 혼합형 펀드(모델 5판, 1.0.30 = TestFlight 빌드 179, CloudKit Production Deploy 12-06 완료). 1.0.28 · 1.0.29 에 급한 수정이 생기면 모델 4판인 본 브랜치에서 고칠 수 있게 따로 뒀다 — **1.0.29 공개 뒤 본 브랜치에 합친다** | |
-| CI | 본 브랜치 마지막 CI 390 초록(12-06, 081fd57 = 빌드 178) · 곁가지 CI 391 초록(0ee94af = 빌드 179) | GitHub Actions `iOS 빌드 · 테스트 · 스크린샷` |
+| App Store | **1.0.27 = 빌드 176 — 12-06 공개** · ~~1.0.28(256) = 빌드 177 — 12-06 제출 → 취소~~ · ~~1.0.29(257) = 빌드 178 — 내지 않음~~ · **1.0.30(256 ~ 261, 모델 5판) = 빌드 182 — 12-06 심사 준비**(시트 [15](15-app-store-submission-sheet.md) 맨 위) | [15](15-app-store-submission-sheet.md) 맨 위 |
+| TestFlight | 마지막 빌드 **182** = 1.0.30 (12-06 22:14, 256 ~ 261 — App Store 제출 판) — **2027-03-06 만료**. 그 전에 새 빌드가 하나 있어야 가족 폰 앱이 계속 열린다 | [05](05-roadmap.md) 출시 일정 `TestFlight 빌드 만료` |
+| 데이터 모델 | **5판**(256 `RetroNote` · 258 `Holding.equityShareBP`). **CloudKit Production Deploy 끝(12-06, 4판 · 5판)** — 할 일 없음 | [18](18-stage5-foundation.md) · `Tools/coredata/migration-baselines.txt` 맨 위 `ce48a01` |
+| 열린 확인 | 빌드 177 ~ 181 체크리스트는 12-06 확인 완료 · 1.0.30 공개 뒤 **아이 폰** — `버전` `1.0.30 (182)` · `현황판` 가족 총자산 같음 · `더보기 → 회고` 이번 달 `원칙대로 했나요?` 에 부모가 적은 글 | [08](08-feedback.md) 맨 아래 |
+| 다음 피드백 번호 | **262** (256 ~ 261 = 1.0.30) · 캡처 예외는 계속 모은다 · `project.yml` 의 `MARKETING_VERSION` 은 `1.0.30` | [08](08-feedback.md) |
+| 작업 브랜치 | `claude/iphone-asset-management-design-7aafjc` (기본 브랜치가 아니다 — 모든 작업 · CI · 배포가 이 브랜치). 곁가지 `claude/mixed-fund-equity-share`(258 ~ 261)는 **12-06 합쳤다** — 더 쓰지 않는다 | |
+| CI | 곁가지 CI 394 초록(ce48a01 = 빌드 182) — 본 브랜치는 그 커밋을 합친 것(코드 같음) | GitHub Actions `iOS 빌드 · 테스트 · 스크린샷` |
 
 ## 2. 새 계정에서 처음 한 번 할 일
 
