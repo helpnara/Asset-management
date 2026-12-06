@@ -22,7 +22,7 @@ struct ValuationTests {
                      isLiability: false, countsAsInvestable: true),
             Position(memberID: dad, accountID: lease, assetClass: .realEstate,
                      countryCode: "KR", value: krw(100_000_000),
-                     isLiability: false, countsAsInvestable: false),
+                     isLiability: false, countsAsInvestable: false, isIlliquid: true),
             Position(memberID: dad, accountID: loan, assetClass: .cash,
                      countryCode: "KR", value: krw(5_000_000),
                      isLiability: true, countsAsInvestable: false),
@@ -53,12 +53,23 @@ struct ValuationTests {
         #expect(rollup.byMember[son] == krw(20_000_000))
     }
 
-    @Test("자산군 배분은 부동산까지 포함한다 — 배분 도넛에 보여야 하므로")
+    @Test("자산군 배분은 투자자산만 센다 — 국가와 같은 분모 (257번)")
     func byAssetClass() {
         let rollup = Valuation.rollUp(family, base: .krw)
         #expect(rollup.byAssetClass[.equity] == krw(80_000_000))
-        #expect(rollup.byAssetClass[.realEstate] == krw(100_000_000))
+        #expect(rollup.byAssetClass[.realEstate] == nil)   // 보증금 계좌는 투자자산이 아니다
         #expect(rollup.byAssetClass[.cash] == nil)   // 부채는 자산군에 넣지 않는다
+    }
+
+    @Test("부동산 몫은 부동산 · 보증금 계좌만 — 받을 돈은 넣지 않는다 (257번)")
+    func illiquidCountsOnlyPropertyAccounts() {
+        let receivable = Position(memberID: son, accountID: UUID(), assetClass: .receivable,
+                                  countryCode: "KR", value: krw(10_000_000),
+                                  isLiability: false, countsAsInvestable: false)
+        let rollup = Valuation.rollUp(family + [receivable], base: .krw)
+        #expect(rollup.illiquid == krw(100_000_000))
+        // 예전 셈(자산 − 투자자산)이면 받을 돈까지 1.1억이었다.
+        #expect(rollup.assets - rollup.investable == krw(110_000_000))
     }
 
     @Test("국가 비중은 투자자산만 기준으로 센다")

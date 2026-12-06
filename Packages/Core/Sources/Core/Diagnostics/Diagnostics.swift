@@ -42,6 +42,7 @@ public enum DiagnosisKind: String, Sendable, Hashable, CaseIterable, Identifiabl
     case retirementTarget    // 1) 4% 규칙 — 연 생활비의 25배
     case realEstateShare     // 2) 부동산 비중 상한
     case countryMix          // 3) 미국·한국 주식 비율
+    case equityShare         // 3-2) 주식 비중 — 110 − 나이 (257번)
     case taxAdvantagedOrder  // 4) 세제혜택 계좌 채우는 순서
     // 5) 72의 법칙은 뺐다 (docs/08-feedback.md 69번) — 판정이 아니라 눈금이었다.
     case savingsRate         // 6) 선저축 비율
@@ -55,6 +56,7 @@ public enum DiagnosisKind: String, Sendable, Hashable, CaseIterable, Identifiabl
         case .retirementTarget: return "은퇴 필요 자금"
         case .realEstateShare: return "부동산 비중"
         case .countryMix: return "국가 배분"
+        case .equityShare: return "주식 비중"
         case .taxAdvantagedOrder: return "세제혜택 계좌"
         case .savingsRate: return "선저축 비율"
         case .targetWeights: return "목표 비중"
@@ -71,6 +73,8 @@ public enum DiagnosisKind: String, Sendable, Hashable, CaseIterable, Identifiabl
             return "부동산은 팔지 않으면 생활비로 쓸 수 없습니다. 비중이 크면 자산은 많은데 쓸 돈이 없는 노후가 됩니다."
         case .countryMix:
             return "한 나라에 몰리면 그 나라의 20년이 곧 내 노후가 됩니다. 목표 비중을 정해 두고 그 근처에서 유지합니다."
+        case .equityShare:
+            return "젊을 때는 주식으로 키우고, 나이 들수록 채권 · 예적금으로 지킵니다. '110 − 나이' 는 그 속도를 잡는 어림입니다 — 정답이 아니라 너무 멀어졌는지 보는 눈금입니다."
         case .taxAdvantagedOrder:
             return "같은 돈을 넣어도 세액공제만큼 수익률이 먼저 붙습니다. 한도는 해가 바뀌면 사라지고 되돌릴 수 없습니다."
         case .savingsRate:
@@ -133,6 +137,10 @@ public struct DiagnosticsInput: Sendable {
     public var illiquid: Money
     /// 투자자산의 국가별 분해.
     public var byCountry: [String: Money]
+    /// 투자자산의 자산군별 분해 (257번). 주식 비중이 `equity` 를 읽는다.
+    public var byAssetClass: [AssetClass: Money] = [:]
+    /// 가족 대표의 만 나이 (257번). nil 이면 주식 비중을 판단하지 않는다.
+    public var headAge: Int? = nil
 
     // MARK: 계획
     /// 은퇴 후 한 달 생활비. 0이면 은퇴 필요 자금을 판단하지 않는다.
@@ -218,8 +226,12 @@ public struct DiagnosticsInput: Sendable {
         contributionOrder: [AccountKind] = Diagnostics.defaultContributionOrder,
         homePrice: Money = .zero(.krw),
         annualRent: Money = .zero(.krw),
-        rentCap: Ratio = Diagnostics.defaultRentCap
+        rentCap: Ratio = Diagnostics.defaultRentCap,
+        byAssetClass: [AssetClass: Money] = [:],
+        headAge: Int? = nil
     ) {
+        self.byAssetClass = byAssetClass
+        self.headAge = headAge
         self.homePrice = homePrice
         self.annualRent = annualRent
         self.rentCap = rentCap
@@ -283,6 +295,7 @@ public enum Diagnostics {
             .retirementTarget: retirementTarget,
             .realEstateShare: realEstateShare,
             .countryMix: countryMix,
+            .equityShare: equityShare,
             .taxAdvantagedOrder: taxAdvantagedOrder,
             .savingsRate: savingsRate,
             .targetWeights: targetWeights,
@@ -514,6 +527,46 @@ public enum Diagnostics {
             text += "입니다."
         }
         return text
+    }
+
+    // MARK: - 3-2) 주식 비중 (257번)
+
+    /// 주식 · ETF 가 투자자산의 몇 %인가 — **기준은 110 − 가족 대표 나이** (원칙 '나이가 들수록 천천히 지킵니다').
+    ///
+    /// 어림이라 **조치는 내지 않는다.** 기준에서 허용 오차의 두 배(기본 ±10%p) 안이면 지킴, 넘으면 주의.
+    /// 분모는 투자자산 — 가족 자산 배분의 자산군 막대와 같은 분모다(257번). 암호화폐 · 기타는 주식에 넣지 않는다.
+    private static func equityShare(_ input: DiagnosticsInput) -> Diagnosis {
+        guard input.investable.minorUnits > 0, let age = input.headAge else {
+            return Diagnosis(kind: .equityShare, status: .unknown,
+                             headline: input.headAge == nil ? "구성원을 먼저 등록하세요" : "투자자산을 먼저 등록하세요",
+                             action: "자산 탭에서 구성원의 태어난 해와 종목의 자산군을 적으면 비중이 계산됩니다.",
+                             progress: nil)
+        }
+        let guide = min(max(110 - age, 0), 100)
+        let equityMinor = (input.byAssetClass[.equity] ?? .zero(input.investable.currency)).minorUnits
+        let exact = exactRatio(equityMinor, of: input.investable.minorUnits)
+        let target = Decimal(guide) / 100
+        let band = input.mixTolerance.fraction * 2
+        let shown = Decimals.roundedInt(exact * 100, rounding: .plain)
+        let gap = shown - guide
+        let bandText = PercentFormatter.integer(band)
+
+        let status: DiagnosisStatus = abs(exact - target) <= band ? .pass : .watch
+        let action: String
+        if status == .pass {
+            action = "기준 ±\(bandText)%p 안입니다. 해가 갈수록 기준이 1%p 씩 내려갑니다 — 다음 적립의 방향으로 천천히 따라가면 됩니다."
+        } else if gap > 0 {
+            action = "나이에 비해 주식이 \(gap)%p 많습니다. 팔지 말고 다음 적립을 채권 · 예적금 쪽으로 돌려 천천히 맞추세요. 일부러 공격적으로 가는 중이면 진단 기준에서 이 규칙을 꺼 두세요."
+        } else {
+            action = "나이에 비해 주식이 \(-gap)%p 적습니다. 은퇴까지 시간이 남았다면 다음 적립을 주식 쪽으로 돌려 보세요."
+        }
+        return Diagnosis(
+            kind: .equityShare,
+            status: status,
+            headline: "주식 · ETF \(shown)% (기준 110 − \(age)세 = \(guide)%)",
+            action: action,
+            progress: guide > 0 ? decimalToDouble(exact / target) : nil
+        )
     }
 
     // MARK: - 4) 세제혜택 계좌 채우는 순서

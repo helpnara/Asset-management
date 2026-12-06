@@ -105,6 +105,13 @@ extension Plan {
         guard region.contains(where: { $0.targetBP > 0 }) else { return nil }
         return region.first { $0.key == Region.unitedStates.rawValue }?.targetBP ?? 0
     }
+    /// **자산군 목표를 투자자산 기준으로 옮겼다는 표지** (257번). 화면에서 안 쓰는 `mixToleranceBP` 칸(173번)을
+    /// 빌린다 — 새 칸을 두면 모델 판 · CloudKit 재배포가 따라온다. 가족 기기끼리 동기화되고 백업에도 실려서,
+    /// 표지가 없는 옛 백업을 되돌리면 그 목표를 한 번 더 옮긴다(옛 백업의 목표는 옛 기준이므로 그것이 맞다).
+    static let investableBasisMarker = -257
+
+    var assetClassTargetsAreInvestableBased: Bool { mixToleranceBP == Self.investableBasisMarker }
+
     /// 국가 배분의 허용 오차. **목표 비중 허용 오차와 같은 값**이다 (173번) —
     /// 사용자가 둘을 따로 둘 이유가 없다고 했다. `mixToleranceBP` 칸은 남아 있지만
     /// 화면에서 고치지 않고 읽지도 않는다 (스키마는 안 건드린다).
@@ -536,7 +543,8 @@ extension Plan {
         case .bond: return (.investment, bondReturnBP)
         case .commodity: return (.investment, commodityReturnBP)
         case .cash, .deposit, .insurance: return (.lowYield, lowYieldReturnBP)
-        case .realEstate: return (.realEstate, realEstateReturnBP)
+        // 투자 계좌 안의 부동산은 리츠다 (257번) — 부동산 값으로 굴리되 꺼내 쓸 수 있는 투자자산으로 둔다.
+        case .realEstate: return (.investment, realEstateReturnBP)
         case .leaseDeposit, .receivable: return (.fixed, 0)
         }
     }
@@ -568,9 +576,9 @@ extension Plan {
         // 넉넉하다고 말했다. 같은 돈끼리 견줘야 한다.
         let atRetirement = projection?.point(inYear: retirementYear, calendar: calendar)?.real
             ?? projection?.last?.real
-        // 부동산 · 전월세보증금 = 자산 − 투자자산.
-        // countsAsInvestable 이 false 인 것들이 정확히 이 몫이다.
-        let illiquid = rollup.assets - rollup.investable
+        // 부동산 · 전월세보증금 계좌만 (257번). 예전에는 `자산 − 투자자산` 이라 받을 돈까지 섞였는데
+        // 머리줄은 "부동산 · 전월세보증금" 이라고 말했다. 리츠(투자 계좌의 부동산 자산군)도 안 든다.
+        let illiquid = rollup.illiquid
         let year = calendar.component(.year, from: .now)
 
         // **소득은 구성원 합이 먼저다** (docs/05-roadmap.md 마지막 묶음 3).
@@ -622,7 +630,10 @@ extension Plan {
             enabledKinds: enabledDiagnoses,
             contributionOrder: contributionOrder,
             homePrice: homePrice,
-            annualRent: annualRent
+            annualRent: annualRent,
+            // 주식 비중 (257번) — 투자자산의 자산군 분해와 가족 대표의 나이.
+            byAssetClass: rollup.byAssetClass,
+            headAge: members.familyHead?.age
         )
     }
 

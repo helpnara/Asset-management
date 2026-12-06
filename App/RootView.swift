@@ -118,6 +118,21 @@ struct RootView: View {
         Autosave.shared.save(context)
     }
 
+    /// **자산군 목표를 투자자산 기준으로 옮긴다 — 한 번** (257번). 가져오기가 끝난 뒤라 옛 목표가 다 와 있다.
+    /// 가족 목표는 관리자가 정하는 값이라 관리자 기기에서만 한다(참가자 · 체험 자료는 안 쓴다).
+    private func rebaseFamilyTargets() {
+        guard !trial.isActive, role == .owner else { return }
+        let context = Persistence.viewContext
+        guard let plan = Plan.primary(context.all(Plan.self)), !plan.assetClassTargetsAreInvestableBased else { return }
+        if FamilyAllocation.rebaseAssetClassTargetsIfNeeded(in: context) {
+            ChangeLogger.record(.other, subject: "가족 자산 배분",
+                                summary: "자산군 목표를 투자자산 기준으로 옮겼습니다 — 부동산 · 전월세보증금 · 받을 돈 목표를 빼고 나머지를 같은 비율로 늘렸습니다",
+                                in: context)
+            Household.attachNew(in: context)
+        }
+        Autosave.shared.save(context)
+    }
+
     /// **같은 주 정리 + 이번 주 요약 맞추기** (96번 · 193번).
     ///
     /// 가져오기 끝 알림은 받은 것이 화면 문맥에 합쳐지기 **전에** 올 수 있어 한 박자
@@ -234,6 +249,7 @@ struct RootView: View {
                         try? await Task.sleep(for: .seconds(2))
                         pruneUntouchedPlans()
                         syncHeadRetirement()
+                        rebaseFamilyTargets()
                     }
                 }
             }

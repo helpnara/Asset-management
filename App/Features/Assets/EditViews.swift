@@ -738,9 +738,7 @@ struct HoldingEditView: View {
                 } header: {
                     Text("분류")
                 } footer: {
-                    if let kind = holding.account?.kind, kind.allowedAssetClasses.count < AssetClass.allCases.count {
-                        Text("\(kind.label) 계좌에 맞는 것만 보입니다.")
-                    }
+                    if !classFooter.isEmpty { Text(classFooter) }
                 }
                 .onChange(of: holding.assetClass) { _, assetClass in
                     // 자산군을 바꿨는데 상품 종류가 안 맞으면 그 자산군의 기본으로.
@@ -888,6 +886,20 @@ struct HoldingEditView: View {
         } else if !before.isEmpty, before != after, !after.isEmpty {
             ChangeLogger.structureChanged(logSubject, "이름을 \(before) 에서 바꿨습니다", in: context)
         }
+    }
+
+    /// 분류 칸 아래 — 계좌에 맞는 것만 보인다는 말과, 헷갈리는 자산군의 한 줄 (257번: 현금 · 예적금 · 금 · 리츠).
+    /// 리츠 설명은 투자 계좌에서만 — 부동산 계좌의 부동산은 집이다.
+    private var classFooter: String {
+        var parts: [String] = []
+        if let kind = holding.account?.kind, kind.allowedAssetClasses.count < AssetClass.allCases.count {
+            parts.append("\(kind.label) 계좌에 맞는 것만 보입니다.")
+        }
+        let investable = holding.account?.kind.countsAsInvestable ?? true
+        if let hint = holding.assetClass.hint, holding.assetClass != .realEstate || investable {
+            parts.append(hint)
+        }
+        return parts.joined(separator: " ")
     }
 
     /// 계좌 종류에 맞는 자산군. 저장된 값이 목록 밖이면 앞에 남긴다.

@@ -12,6 +12,9 @@ public struct Position: Sendable, Hashable {
     public var value: Money
     public var isLiability: Bool
     public var countsAsInvestable: Bool
+    /// **부동산 · 전월세보증금 계좌인가** (257번). 자산 진단의 부동산 비중이 이것만 센다 —
+    /// 예전에는 `자산 − 투자자산` 이라 받을 돈까지 섞였다. 리츠처럼 투자 계좌 안의 부동산 자산군은 아니다.
+    public var isIlliquid: Bool
 
     public init(
         memberID: UUID,
@@ -20,7 +23,8 @@ public struct Position: Sendable, Hashable {
         countryCode: String,
         value: Money,
         isLiability: Bool,
-        countsAsInvestable: Bool
+        countsAsInvestable: Bool,
+        isIlliquid: Bool = false
     ) {
         self.memberID = memberID
         self.accountID = accountID
@@ -29,6 +33,7 @@ public struct Position: Sendable, Hashable {
         self.value = value
         self.isLiability = isLiability
         self.countsAsInvestable = countsAsInvestable
+        self.isIlliquid = isIlliquid
     }
 }
 
@@ -41,7 +46,12 @@ public struct Rollup: Sendable, Equatable {
     public var investable: Money
     /// 구성원별 순자산 (그 사람의 부채는 음수로 반영).
     public var byMember: [UUID: Money]
-    /// 자산군별 — **모든 자산** 기준. 부동산·보증금도 들어간다 (자산 배분 도넛용).
+    /// 부동산 · 전월세보증금 계좌의 합 (257번). 팔지 않으면 생활비로 못 쓰는 돈 — 받을 돈은 넣지 않는다.
+    public var illiquid: Money
+    /// 자산군별 — **투자자산만** 기준 (257번). 국가와 같은 분모다.
+    ///
+    /// 예전에는 모든 자산 기준이었는데 앱 어디서도 읽지 않았다. 가족 자산 배분의 자산군 막대를
+    /// 투자자산으로 바꾸면서 같은 기준으로 맞추고, 자산 진단의 주식 비중이 이것을 읽는다.
     public var byAssetClass: [AssetClass: Money]
     /// 국가별 — **투자자산만** 기준.
     ///
@@ -68,6 +78,7 @@ public enum Valuation {
         var assets = Money.zero(base)
         var liabilities = Money.zero(base)
         var investable = Money.zero(base)
+        var illiquid = Money.zero(base)
         var byMember: [UUID: Money] = [:]
         var byAssetClass: [AssetClass: Money] = [:]
         var byCountry: [String: Money] = [:]
@@ -88,12 +99,13 @@ public enum Valuation {
 
             assets += value
             byMember[position.memberID, default: .zero(base)] += value
-            byAssetClass[position.assetClass, default: .zero(base)] += value
+            if position.isIlliquid { illiquid += value }
 
-            // 국가 비중은 투자자산에 대해서만 센다. 위 byCountry 주석 참고.
+            // 국가 · 자산군 비중은 투자자산에 대해서만 센다. 위 byCountry 주석 참고.
             if position.countsAsInvestable {
                 investable += value
                 byCountry[position.countryCode, default: .zero(base)] += value
+                byAssetClass[position.assetClass, default: .zero(base)] += value
             }
         }
 
@@ -101,6 +113,7 @@ public enum Valuation {
             assets: assets,
             liabilities: liabilities,
             investable: investable,
+            illiquid: illiquid,
             byMember: byMember,
             byAssetClass: byAssetClass,
             byCountry: byCountry

@@ -14,13 +14,16 @@ public extension AccountKind {
     /// 이 계좌에 들어갈 수 있는 자산군. 앞이 기본값.
     var allowedAssetClasses: [AssetClass] {
         switch self {
+        // **금 ETF · 리츠도 고를 수 있게** (257번). 예전에는 연금 계좌에 금 · 원자재와 부동산이 없어
+        // 금 ETF 는 주식으로, 리츠는 주식이나 기타로 적어야 했다 — 궤적이 주식 속도로 굴렸다.
+        // 투자 계좌 안의 `부동산` 은 리츠다. 투자자산으로 세고, 부동산 비중 진단에는 안 들어간다.
         case .general:
-            return [.equity, .bond, .cash, .commodity, .crypto, .other]
+            return [.equity, .bond, .cash, .commodity, .realEstate, .crypto, .other]
         case .isa, .irp, .retirementPension:
             // 예금형 ISA · IRP 정기예금이 있다.
-            return [.equity, .bond, .deposit, .cash, .other]
+            return [.equity, .bond, .deposit, .cash, .commodity, .realEstate, .other]
         case .pensionSavings:
-            return [.equity, .bond, .cash, .other]
+            return [.equity, .bond, .cash, .commodity, .realEstate, .other]
         case .insurance:
             return [.insurance]
         case .deposit:
@@ -55,6 +58,19 @@ public extension AssetClass {
         }
     }
 
+
+    /// 고를 때 헷갈리는 자산군에 붙이는 한 줄 (257번). 없으면 nil.
+    ///
+    /// 현금과 예적금은 계산에서 같게 다룬다(현금성 · 저수익) — 칸을 나눈 것은 꺼낼 수 있는 때가 달라서다.
+    var hint: String? {
+        switch self {
+        case .cash: return "현금은 바로 꺼내 쓸 수 있는 돈입니다 — 예수금 · 파킹통장 · CMA."
+        case .deposit: return "예적금은 만기가 있는 돈입니다 — 정기예금 · 적금. 계산은 현금과 같습니다."
+        case .commodity: return "금 · 원자재는 금 ETF · 금통장 · 실물 금입니다."
+        case .realEstate: return "투자 계좌의 부동산은 리츠입니다 — 투자자산으로 세고, 부동산 비중 진단에는 넣지 않습니다."
+        default: return nil
+        }
+    }
 
     /// 이 자산군의 상품 종류. 앞이 기본값.
     var allowedInstrumentTypes: [InstrumentType] {

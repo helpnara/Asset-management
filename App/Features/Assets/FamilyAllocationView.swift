@@ -12,7 +12,8 @@ struct FamilyAllocationRoute: Hashable, Identifiable {
 ///
 /// 1. **구성원** — 각자의 자산이 가족 안에서 몇 %인가. 목표는 없다
 /// 2. **지역** — 미국과 한국의 비중. 목표를 적을 수 있다
-/// 3. **자산군** — 부동산 · 주식 · 채권 · 금 · 연금 …. 목표를 적을 수 있다
+/// 3. **자산군** — 주식 · 채권 · 금 · 예적금 …. 목표를 적을 수 있다. 투자자산 기준이고(257번)
+///    부동산 · 전월세보증금 · 받을 돈은 막대 밖 한 줄로 적는다
 ///
 /// 2와 3은 **계좌 구조를 가로지르는 질문**이다. 계좌 안 종목 목표를 아무리 잘
 /// 세워도 "우리 집 돈에서 미국이 몇 %인가" 에는 답이 안 나온다. 그래서 따로 둔다.
@@ -75,6 +76,10 @@ struct FamilyAllocationView: View {
         }
     }
 
+    private var outsideTotal: Money {
+        Money(minorUnits: FamilyAllocation.outsideInvestableMinor(members), currency: .krw)
+    }
+
     private var familyTotal: Money {
         Money(minorUnits: members.reduce(0) { $0 + $1.assetTotalMinor }, currency: .krw)
     }
@@ -108,6 +113,18 @@ struct FamilyAllocationView: View {
                                         }) { _ in EmptyView() }
                             .labelsHidden()
                     }
+                }
+            }
+            // **막대 밖** (257번) — 자산군도 투자자산으로 재므로 빠진 몫을 한 줄로 밝힌다. 목표는 없다.
+            if dimension == .assetClass, outsideTotal.minorUnits > 0 {
+                HStack(spacing: 8) {
+                    Text("투자자산 밖 · 부동산 · 보증금 · 받을 돈")
+                        .font(.scaled(12.5))
+                        .foregroundStyle(Color.muted)
+                    Spacer(minLength: 6)
+                    Text(Won.abbreviated(outsideTotal, suffix: "원"))
+                        .font(.figure(12.5))
+                        .foregroundStyle(Color.muted)
                 }
             }
         } header: {

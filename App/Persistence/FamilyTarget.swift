@@ -36,7 +36,7 @@ extension FamilyTarget {
             case .region:
                 return "투자자산을 상장 국가로 가릅니다 — 부동산 · 전월세보증금 · 받을 돈은 빼고 잽니다. 자산 진단의 국가 배분과 같은 기준입니다. 예적금처럼 상장되지 않은 것은 한국으로 잡힙니다."
             case .assetClass:
-                return "계좌를 가로질러 봅니다. 같은 자산군이 여러 계좌에 흩어져 있어도 하나로 합칩니다."
+                return "투자자산을 자산군으로 가릅니다 — 지역과 같은 분모입니다. 부동산 · 전월세보증금 · 받을 돈은 맨 아래 한 줄로 따로 적습니다. 같은 자산군이 여러 계좌에 흩어져 있어도 하나로 합칩니다."
             }
         }
     }
@@ -251,12 +251,46 @@ enum FamilyAllocation {
         members.flatMap(\.sortedAccounts).filter { !$0.isArchived && !$0.kind.isLiability }
     }
 
-    /// 축마다 재는 계좌 (243번). **지역은 투자자산만** — 자산 진단의 국가 배분(`Valuation` 의 `countsAsInvestable`)과
-    /// 같은 분모다. 예전에는 가족 자산 전체(부동산 · 보증금 포함, 한국으로 잡힘)로 재서, 같은 "미국 30%" 목표를
-    /// 이 화면은 "미국 부족", 진단은 "미국에서 줄이세요" 로 정반대로 말할 수 있었다. 자산군은 그대로 전체.
+    /// 축마다 재는 계좌 — **두 축 모두 투자자산만**. 지역은 243번, 자산군은 257번에서 맞췄다.
+    /// 자산 진단의 국가 배분 · 주식 비중(`Valuation` 의 `countsAsInvestable`)과 같은 분모다. 예전에는 가족 자산
+    /// 전체(부동산 · 보증금 포함)로 재서, 보증금이 큰 집은 주식 비중이 실제 굴리는 돈에서보다 훨씬 작게 보였고,
+    /// 같은 화면의 지역 막대와 분모가 달랐다. `dimension` 은 남겨 둔다 — 축이 다른 분모를 쓸 일이 다시 생기면 여기서 가른다.
     private static func accounts(_ members: [Member], for dimension: FamilyTarget.Dimension) -> [Account] {
-        let all = assetAccounts(members)
-        return dimension == .region ? all.filter { $0.kind.countsAsInvestable } : all
+        assetAccounts(members).filter { $0.kind.countsAsInvestable }
+    }
+
+    /// **막대 밖에 둔 것** — 부동산 · 전월세보증금 · 받을 돈 계좌의 합 (257번). 가족 자산 배분이 자산군 아래 한 줄로 적는다.
+    static func outsideInvestableMinor(_ members: [Member]) -> Int {
+        assetAccounts(members).filter { !$0.kind.countsAsInvestable }.reduce(0) { $0 + $1.totalMinor }
+    }
+
+    /// 투자자산으로 바꾸면서 막대에서 빠지는 자산군 (257번).
+    static let outsideInvestableKeys: Set<String> = Set([AssetClass.realEstate, .leaseDeposit, .receivable].map(\.rawValue))
+
+    /// **자산군 목표를 투자자산 기준으로 옮긴다 — 한 번만** (257번, 12-06 사용자: "다시 적으라고 하면 불편하다").
+    ///
+    /// 예전 목표는 가족 자산 전체를 100% 로 두고 적은 값이다. 빠지는 칸(부동산 · 보증금 · 받을 돈)의 목표를 지우고
+    /// 남는 칸을 그만큼 늘린다(`Allocation.rebasedTargets`). 옮겼으면 계획에 표지를 남겨 다시 안 돈다 — 표지가 없는
+    /// 옛 백업을 되돌리면 한 번 더 돈다. 바꾼 것이 있으면 `true` (표지만 찍었으면 `false`). 저장은 부르는 쪽이 한다.
+    @discardableResult
+    static func rebaseAssetClassTargetsIfNeeded(in context: NSManagedObjectContext) -> Bool {
+        guard let plan = Plan.primary(context.all(Plan.self)),
+              !plan.assetClassTargetsAreInvestableBased else { return false }
+        let targets = canonical(context.all(FamilyTarget.self)).filter { $0.dimension == .assetClass }
+        var values: [String: Int] = [:]
+        for target in targets { values[target.key] = target.targetBP }
+        let rebased = Allocation.rebasedTargets(values, dropping: outsideInvestableKeys)
+        var changed = false
+        for target in targets {
+            if let value = rebased[target.key] {
+                if target.targetBP != value { target.targetBP = value; changed = true }
+            } else {
+                context.delete(target)
+                changed = true
+            }
+        }
+        plan.mixToleranceBP = Plan.investableBasisMarker
+        return changed
     }
 
     /// **1층 — 구성원 비중.** 분모는 가족 자산 합계다. 목표는 두지 않는다.

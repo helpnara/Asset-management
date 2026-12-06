@@ -57,7 +57,8 @@ enum OnePagerBuilder {
             let slices = FamilyAllocation.slices(members, dimension: dimension, targets: familyTargets,
                                                  tolerance: tolerance)
             guard !slices.isEmpty else { return nil }
-            return .init(title: dimension == .region ? "지역 (투자자산)" : "자산군",
+            // 두 축 모두 투자자산 기준이다 (257번).
+            return .init(title: dimension == .region ? "지역 (투자자산)" : "자산군 (투자자산)",
                          parts: slices.sorted { $0.actual > $1.actual }.map { slice -> OnePagerView.Mix.Part in
                              .init(label: slice.label, percent: slice.actualPercent, target: slice.targetPercent)
                          })

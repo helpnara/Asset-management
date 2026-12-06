@@ -310,4 +310,56 @@ public enum Allocation {
         }
         return result.filter { $0.amount.minorUnits > 0 }
     }
+
+    /// **분모가 줄어든 축으로 목표를 옮긴다** (257번 — 자산군 비중을 가족 자산 전체에서 투자자산으로 바꿀 때).
+    ///
+    /// 예전 목표는 부동산 · 전월세보증금 · 받을 돈까지 든 전체를 100% 로 두고 적은 값이다. 빠지는 칸(`excluded`)의 목표
+    /// 합을 E 라 하면, 남는 칸은 `T × 10,000 ÷ (10,000 − E)` 로 늘린다 — 남는 칸끼리의 비율은 그대로이고, 예전 합이
+    /// 100% 였으면 새 합도 100% 다(예전에 덜 적었으면 덜 적은 비율 그대로 남는다). 사용자에게 다시 적게 하지 않으려고
+    /// 앱이 대신 한다(12-06 사용자).
+    ///
+    /// 값은 `unit`(기본 1%p = 100bp) 단위로 맞춘다 — 손잡이가 1%p 씩 움직이므로 61.54% 같은 값을 남기지 않는다.
+    /// 새 합은 은행가 반올림, 나누기는 최대잔여법(`integerPercents` 와 같은 방법, 같으면 키 이름 순). 빠지는 칸이 없거나
+    /// 빠지는 칸만으로 100% 이상이면 남는 칸을 그대로 둔다. 빠지는 칸은 결과에 없다.
+    public static func rebasedTargets(_ targets: [String: Int], dropping excluded: Set<String>,
+                                      unit: Int = 100) -> [String: Int] {
+        let dropped = targets.filter { excluded.contains($0.key) }.reduce(0) { $0 + max($1.value, 0) }
+        let kept = targets.filter { !excluded.contains($0.key) }
+        guard dropped > 0, dropped < 10_000, unit > 0, !kept.isEmpty else { return kept }
+
+        let keys = kept.keys.sorted()
+        let scale = Decimal(10_000) / Decimal(10_000 - dropped)
+        var raw: [Decimal] = []
+        for key in keys {
+            let value: Decimal = Decimal(max(kept[key] ?? 0, 0)) * scale / Decimal(unit)
+            raw.append(value)
+        }
+        let keptSum = keys.reduce(0) { $0 + max(kept[$1] ?? 0, 0) }
+        let total = Decimals.roundedInt(Decimal(keptSum) * scale / Decimal(unit), rounding: .bankers)
+        var units = raw.map { Decimals.roundedInt($0, rounding: .down) }
+
+        // 남은 자리는 소수부가 큰 칸부터. 풀어 쓴다 — Decimal 과 튜플이 겹치면 타입 추론이 끝나지 않는다.
+        var order: [(index: Int, fraction: Decimal)] = []
+        for index in keys.indices {
+            let fraction: Decimal = raw[index] - Decimal(units[index])
+            order.append((index, fraction))
+        }
+        order.sort { lhs, rhs in
+            if lhs.fraction != rhs.fraction { return lhs.fraction > rhs.fraction }
+            return lhs.index < rhs.index
+        }
+        var remaining = total - units.reduce(0, +)
+        var cursor = 0
+        while remaining > 0, !order.isEmpty {
+            units[order[cursor % order.count].index] += 1
+            remaining -= 1
+            cursor += 1
+        }
+
+        var result: [String: Int] = [:]
+        for (index, key) in keys.enumerated() {
+            result[key] = min(units[index] * unit, 10_000)
+        }
+        return result
+    }
 }

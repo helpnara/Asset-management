@@ -201,4 +201,49 @@ struct AllocationTests {
         #expect(Allocation.contributionSplit(slices,
                                              contribution: .zero(.krw)).isEmpty)
     }
+
+    // MARK: - 257번 · 목표를 투자자산 기준으로 옮기기 (파이썬 Decimal 로 대조)
+
+    private let outside: Set<String> = ["realEstate", "leaseDeposit", "receivable"]
+
+    @Test("보증금 · 받을 돈 목표를 빼고 남은 칸을 늘린다 — 합 100% 는 100% 로")
+    func rebaseKeepsHundred() {
+        // 주식 40 · 채권 10 · 현금 5 · 금 5 · 보증금 35 · 받을 돈 5 → 남는 60 을 100 으로.
+        // 66.67 · 16.67 · 8.33 · 8.33 → 내림 98, 남은 2 는 소수부가 같은 채권 · 주식(키 이름 순)에.
+        let result = Allocation.rebasedTargets(
+            ["equity": 4_000, "bond": 1_000, "cash": 500, "commodity": 500,
+             "leaseDeposit": 3_500, "receivable": 500], dropping: outside)
+        #expect(result == ["equity": 6_700, "bond": 1_700, "cash": 800, "commodity": 800])
+        #expect(result.values.reduce(0, +) == 10_000)
+    }
+
+    @Test("덜 적은 목표는 덜 적은 비율 그대로 — 50% 였으면 50%를 100%로 부풀리지 않는다")
+    func rebaseKeepsIncomplete() {
+        // 주식 30 · 보증금 20 → 30 ÷ 0.8 = 37.5 → 은행가 반올림 38.
+        #expect(Allocation.rebasedTargets(["equity": 3_000, "leaseDeposit": 2_000], dropping: outside)
+                == ["equity": 3_800])
+    }
+
+    @Test("빠지는 칸에 목표가 없으면 그대로")
+    func rebaseNoDropIsIdentity() {
+        #expect(Allocation.rebasedTargets(["equity": 6_000, "bond": 4_000], dropping: outside)
+                == ["equity": 6_000, "bond": 4_000])
+        // 0% 로 적힌 빠지는 칸은 결과에서 사라지기만 한다.
+        #expect(Allocation.rebasedTargets(["equity": 6_000, "leaseDeposit": 0], dropping: outside)
+                == ["equity": 6_000])
+    }
+
+    @Test("부동산 목표 10% 를 빼면 주식 70 · 채권 20 → 78 · 22")
+    func rebaseRealEstate() {
+        // 77.78 · 22.22 → 내림 99, 남은 1 은 주식(.78)에.
+        #expect(Allocation.rebasedTargets(["equity": 7_000, "bond": 2_000, "realEstate": 1_000],
+                                          dropping: outside)
+                == ["equity": 7_800, "bond": 2_200])
+    }
+
+    @Test("빠지는 칸만으로 100% 면 남는 칸을 건드리지 않는다")
+    func rebaseAllDropped() {
+        #expect(Allocation.rebasedTargets(["equity": 0, "leaseDeposit": 10_000], dropping: outside)
+                == ["equity": 0])
+    }
 }

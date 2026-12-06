@@ -135,6 +135,8 @@ enum SampleData {
         seedPastReviews(members: [dad, mom, son, daughter], weeks: LaunchTiming.sampleWeeks, into: context)
 
         let plan = Plan(context: context)
+        // 체험 자료는 처음부터 투자자산 기준이다 (257번) — 목표를 옮기는 일이 돌지 않게.
+        plan.mixToleranceBP = Plan.investableBasisMarker
         plan.monthlyContributionMinor = 4_100_000
         plan.annualReturnBP = 800
         plan.contributionGrowthBP = 300

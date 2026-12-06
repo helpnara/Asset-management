@@ -208,7 +208,9 @@ extension Holding {
             countryCode: listingCountryCode,
             value: value,
             isLiability: account.kind.isLiability,
-            countsAsInvestable: account.kind.countsAsInvestable
+            countsAsInvestable: account.kind.countsAsInvestable,
+            // 부동산 비중 진단이 세는 몫 (257번) — 받을 돈은 투자자산이 아니어도 여기 안 든다.
+            isIlliquid: account.kind == .realEstate || account.kind == .leaseDeposit
         )
     }
 }

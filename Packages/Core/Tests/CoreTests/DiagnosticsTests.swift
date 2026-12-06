@@ -458,4 +458,40 @@ struct RequiredNestEggTests {
         )
         #expect(need == nil)
     }
+
+    // MARK: - 3-2) 주식 비중 (257번)
+
+    private func equityInput(equity: Int, age: Int?) -> DiagnosticsInput {
+        var base = input()          // 투자자산 7억, 허용 오차 5%p → 기준 ±10%p
+        base.byAssetClass = [.equity: won(equity), .bond: won(700_000_000 - equity)]
+        base.headAge = age
+        return base
+    }
+
+    @Test("50세 · 주식 60% → 기준 60% 지킴")
+    func equityShareOnGuide() {
+        let diagnosis = Diagnostics.run(equityInput(equity: 420_000_000, age: 50)).diagnosis(.equityShare)
+        #expect(diagnosis?.status == .pass)
+        #expect(diagnosis?.headline == "주식 · ETF 60% (기준 110 − 50세 = 60%)")
+        #expect(diagnosis?.progress == 1)
+    }
+
+    @Test("기준 +10%p 는 경계 안 — 지킴, +15%p 는 주의 (조치는 내지 않는다)")
+    func equityShareBand() {
+        // 490 / 700 = 70% → 60 + 10 (경계)
+        #expect(Diagnostics.run(equityInput(equity: 490_000_000, age: 50)).diagnosis(.equityShare)?.status == .pass)
+        // 525 / 700 = 75%
+        let over = Diagnostics.run(equityInput(equity: 525_000_000, age: 50)).diagnosis(.equityShare)
+        #expect(over?.status == .watch)
+        #expect(over?.action.contains("15%p 많습니다") == true)
+        // 0% 여도 조치가 아니라 주의
+        let none = Diagnostics.run(equityInput(equity: 0, age: 50)).diagnosis(.equityShare)
+        #expect(none?.status == .watch)
+        #expect(none?.action.contains("60%p 적습니다") == true)
+    }
+
+    @Test("나이를 모르면 판단하지 않는다")
+    func equityShareNeedsAge() {
+        #expect(Diagnostics.run(input()).diagnosis(.equityShare)?.status == .unknown)
+    }
 }
