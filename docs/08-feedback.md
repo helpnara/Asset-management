@@ -9491,3 +9491,6 @@ Core `taxStatus(monthsLeft:)` · `taxAction(kinds:monthsLeft:)` · `fillOrder` �
 **옛 판 앱(App Store 1.0.29 이하 — 아이 폰)** 은 새 칸을 모르고 TDF 를 예전처럼 자산군 하나로 센다 — 자료는 그대로, 그림만 다르다.
 
 **시험(Core, 파이썬 `Decimal` 로 대조).** 나누기 다섯(1,000만 × 70% · 12,345,679 × 65% · 채권으로 적은 혼합형 · 1원 · 음수) · 안 나누는 넷(0 · 100% · 금 · 현금) · 자산군 합계만 나뉘고 투자자산 · 국가 합계는 그대로. 앱 시험: 주식 비중이 백업을 건너 그대로.
+
+**12-06 CI 391 — Core 시험(`MixedFundTests`) · 빌드 · 앱 시험(`testMixedFundShareRoundTrips`) · CloudKit 런타임 규칙 · 마이그레이션 시험(출시 판 저장소 → 5판) 모두 초록.** `Actions → CloudKit 스키마 → apply`(Development, 실행 35) **초록 — 로그 `CD_Holding` 에 `CD_equityShareBP INT64`**.
+**남은 순서:** 사용자가 CloudKit 콘솔에서 Production Deploy → TestFlight(1.0.30, 이 브랜치에서) → 체크리스트.
