@@ -9410,3 +9410,5 @@ Core `taxStatus(monthsLeft:)` · `taxAction(kinds:monthsLeft:)` · `fillOrder` �
 스크린샷 `23-retrospective`: 회고 카드 아래 `원칙대로 했나요?` · `일부` 골라짐 · 예시 글 · `2026.12.05 · 아빠` · 안내 줄 — 뜻대로. 다만 이 카드만 양옆이 좁았다(`cardSurface` 의 바깥 여백이 화면 여백에 겹침) → 위 회고 카드와 같은 폭 · 모서리로 고침.
 **남은 순서:** 사용자가 CloudKit 콘솔에서 Production Deploy → TestFlight(1.0.28) → 체크리스트.
 
+**12-06 CI 387 초록** — 카드 폭이 위 회고 카드와 같아짐(스크린샷 `23-retrospective`). **12-06 사용자: *"Production Deploy 완료"*** — 모델 4판(`CD_RetroNote`) Production 반영. 10:46 TestFlight(1.0.28) 시작.
+
