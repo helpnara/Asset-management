@@ -493,28 +493,8 @@ struct AccountEditView: View {
         return "이 계좌에 담긴 종목 \(count)개와 적어 온 평가액이 함께 사라집니다. 되돌릴 수 없습니다."
     }
 
-    /// **올해 납입액 칸** (199번 B2). 지난해 값이면 0 으로 보이고, 적으면 올해 것으로 적힌다.
-    private var thisYearContribution: Binding<Int> {
-        Binding(
-            get: {
-                guard !account.isGone else { return 0 }
-                return account.contributedMinor(in: Calendar.app.component(.year, from: .now))
-            },
-            set: { newValue in
-                guard !account.isGone else { return }
-                account.annualContributionMinor = newValue
-                account.annualContributionYear = Calendar.app.component(.year, from: .now)
-            }
-        )
-    }
-
-    /// 지난해에 적어 둔 값이 있으면 한 줄 덧붙인다 — 0 으로 보이는 까닭.
-    private var lastYearNote: String {
-        guard !account.isGone, account.annualContributionMinor > 0 else { return "" }
-        let year = account.contributionYear
-        guard year != Calendar.app.component(.year, from: .now) else { return "" }
-        return " (\(year)년에 적은 \(Won.grouped(account.annualContributionMinor))원은 지난해 것으로 둡니다.)"
-    }
+    // 올해 납입액 칸은 239번에서 화면에서 뺐다 — 묶던 코드도 261번 전수 조사에서 지웠다.
+    // 저장 칸(`annualContributionMinor` · `annualContributionYear`)은 CloudKit 에 올라가 있어 남기고 백업에도 싣는다.
 
     private func cancel() {
         MoneyKeyboard.shared.discardActive()

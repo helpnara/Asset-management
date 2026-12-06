@@ -9565,7 +9565,7 @@ Core `taxStatus(monthsLeft:)` · `taxAction(kinds:monthsLeft:)` · `fillOrder` �
 
 | 칸 | 지금 | 할 것 |
 |---|---|---|
-| `Account.annualContributionMinor` · `annualContributionYear` (올해 납입액) | 239번에서 입력 칸을 뺐고 진단도 안 읽는다. **편집 화면에 묶는 코드(`thisYearContribution` · `lastYearNote`)만 죽은 채 남음** | 죽은 코드 두 덩어리를 지운다(화면 · 자료 변화 없음) — 다음 손볼 때 |
+| `Account.annualContributionMinor` · `annualContributionYear` (올해 납입액) | 239번에서 입력 칸을 뺐고 진단도 안 읽는다. **편집 화면에 묶는 코드(`thisYearContribution` · `lastYearNote`)만 죽은 채 남음** | **12-06 지웠다**(사용자: *"전수조사에서 나온 코드 정리까지 마무리하자. 빌드하자"*) — 화면 · 자료 변화 없음, 1.0.30 |
 | `Plan.monthlyIncomeMinor` (진단 기준의 월 소득) | 240번에서 구성원 월 소득으로 옮김. 구성원 소득이 하나도 없을 때만 대체값으로 쓰고, 진단 기준 바닥글이 그 사실을 밝힌다 | 그대로 |
 | `Plan.targetIsAuto` | 247번 뒤로 목표 금액은 늘 자동 — 입력 칸 없음. 편집 지문에만 든다 | 그대로 |
 | `Plan.driftRelativeBP` | 입력 칸도 읽는 곳도 없음(예전 상대 허용 오차) | 그대로 |
