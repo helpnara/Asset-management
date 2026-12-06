@@ -113,8 +113,8 @@ public enum Valuation {
             assets: assets,
             liabilities: liabilities,
             investable: investable,
-            illiquid: illiquid,
             byMember: byMember,
+            illiquid: illiquid,
             byAssetClass: byAssetClass,
             byCountry: byCountry
         )
