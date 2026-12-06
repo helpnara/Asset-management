@@ -84,7 +84,9 @@ enum SampleData {
         dadPension.annualLimitMinor = 6_000_000
         dadPension.annualContributionMinor = 6_000_000
         dadPension.annualContributionYear = Calendar.app.component(.year, from: .now)  // 체험 자료는 늘 올해 것 (199번 B2)
+        // TDF 는 혼합형 — 주식 70% 로 나눠 센다 (258번). 체험에서 자산군 막대 · 주식 비중이 이걸 보여 준다
         holding("TDF 2045", .equity, .fund, "KR", .accumulating, .monthly, 42_000_000, dadPension, 0, context, targetBP: 10_000,
+                equityShareBP: 7_000,
                 reasons: [(60, "연금 계좌는 손이 덜 가야 오래 간다. 은퇴 연도에 맞춰 알아서 채권을 늘려 주는 쪽으로.")])
 
         let dadIRP = account("IRP", "증권사 A", .irp, dad, 3, context)
@@ -331,11 +333,13 @@ enum SampleData {
                                 _ status: HoldingStatus, _ cadence: EntryCadence,
                                 _ valueMinor: Int, _ account: Account, _ sortIndex: Int,
                                 _ context: NSManagedObjectContext, targetBP: Int? = nil,
+                                equityShareBP: Int = 0,
                                 reasons: [(Int, String)] = []) {
         let holding = Holding(context: context, name: name, assetClass: assetClass, instrumentType: instrumentType,
                               listingCountryCode: country, status: status, cadence: cadence,
                               valueMinor: valueMinor, account: account, sortIndex: sortIndex)
         holding.targetWeightBP = targetBP
+        holding.equityShareBP = equityShareBP
         // 지난주 값이 있어야 증감이 화면에 보인다. 오른 것과 내린 것을 섞는다.
         holding.lastEnteredValueMinor = sortIndex % 2 == 0
             ? valueMinor - valueMinor / 40      // 이번 주 상승

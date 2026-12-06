@@ -745,6 +745,33 @@ struct HoldingEditView: View {
                     if !assetClass.allowedInstrumentTypes.contains(holding.instrumentType) {
                         holding.instrumentType = assetClass.defaultInstrumentType
                     }
+                    // 주식 · 채권 밖으로 옮기면 혼합형 비중은 뜻이 없다 — 안 보이는 값을 남기지 않는다 (258번).
+                    if !MixedFund.canMix(assetClass), holding.equityShareBP != 0 {
+                        holding.equityShareBP = 0
+                    }
+                }
+
+                // **혼합형 펀드 · TDF** (258번, 모델 5판). 주식 · 채권 종목에서만 — 주식 비중을 적으면
+                // 그만큼 주식, 나머지를 채권으로 나눠 센다(가족 자산 배분 자산군 · 주식 비중 진단 · 궤적 수익률).
+                if MixedFund.canMix(holding.assetClass) {
+                    Section {
+                        Toggle("주식과 채권이 섞인 펀드", isOn: Binding(
+                            get: { holding.equityShareBP > 0 },
+                            set: { holding.equityShareBP = $0 ? 6_000 : 0 }
+                        ))
+                        if holding.equityShareBP > 0 {
+                            PercentStepper(title: "주식 비중", basisPoints: Binding(
+                                get: { holding.equityShareBP },
+                                set: { holding.equityShareBP = $0 }
+                            ), range: 500...9_500, step: 500, isLive: { !isCancelled && !holding.isGone })
+                        }
+                    } header: {
+                        Text("혼합형 펀드")
+                    } footer: {
+                        Text(holding.equityShareBP > 0
+                             ? "TDF · 자산배분형처럼 섞인 펀드입니다. 주식 \(holding.equityShareBP / 100)% · 채권 \(100 - holding.equityShareBP / 100)% 로 나눠 셉니다 — 가족 자산 배분의 자산군, 자산 진단의 주식 비중, 궤적의 수익률에. 비중은 운용사 안내(투자설명서 · 월간 운용보고서)의 주식 비중을 적으세요. TDF 는 해마다 주식이 줄어드니 가끔 고쳐 주세요."
+                             : "TDF · 자산배분형처럼 주식과 채권이 섞인 펀드면 켜세요. 주식 비중만큼 주식, 나머지를 채권으로 나눠 셉니다.")
+                    }
                 }
 
                 // **다른 계좌로 옮기기** (94번, B5). 내가 고칠 수 있는 구성원의

@@ -339,12 +339,13 @@ enum FamilyAllocation {
         var entries: [Allocation.Entry] = []
         for account in accounts(members, for: dimension) {
             for holding in account.weightedHoldings {
-                let key = self.key(of: holding, dimension: dimension)
-                let bp = attached.insert(key).inserted ? targetByKey[key] : nil
-                entries.append(Allocation.Entry(key: key,
-                                                label: label(forKey: key, dimension: dimension),
-                                                amount: holding.value,
-                                                targetBP: bp))
+                for (key, minor) in pieces(of: holding, dimension: dimension) {
+                    let bp = attached.insert(key).inserted ? targetByKey[key] : nil
+                    entries.append(Allocation.Entry(key: key,
+                                                    label: label(forKey: key, dimension: dimension),
+                                                    amount: Money(minorUnits: minor, currency: .krw),
+                                                    targetBP: bp))
+                }
             }
         }
         return Allocation.slices(entries, tolerance: tolerance)
@@ -362,11 +363,18 @@ enum FamilyAllocation {
         var seen: [String] = []
         for account in accounts(members, for: dimension) {
             for holding in account.weightedHoldings {
-                let key = self.key(of: holding, dimension: dimension)
-                if !seen.contains(key) { seen.append(key) }
+                for (key, _) in pieces(of: holding, dimension: dimension) where !seen.contains(key) {
+                    seen.append(key)
+                }
             }
         }
         return seen
+    }
+
+    /// 종목 하나가 축에 놓이는 조각 (258번) — 자산군 축에서 혼합형 펀드는 주식 · 채권 둘로, 그 밖에는 종목 그대로 하나.
+    static func pieces(of holding: Holding, dimension: FamilyTarget.Dimension) -> [(key: String, minor: Int)] {
+        guard dimension == .assetClass else { return [(key(of: holding, dimension: dimension), holding.valueMinor)] }
+        return holding.assetClassParts.map { ($0.assetClass.rawValue, $0.value) }
     }
 
     static func key(of holding: Holding, dimension: FamilyTarget.Dimension) -> String {

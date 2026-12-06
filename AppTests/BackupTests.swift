@@ -80,6 +80,17 @@ final class BackupTests: XCTestCase {
         XCTAssertNotNil(restored.household)
     }
 
+    /// 혼합형 펀드의 주식 비중(모델 5판, 258번)이 백업을 건너 그대로 온다.
+    func testMixedFundShareRoundTrips() throws {
+        let source = Persistence.makeTrialContainer().viewContext
+        let holding = try XCTUnwrap(source.all(Holding.self).first)
+        holding.equityShareBP = 7_000
+        let decoded = try BackupDocument.decode(try BackupDocument.make(from: source).encoded())
+        let target = Persistence.makeEmptyContainer().viewContext
+        XCTAssertTrue(BackupDocument.restore(decoded, into: target))
+        XCTAssertEqual(target.all(Holding.self).first { $0.id == holding.id }?.equityShareBP, 7_000)
+    }
+
     /// 더 새 판 앱이 만든 백업(형식 2)은 거절한다 — "업데이트하세요" (R6).
     func testNewerFormatIsRefused() throws {
         let sourceContainer = Persistence.makeTrialContainer()

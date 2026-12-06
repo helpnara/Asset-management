@@ -210,8 +210,17 @@ extension Holding {
             isLiability: account.kind.isLiability,
             countsAsInvestable: account.kind.countsAsInvestable,
             // 부동산 비중 진단이 세는 몫 (257번) — 받을 돈은 투자자산이 아니어도 여기 안 든다.
-            isIlliquid: account.kind == .realEstate || account.kind == .leaseDeposit
+            isIlliquid: account.kind == .realEstate || account.kind == .leaseDeposit,
+            equityShareBP: equityShareBP
         )
+    }
+
+    /// **혼합형 펀드인가** (258번) — 주식 · 채권 종목에 주식 비중을 적었다.
+    var isMixedFund: Bool { MixedFund.isMixed(assetClass, equityShareBP: equityShareBP) }
+
+    /// 자산군 조각 — 혼합형이면 주식 · 채권 둘, 아니면 하나 (258번).
+    var assetClassParts: [(assetClass: AssetClass, value: Int)] {
+        MixedFund.parts(value: valueMinor, assetClass: assetClass, equityShareBP: equityShareBP)
     }
 }
 

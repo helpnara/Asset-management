@@ -186,6 +186,8 @@ struct BackupDocument: Codable, Sendable {
         var lastEnteredAt: Date?
         var note: String
         var targetWeightBP: Int?
+        /// 혼합형 펀드의 주식 비중 (258번, 모델 5판). 옛 백업에는 없다 — 없으면 0(나누지 않음).
+        var equityShareBP: Int?
         var accountID: UUID?
         var sortIndex: Int
         var createdAt: Date
@@ -362,6 +364,7 @@ extension BackupDocument {
                                     lastEnteredAt: holding.lastEnteredAt,
                                     note: holding.note,
                                     targetWeightBP: holding.targetWeightBP,
+                                    equityShareBP: holding.equityShareBP,
                                     accountID: holding.accountID ?? account.id,
                                     sortIndex: holding.sortIndex,
                                     createdAt: holding.createdAt,
@@ -706,6 +709,7 @@ extension BackupDocument {
                     )
                     holding.id = holdingData.id
                     holding.captureName = holdingData.captureName ?? ""
+                    holding.equityShareBP = holdingData.equityShareBP ?? 0
                     holding.lastEnteredValueMinor = holdingData.lastEnteredValueMinor
                     holding.lastEnteredAt = holdingData.lastEnteredAt
                     holding.note = holdingData.note
