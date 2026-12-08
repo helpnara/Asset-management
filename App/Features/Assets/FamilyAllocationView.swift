@@ -27,6 +27,11 @@ struct FamilyAllocationView: View {
     /// 손잡이의 초안 — `차원|키` 별 목표 bp (169번 후속). 비중 라벨이 모델 대신
     /// 이것을 그려 누르는 즉시 움직인다.
     @State private var drafts: [String: Int] = [:]
+    /// **보는 대상** (262번, 12-08 사용자: "구성원별로 국내, 해외 주식 투자 비중을 확인할 방법이 있어?").
+    /// nil 이면 가족 전체. 고른 사람의 계좌만으로 지역 · 자산군을 다시 잰다 — 목표는 가족 단위라 붙이지 않는다.
+    @State private var scopeID: UUID?
+    /// 지역을 **주식 · ETF 만**으로 (262번). 예적금 · 현금이 한국으로 잡혀 "국내 주식" 비중이 흐려지던 것.
+    @State private var stocksOnly = false
     @Environment(\.managedObjectContext) private var context
     // 가족 전체의 목표 비중은 가구 하나에 한 벌이다.
     @Environment(\.canManageHousehold) private var canManageHousehold
@@ -35,9 +40,39 @@ struct FamilyAllocationView: View {
         Plan.primary(plans)?.driftTolerance ?? Allocation.Tolerance()
     }
 
+    /// 지금 재는 사람들 — 가족 전체이거나 고른 한 사람.
+    private var scoped: [Member] {
+        guard let scopeID else { return members }
+        let one = members.filter { $0.id == scopeID }
+        return one.isEmpty ? members : one
+    }
+
+    private var isFamilyScope: Bool { scoped.count == members.count }
+
+    /// 목표를 붙이고 고치는가 — 가족 전체 · 투자자산 전체일 때만. 목표는 그 분모로 적은 값이다.
+    private func showsTargets(_ dimension: FamilyTarget.Dimension) -> Bool {
+        isFamilyScope && !(dimension == .region && stocksOnly)
+    }
+
     var body: some View {
         let _ = holdings.count
         List {
+            if members.count > 1 {
+                Section {
+                    Picker("보는 대상", selection: $scopeID) {
+                        Text("가족 전체").tag(UUID?.none)
+                        ForEach(members, id: \.id) { member in
+                            Text(member.name.isEmpty ? "이름 없음" : member.name).tag(UUID?.some(member.id))
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                } footer: {
+                    Text(isFamilyScope
+                         ? "한 사람을 고르면 그 사람의 계좌만으로 아래 지역 · 자산군을 다시 잽니다."
+                         : "\(scoped.first?.name ?? "") 의 계좌만으로 잽니다. 목표 비중은 가족 전체에 두는 값이라 여기서는 실제 비중만 보입니다.")
+                }
+            }
+
             Section {
                 ForEach(FamilyAllocation.memberSlices(members)) { slice in
                     HStack {
@@ -77,7 +112,7 @@ struct FamilyAllocationView: View {
     }
 
     private var outsideTotal: Money {
-        Money(minorUnits: FamilyAllocation.outsideInvestableMinor(members), currency: .krw)
+        Money(minorUnits: FamilyAllocation.outsideInvestableMinor(scoped), currency: .krw)
     }
 
     private var familyTotal: Money {
@@ -90,18 +125,40 @@ struct FamilyAllocationView: View {
         let overrides = Dictionary(uniqueKeysWithValues: drafts
             .filter { $0.key.hasPrefix(prefix) }
             .map { (String($0.key.dropFirst(prefix.count)), $0.value) })
-        let slices = FamilyAllocation.slices(members, dimension: dimension,
-                                             targets: targets, tolerance: tolerance,
-                                             overrides: overrides)
+        let withTargets = showsTargets(dimension)
+        let slices = FamilyAllocation.slices(scoped, dimension: dimension,
+                                             targets: withTargets ? targets : [], tolerance: tolerance,
+                                             overrides: withTargets ? overrides : [:],
+                                             equityOnly: dimension == .region && stocksOnly)
         Section {
+            if dimension == .region {
+                Picker("재는 범위", selection: $stocksOnly) {
+                    Text("투자자산 전체").tag(false)
+                    Text("주식 · ETF 만").tag(true)
+                }
+                .pickerStyle(.segmented)
+            }
+            if slices.isEmpty {
+                Text(dimension == .region && stocksOnly ? "주식 · ETF 가 없습니다" : "투자자산이 없습니다")
+                    .font(.scaled(12.5))
+                    .foregroundStyle(Color.muted)
+            }
             ForEach(slices) { slice in
                 HStack(spacing: 8) {
                     Text(slice.label)
                         .font(.scaled(12.5))
                         .foregroundStyle(Color.bodyText)
                     Spacer(minLength: 6)
-                    WeightLabel(slice: slice, hidesNoTarget: true)
-                    if canManageHousehold {
+                    if withTargets {
+                        WeightLabel(slice: slice, hidesNoTarget: true)
+                    } else {
+                        // 목표 없이 실제 비중과 금액만 (262번).
+                        Text(Won.abbreviated(slice.amount, suffix: "원"))
+                            .font(.figure(11))
+                            .foregroundStyle(Color.muted)
+                        WeightLabel(slice: slice, showsStatus: false)
+                    }
+                    if canManageHousehold, withTargets {
                         // 모델에 직접 묶지 않는다 (169번 후속) — 한 칸마다 저장소가
                         // 바뀌어 멈칫거렸다. 쓰기는 손을 멈춘 뒤 한 번.
                         let key = key(for: slice, in: dimension)
@@ -131,15 +188,27 @@ struct FamilyAllocationView: View {
             HStack {
                 Text(dimension.label)
                 Spacer()
-                sumLabel(dimension)
+                if withTargets {
+                    sumLabel(dimension)
+                } else {
+                    Text("실제 비중")
+                        .font(.figure(11))
+                        .foregroundStyle(Color.faint)
+                }
             }
             .textCase(nil)
         } footer: {
-            // 미국 목표는 여기가 원본이다 (A4). 진단의 "국가 배분" 이 이 값을 읽는다.
-            Text(dimension == .region
-                 ? dimension.footnote + " 여기 적은 미국 목표를 자산 진단의 국가 배분이 씁니다 — 안 적으면 미국 \(PercentFormatter.integer(Decimal(Plan.primary(plans)?.usTargetBP ?? 5_000) / 10_000))% 가 기본입니다."
-                 : dimension.footnote)
+            Text(footer(dimension))
         }
+    }
+
+    private func footer(_ dimension: FamilyTarget.Dimension) -> String {
+        if dimension == .region, stocksOnly {
+            return "주식 · ETF 만 상장 국가로 가릅니다 — 예적금 · 현금 · 채권 · 금은 빼고, 혼합형 펀드는 주식 몫만 셉니다. 목표 비중과 자산 진단의 국가 배분은 투자자산 전체 기준이라 여기서는 실제 비중만 봅니다."
+        }
+        guard dimension == .region, isFamilyScope else { return dimension.footnote }
+        // 미국 목표는 여기가 원본이다 (A4). 진단의 "국가 배분" 이 이 값을 읽는다.
+        return dimension.footnote + " 여기 적은 미국 목표를 자산 진단의 국가 배분이 씁니다 — 안 적으면 미국 \(PercentFormatter.integer(Decimal(Plan.primary(plans)?.usTargetBP ?? 5_000) / 10_000))% 가 기본입니다."
     }
 
     /// 화면은 라벨을 보여주지만 저장은 rawValue 로 한다. 라벨에서 키를 되찾는다.

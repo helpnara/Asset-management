@@ -323,11 +323,14 @@ enum FamilyAllocation {
 
     /// 지역·자산군 한 축을 잰다. 목표는 `targets` 에서 가져온다.
     /// `overrides` 는 화면이 아직 모델에 안 쓴 초안 — 키별 목표 bp (169번 후속).
+    /// `members` 에 한 사람만 넘기면 그 사람의 계좌만 잰다 (262번 — 구성원별 보기).
+    /// `equityOnly` 는 지역 축을 **주식 · ETF 만**으로 잰다 (262번) — 혼합형 펀드는 주식 몫만(258번).
     static func slices(_ members: [Member],
                        dimension: FamilyTarget.Dimension,
                        targets: [FamilyTarget],
                        tolerance: Allocation.Tolerance,
-                       overrides: [String: Int] = [:]) -> [Allocation.Slice] {
+                       overrides: [String: Int] = [:],
+                       equityOnly: Bool = false) -> [Allocation.Slice] {
         var targetByKey: [String: Int] = [:]
         for target in canonical(targets) where target.dimension == dimension {
             targetByKey[target.key] = target.targetBP
@@ -339,7 +342,7 @@ enum FamilyAllocation {
         var entries: [Allocation.Entry] = []
         for account in accounts(members, for: dimension) {
             for holding in account.weightedHoldings {
-                for (key, minor) in pieces(of: holding, dimension: dimension) {
+                for (key, minor) in pieces(of: holding, dimension: dimension, equityOnly: equityOnly) where minor != 0 {
                     let bp = attached.insert(key).inserted ? targetByKey[key] : nil
                     entries.append(Allocation.Entry(key: key,
                                                     label: label(forKey: key, dimension: dimension),
@@ -372,7 +375,13 @@ enum FamilyAllocation {
     }
 
     /// 종목 하나가 축에 놓이는 조각 (258번) — 자산군 축에서 혼합형 펀드는 주식 · 채권 둘로, 그 밖에는 종목 그대로 하나.
-    static func pieces(of holding: Holding, dimension: FamilyTarget.Dimension) -> [(key: String, minor: Int)] {
+    /// `equityOnly` 면 지역 축에 주식 몫만 놓는다 (262번).
+    static func pieces(of holding: Holding, dimension: FamilyTarget.Dimension,
+                       equityOnly: Bool = false) -> [(key: String, minor: Int)] {
+        if dimension == .region, equityOnly {
+            let equity = holding.assetClassParts.filter { $0.assetClass == .equity }.reduce(0) { $0 + $1.value }
+            return [(key(of: holding, dimension: dimension), equity)]
+        }
         guard dimension == .assetClass else { return [(key(of: holding, dimension: dimension), holding.valueMinor)] }
         return holding.assetClassParts.map { ($0.assetClass.rawValue, $0.value) }
     }
