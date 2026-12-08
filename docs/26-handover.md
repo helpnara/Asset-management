@@ -14,7 +14,7 @@
 | | 상태 | 원본 |
 |---|---|---|
 | App Store | **1.0.27 = 빌드 176 — 12-06 공개** · ~~1.0.28(256) = 빌드 177 — 12-06 제출 → 취소~~ · ~~1.0.29(257) = 빌드 178 — 내지 않음~~ · **1.0.30(256 ~ 261, 모델 5판) = 빌드 182 — 12-06 심사 제출 → 승인 · 공개**(시트 [15](15-app-store-submission-sheet.md) 맨 위) | [15](15-app-store-submission-sheet.md) 맨 위 |
-| TestFlight | 마지막 빌드 **184** = 1.0.31 (12-09 00:18, 262 — 확인 대기) — **2027-03-08 만료** · 그 앞 182 = 1.0.30(App Store 판). 그 전에 새 빌드가 하나 있어야 가족 폰 앱이 계속 열린다 | [05](05-roadmap.md) 출시 일정 `TestFlight 빌드 만료` |
+| TestFlight | 마지막 빌드 **184** = 1.0.31 (12-09 00:18, 262 — 12-09 확인 · App Store 1.0.31 제출 대기, 시트 [15](15-app-store-submission-sheet.md) 맨 위) — **2027-03-08 만료** · 그 앞 182 = 1.0.30(App Store 판). 그 전에 새 빌드가 하나 있어야 가족 폰 앱이 계속 열린다 | [05](05-roadmap.md) 출시 일정 `TestFlight 빌드 만료` |
 | 데이터 모델 | **5판**(256 `RetroNote` · 258 `Holding.equityShareBP`). **CloudKit Production Deploy 끝(12-06, 4판 · 5판)** — 할 일 없음 | [18](18-stage5-foundation.md) · `Tools/coredata/migration-baselines.txt` 맨 위 `ce48a01` |
 | 열린 확인 | **없음** — 1.0.30 아이 폰 확인 12-07 완료(`1.0.30 (182)` · 가족 총자산 같음 · 회고 부모 글 보임) | [08](08-feedback.md) 맨 아래 |
 | 다음 피드백 번호 | **262** (256 ~ 261 = 1.0.30) · 캡처 예외는 계속 모은다 · `project.yml` 의 `MARKETING_VERSION` 은 `1.0.30` | [08](08-feedback.md) |
