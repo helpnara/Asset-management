@@ -44,6 +44,7 @@
 | `child-gift.html` · `out/slowrich-shorts-child-gift.mp4` | **쇼츠 34편** (12-01, 아이 증여 — 0세 2,000만 → 스무 살 5,307만 · 두 번 넣어 8,564만 · 아이 구성원 · 계좌 추가 · 앱은 세금 계산 안 함 · 0초 장면에 물음) — 31.5초 · **예약 게시 12-24(목) 06:30** (사용자, 12-01) · `node Tools/promo/render.mjs --page child-gift.html --out slowrich-shorts-child-gift.mp4` |
 | `furrow.html` · `out/slowrich-shorts-furrow.mp4` | **쇼츠 35편** (12-06, 주식 창 하루 몇 번 — 두 농부(그림) · 원칙 `내가 할 일과 시간이 할 일을 나눕니다` · 주간 점검 `10주째 그대로입니다 — 월 1회로 바꿀까요?` · 회고 `원칙대로 했나요?` · 숫자 없음 · 0초 장면에 물음) — 34.4초 · **예약 게시 12-16(수) 06:30** (사용자, 12-06 · 1.0.30 공개로 조건 충족) · `node Tools/promo/render.mjs --page furrow.html --out slowrich-shorts-furrow.mp4` |
 | `hub.html` · `out/slowrich-hub-5min.mp4` | **허브 영상** (11-15, 가로 1920×1080 · 4분 45초 · 자막만, 음악은 올릴 때) — 쇼츠마다 `관련 동영상` 으로 잇는 "5분 사용법". **11-15 유튜브에 올림 · 고정 댓글(링크)** · 음악 없음. `render.mjs` 가 `window.SIZE` 로 가로로 찍는다. 제목 · 설명(챕터) · 태그 · 고정 댓글은 youtube-shorts.md 맨 아래 |
+| `hub-1min.html` · `out/slowrich-hub-1min.mp4` | **1분 사용법** (12-09, 가로 1920×1080 · 57초 · 자막만) — 5분 허브 영상이 길다는 사용자 말로 장마다 한 화면만 남긴 판. 화면은 `shots/1min-*.png` 에 고정(커밋 6dbf9c8 · 9481495). 썸네일 `hub-1min-thumbnail.html` → `out/hub-1min-thumbnail.png`. 문안은 youtube-shorts.md 의 `1분 사용법` 절 · `node Tools/promo/render.mjs --page hub-1min.html --out slowrich-hub-1min.mp4` |
 
 > ⚠️ **영상을 넘기기 전에 끝 장면을 뽑아 본다** (2026-11-30 — 27 · 28편 끝 장면이 비어 나갔다). 앞 편 장면을 고쳐 새 편을 만들 때 문구를 바꾸며 닫는 태그를 지우기 쉽다.
 > `ffmpeg -ss 30 -i out/<영상>.mp4 -frames:v 1 end.png` 로 끝 장면 · 메시지 장면(24~25초)을 한 장씩 본다.
