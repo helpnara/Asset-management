@@ -262,7 +262,7 @@ struct DiagnosticsCriteriaView: View {
     private func filledBinding(_ account: Account) -> Binding<Bool> {
         let year = Calendar.app.component(.year, from: .now)
         return Binding(
-            get: { account.annualLimitMinor > 0 && account.contributedMinor(in: year) >= account.annualLimitMinor },
+            get: { account.isFilledThisYear },
             set: { on in
                 account.annualContributionMinor = on ? account.annualLimitMinor : 0
                 account.annualContributionYear = year

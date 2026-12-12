@@ -114,6 +114,13 @@ extension Account {
         contributionYear == year ? annualContributionMinor : 0
     }
 
+    /// **올해 한도를 채웠다고 표시했나** (265 · 266번). `진단 기준 → 세제혜택 계좌` 의 `올해 채움` 스위치와
+    /// 자산 탭의 `한도 채움` 띠지가 같은 판정을 읽는다 — 두 곳이 서로 다른 말을 하지 않게.
+    /// 해가 바뀌면 그해 납입액이 0 으로 세어져 저절로 풀린다.
+    var isFilledThisYear: Bool {
+        annualLimitMinor > 0 && contributedMinor(in: Calendar.app.component(.year, from: .now)) >= annualLimitMinor
+    }
+
     var sortedHoldings: [Holding] {
         // 지운 것은 빼고 준다 (178번). 위 `sortedAccounts` 와 같은 이유다.
         (holdings as? Set<Holding> ?? []).filter { !$0.isDeleted }
