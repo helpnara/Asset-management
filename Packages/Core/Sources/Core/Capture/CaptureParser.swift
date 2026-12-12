@@ -180,8 +180,10 @@ public enum CaptureParser {
         text.replacingOccurrences(of: #"(?<=[\d,])[lI|](?=[\d,원]|$)"#, with: "1", options: .regularExpression)
             .replacingOccurrences(of: #"(?<=[\d,])[Oo](?=[\d,원]|$)"#, with: "0", options: .regularExpression)
             .replacingOccurrences(of: #"(?<=\d)B(?=[\d,원]|$)"#, with: "8", options: .regularExpression)
-            // 쉼표 뒤 빈칸 — `250, 001원` 을 `250,001 원` 으로(빈칸을 뒤로 옮겨 길이는 그대로). 11-21 SPYM 을 놓친 일
-            .replacingOccurrences(of: #"(\d),\s(\d{3})(?!\d)"#, with: "$1,$2 ", options: .regularExpression)
+            // 쉼표 뒤 빈칸 — `250, 001원` 을 `250,001 원` 으로(빈칸을 뒤로 옮겨 길이는 그대로). 11-21 SPYM 을 놓친 일.
+            // 뒤로 쉼표 묶음이 더 이어져도 끝까지 — `123, 456,789원` 을 `123,456,789 원` 으로. 예전에는 빈칸을 `456` 뒤로
+            // 옮겨 `123,456` 만 읽었다(264번, 12-12 계좌 총액이 1,000 분의 1 로).
+            .replacingOccurrences(of: #"(\d),\s(\d{3}(?:,\d{3})*)(?!\d)"#, with: "$1,$2 ", options: .regularExpression)
     }
 
     /// **은행 거래내역 화면인가** (234번) — 입출금 줄 왼쪽의 이름은 보낸 사람 · 받는 곳 · 적요지 종목이 아니다. 두 꼴:
