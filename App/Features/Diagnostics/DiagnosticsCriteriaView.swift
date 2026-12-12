@@ -133,14 +133,11 @@ struct DiagnosticsCriteriaView: View {
                     } else {
                         ForEach(limitAccounts) { account in
                             limitRow(account)
-                            // **올해 채움** (265번) — 금액 없이 한 번 켠다. 한도를 넣은 계좌 · 고칠 수 있는 사람만.
-                            if account.annualLimitMinor > 0, environment.mayEdit(account.owner) {
-                                Toggle(isOn: filledBinding(account)) {
-                                    Text("올해 채움")
-                                        .font(.scaled(13))
-                                        .foregroundStyle(Color.muted)
-                                }
-                                .padding(.leading, 12)
+                            // **올해 넣은 돈** (267번, 12-12 사용자: "한도를 설정하고 올해 넣은 금액을 입력해서 자동으로 한도채움
+                            // 여부를 표시"). 265번의 `올해 채움` 스위치를 금액 칸으로 바꿨다 — 같은 저장 칸이라 켜 둔 스위치는
+                            // "한도만큼 넣음" 으로 그대로 이어진다. 한도를 넣은 계좌만.
+                            if account.annualLimitMinor > 0 {
+                                contributionRows(account)
                             }
                         }
                     }
@@ -166,7 +163,7 @@ struct DiagnosticsCriteriaView: View {
                     Text("세제혜택 계좌")
                 } footer: {
                     Text(plan.enabledDiagnoses.contains(.taxAdvantagedOrder)
-                         ? "계좌 줄을 누르면 그 계좌의 연간 한도를 고칩니다. 증권사 앱에서 올해 한도를 다 채운 것을 확인했으면 `올해 채움` 을 켜세요 — 진단이 연말에 그 계좌는 다시 묻지 않고, 새해가 되면 저절로 꺼집니다(한도를 넣은 계좌만). 아래는 끌어서 채우는 순서를 바꿉니다 — 진단이 10월부터 연말까지 이 순서로 챙기라고 알립니다(ISA 만 남으면 알리지 않습니다 — 못 채운 한도가 다음 해로 넘어갈 수 있습니다). 올해 얼마 넣었는지는 적지 않습니다 — 증권사 앱에서 보세요. 이 앱은 세법을 따라가지 않습니다 — 한도가 바뀌면 직접 고치세요."
+                         ? "계좌 줄을 누르면 그 계좌의 연간 한도를 고칩니다. 한도를 넣은 계좌는 `올해 넣은 돈` 을 적어 두면 남은 금액을 보여 드리고, 한도에 닿으면 진단이 연말에 그 계좌는 다시 묻지 않고 자산 탭에 `한도 채움` 띠지가 붙습니다. 다 넣었으면 `다 채움` 한 번이면 됩니다. 적어 둔 금액 기준이라 넣을 때마다 고치거나, 연말에 증권사 앱 금액으로 한 번 맞추세요. 새해가 되면 0 부터 다시 셉니다. 아래는 끌어서 채우는 순서를 바꿉니다 — 진단이 10월부터 연말까지 이 순서로 챙기라고 알립니다(ISA 만 남으면 알리지 않습니다 — 못 채운 한도가 다음 해로 넘어갈 수 있습니다). 이 앱은 세법을 따라가지 않습니다 — 한도가 바뀌면 직접 고치세요."
                          : "이 앱은 세법을 따라가지 않습니다. 한도가 바뀌면 직접 고치세요 — 앱에 숫자를 박아 두면 세법이 바뀐 뒤 조용히 틀린 조언을 하게 됩니다.")
                 }
                 // **어떤 규칙을 볼지도 사용자가 정한다** (docs/08-feedback.md 47번).
@@ -257,14 +254,43 @@ struct DiagnosticsCriteriaView: View {
         }
     }
 
-    /// `올해 채움` (265번). 켜면 그해 납입액 칸에 한도를 적고, 끄면 0 으로 — 239번에 화면에서 뺀 칸을 표시로 다시 쓴다
-    /// (모델 그대로). 해가 바뀌면 그 칸이 작년 것이 되어 저절로 꺼진다(`contributedMinor(in:)`).
-    private func filledBinding(_ account: Account) -> Binding<Bool> {
+    /// 한도 계좌 아래 `올해 넣은 돈` 칸 · 남은 금액 · `다 채움` (267번). 고칠 수 없는 사람에게는 글자로만.
+    @ViewBuilder
+    private func contributionRows(_ account: Account) -> some View {
+        let limit = account.annualLimitMinor
+        let paid = account.contributedMinor(in: Calendar.app.component(.year, from: .now))
+        if environment.mayEdit(account.owner) {
+            MoneyField(title: "올해 넣은 돈", minorUnits: contributionBinding(account))
+                .padding(.leading, 12)
+        }
+        HStack(alignment: .firstTextBaseline) {
+            Text(account.isFilledThisYear
+                 ? "다 채움"
+                 : paid > 0
+                    ? "\(Won.abbreviated(Money(minorUnits: paid, currency: .krw), suffix: "원")) / \(Won.abbreviated(Money(minorUnits: limit, currency: .krw), suffix: "원")) · \(Won.abbreviated(Money(minorUnits: limit - paid, currency: .krw), suffix: "원")) 남음"
+                    : "올해 넣은 돈을 아직 안 적었습니다")
+                .font(.figure(12))
+                .foregroundStyle(account.isFilledThisYear ? Color.gain : Color.muted)
+            Spacer(minLength: 8)
+            if !account.isFilledThisYear, environment.mayEdit(account.owner) {
+                Button("다 채움") {
+                    contributionBinding(account).wrappedValue = limit
+                }
+                .font(.scaled(13, weight: .medium))
+                .buttonStyle(.borderless)
+            }
+        }
+        .padding(.leading, 12)
+    }
+
+    /// `올해 넣은 돈` (267번). 그해 넣은 돈 칸을 그대로 읽고 쓴다 — 239번에 화면에서 뺀 칸을 다시 쓴다(모델 그대로).
+    /// 해가 바뀌면 그 칸이 작년 것이 되어 0 으로 읽힌다(`contributedMinor(in:)`). `다 채움` 은 한도를 적는다.
+    private func contributionBinding(_ account: Account) -> Binding<Int> {
         let year = Calendar.app.component(.year, from: .now)
         return Binding(
-            get: { account.isFilledThisYear },
-            set: { on in
-                account.annualContributionMinor = on ? account.annualLimitMinor : 0
+            get: { account.contributedMinor(in: year) },
+            set: { value in
+                account.annualContributionMinor = max(value, 0)
                 account.annualContributionYear = year
             }
         )

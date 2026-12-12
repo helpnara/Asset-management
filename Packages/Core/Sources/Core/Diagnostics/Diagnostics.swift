@@ -109,7 +109,8 @@ public struct Diagnosis: Sendable, Hashable, Identifiable {
 public struct LimitAccountInput: Sendable, Hashable {
     public var kind: AccountKind
     public var name: String
-    /// 올해 넣은 금액. **진단은 더 읽지 않는다** (239번 — 손으로 적은 값이 낡아 틀린 금액을 말했다). 옛 판과 맞추려고 남긴다.
+    /// 올해 넣은 금액 — 진단 기준에 사람이 적는다 (267번). 239번에 뺐다가 다시 쓴다: 한도에 닿았는지(`isFull`) · 남은 금액을
+    /// 카드에 보인다. 손으로 적은 값이라 낡을 수 있어 `조치` 로는 몰지 않고, 문구가 "적어 둔 금액 기준" 을 밝힌다.
     public var contributedThisYear: Money
     /// 연간 한도. 0이면 판단하지 않는다.
     public var annualLimit: Money
@@ -613,14 +614,30 @@ public enum Diagnostics {
         // 매주 점검에서 적은 평가액을 더할 뿐이라 새로 적을 것이 없다. **올해 넣은 돈은 아니다** — 수익이 섞여 있어
         // 한도를 채웠는지는 여전히 모른다(239번). 그래서 한도 합계 옆에 "증권사 앱에서" 를 붙인다.
         let balanceTotal = tracked.reduce(0) { $0 + max($1.balance.minorUnits, 0) }
+        // **올해 넣은 돈** (267번, 12-12 사용자: "한도를 설정하고 올해 넣은 금액을 입력해서 자동으로 한도채움 여부를 표시").
+        // 진단 기준에 적어 둔 금액을 종류별로 더한다 — 계좌마다 한도까지만 센다. 적지 않았으면(0) 아무것도 붙이지 않는다.
+        func contributionText(_ kind: AccountKind) -> String {
+            let mine = tracked.filter { $0.kind == kind && $0.annualLimit.minorUnits > 0 }
+            let limit = mine.reduce(0) { $0 + $1.annualLimit.minorUnits }
+            guard limit > 0 else { return "" }
+            if filled.contains(kind) { return " · 올해 다 채움" }
+            let paid = mine.reduce(0) { $0 + min(max($1.contributedThisYear.minorUnits, 0), $1.annualLimit.minorUnits) }
+            guard paid > 0 else { return "" }
+            return " · 넣은 돈 \(won(paid)) / \(won(limit)) · \(won(limit - paid)) 남음"
+        }
         guard balanceTotal > 0 else {
+            let lines = kinds.compactMap { kind -> String? in
+                let text = contributionText(kind)
+                return text.isEmpty ? nil : kind.label + text
+            }
             return Diagnosis(
                 kind: .taxAdvantagedOrder,
                 status: taxStatus(monthsLeft: monthsLeft, kinds: kinds, filled: filled),
                 // 순서는 카드 아래 `채우는 순서:` 줄이 이미 보인다 — 제목은 계좌 수와 한도 합계만.
                 headline: "세제혜택 계좌 \(tracked.count)개" + limitText,
                 action: taxAction(kinds: kinds, monthsLeft: monthsLeft, filled: filled),
-                progress: nil
+                progress: nil,
+                detail: lines.isEmpty ? nil : lines.joined(separator: "\n")
             )
         }
         var shareText = ""
@@ -637,7 +654,7 @@ public enum Diagnostics {
             let mine = tracked.filter { $0.kind == kind }
             let now = mine.reduce(0) { $0 + max($1.balance.minorUnits, 0) }
             var line = "\(kind.label) \(won(now))"
-            if filled.contains(kind) { line += " · 올해 채움" }
+            line += contributionText(kind)
             if mine.allSatisfy({ $0.yearStartBalance != nil }) {
                 let start = mine.reduce(0) { $0 + max($1.yearStartBalance?.minorUnits ?? 0, 0) }
                 line += " · 올해 " + KoreanAmountFormatter.abbreviated(Money(minorUnits: now - start, currency: currency),
@@ -649,9 +666,14 @@ public enum Diagnostics {
             return line
         }
         if totalLimit > 0 { lines.append("올해 한도 합계 \(won(totalLimit))") }
-        lines.append(anyGrowth
-                     ? "올해 증감은 넣은 돈과 수익을 합친 값입니다. 실제로 넣은 돈은 증권사 앱에서 확인하세요."
-                     : "올해 넣은 돈은 증권사 앱에서 확인하세요.")
+        let anyContribution = kinds.contains { !contributionText($0).isEmpty }
+        if anyGrowth {
+            lines.append("올해 증감은 넣은 돈과 수익을 합친 값입니다. 실제로 넣은 돈은 증권사 앱에서 확인하세요.")
+        } else if anyContribution {
+            lines.append("넣은 돈은 진단 기준에 적어 둔 금액입니다. 증권사 앱 금액과 맞춰 보세요.")
+        } else {
+            lines.append("올해 넣은 돈은 증권사 앱에서 확인하세요.")
+        }
         return Diagnosis(
             kind: .taxAdvantagedOrder,
             status: taxStatus(monthsLeft: monthsLeft, kinds: kinds, filled: filled),
@@ -669,9 +691,8 @@ public enum Diagnostics {
         return ordered + have.subtracting(ordered).sorted { $0.label < $1.label }
     }
 
-    /// **`올해 채움` 으로 표시한 종류** (265번, 12-12 사용자). 금액을 묻지 않는다 — 증권사 앱에서 확인한 뒤 진단 기준에서 한 번
-    /// 켜면, 앱이 그 계좌의 `올해 납입액` 칸에 한도를 적어 둔다(239번에 화면에서 뺀 칸을 다시 쓴다 — 모델 그대로). 그래서
-    /// **한도가 있고 올해 넣은 돈이 한도에 닿았으면 채운 것**(`isFull`). 해가 바뀌면 그 칸이 작년 것이 되어 저절로 풀린다.
+    /// **올해 한도를 다 채운 종류** (265 · 267번). 진단 기준에 적은 `올해 넣은 돈` 이 한도에 닿았으면 채운 것(`isFull`) —
+    /// `다 채움` 단추는 그 칸에 한도를 적는다(모델 그대로). 해가 바뀌면 그 칸이 작년 것이 되어 저절로 풀린다.
     /// 같은 종류가 둘이면(아빠 IRP · 엄마 IRP) **둘 다** 채워야 그 종류를 채운 것으로 본다.
     static func filledKinds(_ tracked: [LimitAccountInput]) -> Set<AccountKind> {
         Set(Dictionary(grouping: tracked, by: \.kind).filter { $0.value.allSatisfy(\.isFull) }.keys)
@@ -697,11 +718,11 @@ public enum Diagnostics {
         let pension = open.filter { $0 != .isa }
         let done = kinds.filter { filled.contains($0) }.map(\.label).joined(separator: " · ")
         guard !pension.isEmpty else {
-            var text = done.isEmpty ? "" : "올해 채움 표시: \(done). "
+            var text = done.isEmpty ? "" : "올해 다 채움: \(done). "
             if open.contains(.isa) {
                 text += "ISA 는 못 채운 납입 한도가 다음 해로 넘어갈 수 있어 서두르지 않아도 됩니다 — 가입한 곳의 조건을 확인하세요."
             } else {
-                text += "올해 챙길 것이 없습니다 — 새해가 되면 표시가 저절로 풀립니다."
+                text += "올해 챙길 것이 없습니다 — 새해가 되면 넣은 돈이 0 부터 다시 셉니다."
             }
             return text
         }
@@ -710,8 +731,8 @@ public enum Diagnostics {
         if open.contains(.isa) {
             text += " ISA 는 못 채운 납입 한도가 다음 해로 넘어갈 수 있어 서두르지 않아도 됩니다 — 가입한 곳의 조건을 확인하세요."
         }
-        if !done.isEmpty { text += " 올해 채움 표시: \(done)." }
-        text += " 다 채운 계좌는 진단 기준 → 세제혜택 계좌에서 `올해 채움` 을 켜면 다시 묻지 않습니다."
+        if !done.isEmpty { text += " 올해 다 채움: \(done)." }
+        text += " 진단 기준 → 세제혜택 계좌에 올해 넣은 돈을 적어 두면 한도에 닿은 계좌는 다시 묻지 않습니다 — 적어 둔 금액 기준이니 증권사 앱 금액과 한 번 맞춰 보세요."
         return text
     }
 

@@ -515,7 +515,7 @@ struct AssetsView: View {
                 } else if !account.kind.countsAsInvestable {
                     StatusBadge(text: "투자자산 제외")
                 }
-                // **한도 채움** (266번, 12-12 사용자) — 진단 기준의 `올해 채움` 을 켠 계좌. 새해가 되면 저절로 사라진다.
+                // **한도 채움** (266 · 267번, 12-12 사용자) — 진단 기준에 적은 올해 넣은 돈이 한도에 닿은 계좌. 새해가 되면 저절로 사라진다.
                 if account.isFilledThisYear {
                     StatusBadge(text: "한도 채움", foreground: .gain, background: Color.gainSoft)
                 }

@@ -716,7 +716,7 @@ struct DashboardView: View {
 
     private var projectionKey: ProjectionKey {
         ProjectionKey(now: projectionInput, plan: planProjectionInput,
-                      // 세제혜택 한도 · `올해 채움` 도 진단 입력이다 (265번) — 진단 기준에서 켜면 현황판 요약도 바로 따라오게.
+                      // 세제혜택 한도 · 올해 넣은 돈도 진단 입력이다 (265 · 267번) — 진단 기준에서 켜면 현황판 요약도 바로 따라오게.
                       criteria: (plan?.editFingerprint ?? "") + "|" + accounts
                         .filter { $0.kind.hasContributionLimit && !$0.isArchived }
                         .map { "\($0.annualLimitMinor):\($0.annualContributionMinor):\($0.annualContributionYear)" }

@@ -275,10 +275,10 @@ struct DiagnosticsTests {
         #expect(Diagnostics.run(input()).diagnosis(.taxAdvantagedOrder)?.status == .unknown)
     }
 
-    @Test("납입액을 금액으로는 읽지 않는다 — 순서 · 시기 · 한도 합계만 (239번)")
+    @Test("한도에 닿지 않은 넣은 돈은 제목 · 할 일을 바꾸지 않는다 — 남은 금액은 종류별 줄에만 (239 · 267번)")
     func limitsIgnorePaid() throws {
         // 입력 순서를 뒤집어 넣어도 사용자가 정한 순서(IRP → 연금저축 → ISA)로 말한다.
-        // 한도에 닿지 않은 납입액은 판정을 바꾸지 않는다 — 닿으면 `올해 채움` 표시다(265번, 아래 시험).
+        // 한도에 닿지 않은 납입액은 판정을 바꾸지 않는다 — 닿으면 `올해 다 채움` 이다(265 · 267번, 아래 시험).
         let accounts = [
             account(.isa, paid: 0, limit: 20_000_000),
             account(.pensionSavings, paid: 2_000_000, limit: 6_000_000),
@@ -296,6 +296,28 @@ struct DiagnosticsTests {
         let other = try #require(Diagnostics.run(input(accounts: paidDifferently)).diagnosis(.taxAdvantagedOrder))
         #expect(other.headline == diagnosis.headline)
         #expect(other.action == diagnosis.action)
+        // 평가액이 없어도 넣은 돈을 적었으면 종류별 줄 — IRP 100만 / 300만 → 200만 남음 · 연금저축 200만 / 600만 → 400만 남음.
+        // ISA 는 0 이라 줄이 없다. 아무것도 안 적었으면 줄이 없다 (267번).
+        #expect(diagnosis.detail == "IRP · 넣은 돈 100만원 / 300만원 · 200만원 남음\n연금저축 · 넣은 돈 200만원 / 600만원 · 400만원 남음")
+        #expect(other.detail == nil)
+    }
+
+    @Test("넣은 돈은 종류별로 더하고 계좌마다 한도까지만 센다 · 다 채우면 `올해 다 채움` (267번)")
+    func limitsContributionLines() throws {
+        func line(_ kind: AccountKind, paid: Int, limit: Int, balance: Int) -> LimitAccountInput {
+            LimitAccountInput(kind: kind, name: kind.label, contributedThisYear: won(paid),
+                              annualLimit: won(limit), balance: won(balance))
+        }
+        // 아빠 IRP 300만 중 400만(넘친 100만은 안 셈 → 300만) + 엄마 IRP 300만 중 60만 = 360만 / 600만 → 240만 남음.
+        // 연금저축 600만 / 600만 → 다 채움. ISA 0 → 붙는 말 없음 (파이썬으로 따로 셈).
+        let accounts = [
+            line(.irp, paid: 4_000_000, limit: 3_000_000, balance: 30_000_000),
+            line(.irp, paid: 600_000, limit: 3_000_000, balance: 5_000_000),
+            line(.pensionSavings, paid: 6_000_000, limit: 6_000_000, balance: 45_000_000),
+            line(.isa, paid: 0, limit: 20_000_000, balance: 40_000_000),
+        ]
+        let diagnosis = try #require(Diagnostics.run(input(accounts: accounts)).diagnosis(.taxAdvantagedOrder))
+        #expect(diagnosis.detail == "IRP 3,500만원 · 넣은 돈 360만원 / 600만원 · 240만원 남음\n연금저축 4,500만원 · 올해 다 채움\nISA 4,000만원\n올해 한도 합계 3,200만원\n넣은 돈은 진단 기준에 적어 둔 금액입니다. 증권사 앱 금액과 맞춰 보세요.")
     }
 
     @Test("지금 평가액을 보인다 — 합계 · 투자자산 비중 · 종류별(같은 종류는 더함) (259번)")
@@ -460,9 +482,9 @@ struct DiagnosticsTests {
         #expect(Diagnostics.taxStatus(monthsLeft: 8, kinds: [.isa]) == .pass)
     }
 
-    @Test("올해 채움 표시 — 연금 계좌를 다 표시하면 연말에도 지킴 · 같은 종류는 모두 채워야 · 한도가 없으면 표시가 아니다 (265번)")
+    @Test("올해 다 채움 — 연금 계좌를 다 채우면 연말에도 지킴 · 같은 종류는 모두 채워야 · 한도가 없으면 채움이 아니다 (265 · 267번)")
     func limitsFilledThisYear() {
-        // 표시 = 그해 납입액 칸에 한도가 적힘(앱이 대신 적는다). 아빠 IRP 300만 채움 · 엄마 IRP 300만 아직 · 연금저축 600만 채움.
+        // 채움 = 그해 넣은 돈이 한도에 닿음. 아빠 IRP 300만 채움 · 엄마 IRP 300만 아직 · 연금저축 600만 채움.
         let dadIRP = account(.irp, paid: 3_000_000, limit: 3_000_000)
         let momIRP = account(.irp, paid: 0, limit: 3_000_000)
         let pension = account(.pensionSavings, paid: 6_000_000, limit: 6_000_000)
@@ -478,12 +500,12 @@ struct DiagnosticsTests {
 
         let some = Diagnostics.taxAction(kinds: all, monthsLeft: 1, filled: [.pensionSavings])
         #expect(some.hasPrefix("올해가 1달 남았습니다. 증권사 앱에서 IRP → ISA 순서로"))
-        #expect(some.contains("올해 채움 표시: 연금저축."))
-        #expect(some.contains("`올해 채움` 을 켜면 다시 묻지 않습니다"))
+        #expect(some.contains("올해 다 채움: 연금저축."))
+        #expect(some.contains("올해 넣은 돈을 적어 두면 한도에 닿은 계좌는 다시 묻지 않습니다"))
         let pensionDone = Diagnostics.taxAction(kinds: all, monthsLeft: 1, filled: [.irp, .pensionSavings])
-        #expect(pensionDone.hasPrefix("올해 채움 표시: IRP · 연금저축. ISA 는"))
+        #expect(pensionDone.hasPrefix("올해 다 채움: IRP · 연금저축. ISA 는"))
         let allDone = Diagnostics.taxAction(kinds: all, monthsLeft: 1, filled: Set(all))
-        #expect(allDone == "올해 채움 표시: IRP · 연금저축 · ISA. 올해 챙길 것이 없습니다 — 새해가 되면 표시가 저절로 풀립니다.")
+        #expect(allDone == "올해 다 채움: IRP · 연금저축 · ISA. 올해 챙길 것이 없습니다 — 새해가 되면 넣은 돈이 0 부터 다시 셉니다.")
     }
 
     // MARK: - 3-2) 주식 비중 (257번)
