@@ -591,7 +591,7 @@ public enum Diagnostics {
     /// 무의미한 것이 아닌가"*). 예전에는 계좌마다 손으로 적은 `올해 납입액` 으로 "얼마 남음" 을 셌는데, 넣을 때마다 고치지
     /// 않으면 숫자가 낡아 진단이 틀린 금액을 자신 있게 말했다(사용자 화면: 150만 원에 멈춰 "1억 425만원 남음").
     /// 올해 넣은 돈은 증권사 앱이 늘 정확히 보여 준다 — 거기서 보라고 하고, 앱은 **언제 · 어느 순서로** 만 말한다.
-    /// `contributedThisYear` 는 읽지 않는다(저장된 값은 지우지 않는다 — 백업 · 옛 판과 맞게).
+    /// `contributedThisYear` 는 금액으로 읽지 않는다 — **`올해 채움` 표시로만** 읽는다(265번, 아래 `filledKinds`).
     private static func taxAdvantagedOrder(_ input: DiagnosticsInput) -> Diagnosis {
         let tracked = input.limitAccounts
         guard !tracked.isEmpty else {
@@ -602,6 +602,7 @@ public enum Diagnostics {
         }
         let monthsLeft = max(12 - monthOfYear + 1, 0)
         let kinds = fillOrder(tracked, order: input.contributionOrder)
+        let filled = filledKinds(tracked)
         let totalLimit = tracked.reduce(0) { $0 + max($1.annualLimit.minorUnits, 0) }
         let currency = input.netWorth.currency
         func won(_ minor: Int) -> String {
@@ -615,10 +616,10 @@ public enum Diagnostics {
         guard balanceTotal > 0 else {
             return Diagnosis(
                 kind: .taxAdvantagedOrder,
-                status: taxStatus(monthsLeft: monthsLeft),
+                status: taxStatus(monthsLeft: monthsLeft, kinds: kinds, filled: filled),
                 // 순서는 카드 아래 `채우는 순서:` 줄이 이미 보인다 — 제목은 계좌 수와 한도 합계만.
                 headline: "세제혜택 계좌 \(tracked.count)개" + limitText,
-                action: taxAction(kinds: kinds, monthsLeft: monthsLeft),
+                action: taxAction(kinds: kinds, monthsLeft: monthsLeft, filled: filled),
                 progress: nil
             )
         }
@@ -636,6 +637,7 @@ public enum Diagnostics {
             let mine = tracked.filter { $0.kind == kind }
             let now = mine.reduce(0) { $0 + max($1.balance.minorUnits, 0) }
             var line = "\(kind.label) \(won(now))"
+            if filled.contains(kind) { line += " · 올해 채움" }
             if mine.allSatisfy({ $0.yearStartBalance != nil }) {
                 let start = mine.reduce(0) { $0 + max($1.yearStartBalance?.minorUnits ?? 0, 0) }
                 line += " · 올해 " + KoreanAmountFormatter.abbreviated(Money(minorUnits: now - start, currency: currency),
@@ -652,9 +654,9 @@ public enum Diagnostics {
                      : "올해 넣은 돈은 증권사 앱에서 확인하세요.")
         return Diagnosis(
             kind: .taxAdvantagedOrder,
-            status: taxStatus(monthsLeft: monthsLeft),
+            status: taxStatus(monthsLeft: monthsLeft, kinds: kinds, filled: filled),
             headline: "세제혜택 계좌 \(tracked.count)개 · 평가액 \(won(balanceTotal))" + shareText,
-            action: taxAction(kinds: kinds, monthsLeft: monthsLeft),
+            action: taxAction(kinds: kinds, monthsLeft: monthsLeft, filled: filled),
             progress: nil,
             detail: lines.joined(separator: "\n")
         )
@@ -667,26 +669,49 @@ public enum Diagnostics {
         return ordered + have.subtracting(ordered).sorted { $0.label < $1.label }
     }
 
-    /// 10 ~ 12월(남은 달 3 이하)에만 `주의` — "올해 것을 챙길 때" 라는 뜻이다. 채웠는지는 모르므로 `조치` 로 몰지 않는다.
+    /// **`올해 채움` 으로 표시한 종류** (265번, 12-12 사용자). 금액을 묻지 않는다 — 증권사 앱에서 확인한 뒤 진단 기준에서 한 번
+    /// 켜면, 앱이 그 계좌의 `올해 납입액` 칸에 한도를 적어 둔다(239번에 화면에서 뺀 칸을 다시 쓴다 — 모델 그대로). 그래서
+    /// **한도가 있고 올해 넣은 돈이 한도에 닿았으면 채운 것**(`isFull`). 해가 바뀌면 그 칸이 작년 것이 되어 저절로 풀린다.
+    /// 같은 종류가 둘이면(아빠 IRP · 엄마 IRP) **둘 다** 채워야 그 종류를 채운 것으로 본다.
+    static func filledKinds(_ tracked: [LimitAccountInput]) -> Set<AccountKind> {
+        Set(Dictionary(grouping: tracked, by: \.kind).filter { $0.value.allSatisfy(\.isFull) }.keys)
+    }
+
+    /// 10 ~ 12월(남은 달 3 이하)에 **아직 `올해 채움` 이 아닌 IRP · 연금저축** 이 있을 때만 `주의` (265번).
+    /// ISA 는 못 채운 한도가 다음 해로 넘어갈 수 있어 주의를 띄우지 않는다. 채웠는지 모르므로 `조치` 로 몰지 않는다.
     /// 그 밖의 달은 할 일이 없다(`지킴`).
-    static func taxStatus(monthsLeft: Int) -> DiagnosisStatus {
-        monthsLeft <= 3 ? .watch : .pass
+    static func taxStatus(monthsLeft: Int, kinds: [AccountKind], filled: Set<AccountKind> = []) -> DiagnosisStatus {
+        guard monthsLeft <= 3 else { return .pass }
+        return kinds.contains { $0 != .isa && !filled.contains($0) } ? .watch : .pass
     }
 
     /// 연금 계좌는 "해가 바뀌면 사라진다", ISA 는 넘어갈 수 있다고 — 계좌 종류마다 맞는 말로 (239번).
     /// 앱은 세법을 따라가지 않으므로 ISA 쪽은 "가입한 곳의 조건을 확인" 으로 맺는다.
-    static func taxAction(kinds: [AccountKind], monthsLeft: Int) -> String {
+    /// 연말에는 **아직 채움 표시가 없는 것만** 순서대로 말하고, 표시하는 자리를 알려 준다 (265번).
+    static func taxAction(kinds: [AccountKind], monthsLeft: Int, filled: Set<AccountKind> = []) -> String {
         let order = kinds.map(\.label).joined(separator: " → ")
         guard monthsLeft <= 3 else {
             return "다음 적립은 \(order) 순서로 채웁니다. 10월부터 연말까지 올해 한도를 채웠는지 다시 챙기라고 알려 드립니다."
         }
-        var text = "올해가 \(monthsLeft)달 남았습니다. 증권사 앱에서 \(order) 순서로 올해 한도를 채웠는지 확인하세요."
-        if kinds.contains(where: { $0 != .isa }) {
-            text += " IRP · 연금저축은 못 채운 한도가 해가 바뀌면 사라집니다."
+        let open = kinds.filter { !filled.contains($0) }
+        let pension = open.filter { $0 != .isa }
+        let done = kinds.filter { filled.contains($0) }.map(\.label).joined(separator: " · ")
+        guard !pension.isEmpty else {
+            var text = done.isEmpty ? "" : "올해 채움 표시: \(done). "
+            if open.contains(.isa) {
+                text += "ISA 는 못 채운 납입 한도가 다음 해로 넘어갈 수 있어 서두르지 않아도 됩니다 — 가입한 곳의 조건을 확인하세요."
+            } else {
+                text += "올해 챙길 것이 없습니다 — 새해가 되면 표시가 저절로 풀립니다."
+            }
+            return text
         }
-        if kinds.contains(.isa) {
+        var text = "올해가 \(monthsLeft)달 남았습니다. 증권사 앱에서 \(open.map(\.label).joined(separator: " → ")) 순서로 올해 한도를 채웠는지 확인하세요."
+        text += " IRP · 연금저축은 못 채운 한도가 해가 바뀌면 사라집니다."
+        if open.contains(.isa) {
             text += " ISA 는 못 채운 납입 한도가 다음 해로 넘어갈 수 있어 서두르지 않아도 됩니다 — 가입한 곳의 조건을 확인하세요."
         }
+        if !done.isEmpty { text += " 올해 채움 표시: \(done)." }
+        text += " 다 채운 계좌는 진단 기준 → 세제혜택 계좌에서 `올해 채움` 을 켜면 다시 묻지 않습니다."
         return text
     }
 

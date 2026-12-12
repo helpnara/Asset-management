@@ -716,7 +716,11 @@ struct DashboardView: View {
 
     private var projectionKey: ProjectionKey {
         ProjectionKey(now: projectionInput, plan: planProjectionInput,
-                      criteria: plan?.editFingerprint)
+                      // 세제혜택 한도 · `올해 채움` 도 진단 입력이다 (265번) — 진단 기준에서 켜면 현황판 요약도 바로 따라오게.
+                      criteria: (plan?.editFingerprint ?? "") + "|" + accounts
+                        .filter { $0.kind.hasContributionLimit && !$0.isArchived }
+                        .map { "\($0.annualLimitMinor):\($0.annualContributionMinor):\($0.annualContributionYear)" }
+                        .sorted().joined(separator: ","))
     }
 
     /// 한 번 굴린다. `.task(id:)` 가 값이 또 달라지면 이 작업을 **취소**하므로,

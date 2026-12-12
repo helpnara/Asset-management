@@ -275,12 +275,13 @@ struct DiagnosticsTests {
         #expect(Diagnostics.run(input()).diagnosis(.taxAdvantagedOrder)?.status == .unknown)
     }
 
-    @Test("납입액은 읽지 않는다 — 순서 · 시기 · 한도 합계만 (239번)")
+    @Test("납입액을 금액으로는 읽지 않는다 — 순서 · 시기 · 한도 합계만 (239번)")
     func limitsIgnorePaid() throws {
         // 입력 순서를 뒤집어 넣어도 사용자가 정한 순서(IRP → 연금저축 → ISA)로 말한다.
+        // 한도에 닿지 않은 납입액은 판정을 바꾸지 않는다 — 닿으면 `올해 채움` 표시다(265번, 아래 시험).
         let accounts = [
             account(.isa, paid: 0, limit: 20_000_000),
-            account(.pensionSavings, paid: 6_000_000, limit: 6_000_000),
+            account(.pensionSavings, paid: 2_000_000, limit: 6_000_000),
             account(.irp, paid: 1_000_000, limit: 3_000_000)
         ]
         let diagnosis = try #require(Diagnostics.run(input(accounts: accounts)).diagnosis(.taxAdvantagedOrder))
@@ -344,9 +345,10 @@ struct DiagnosticsTests {
 
     @Test("10 ~ 12월에만 주의, 그 밖은 지킴 · 문구가 계좌 종류에 맞다 (239번)")
     func limitsSeasonAndWording() {
-        #expect(Diagnostics.taxStatus(monthsLeft: 3) == .watch)
-        #expect(Diagnostics.taxStatus(monthsLeft: 1) == .watch)
-        #expect(Diagnostics.taxStatus(monthsLeft: 4) == .pass)
+        let all: [AccountKind] = [.irp, .pensionSavings, .isa]
+        #expect(Diagnostics.taxStatus(monthsLeft: 3, kinds: all) == .watch)
+        #expect(Diagnostics.taxStatus(monthsLeft: 1, kinds: all) == .watch)
+        #expect(Diagnostics.taxStatus(monthsLeft: 4, kinds: all) == .pass)
         let both = Diagnostics.taxAction(kinds: [.irp, .pensionSavings, .isa], monthsLeft: 1)
         #expect(both.hasPrefix("올해가 1달 남았습니다. 증권사 앱에서 IRP → 연금저축 → ISA 순서로"))
         #expect(both.contains("해가 바뀌면 사라집니다"))
@@ -356,7 +358,7 @@ struct DiagnosticsTests {
         #expect(isaOnly.contains("다음 해로 넘어갈 수 있어"))
         let early = Diagnostics.taxAction(kinds: [.irp], monthsLeft: 8)
         #expect(early.hasPrefix("다음 적립은 IRP 순서로 채웁니다."))
-        // 한도를 0 으로 둔 계좌도 순서에는 든다 — 한도는 이제 판단에 필요 없다.
+        // 한도를 0 으로 둔 계좌도 순서에는 든다 — 순서에는 한도가 필요 없다.
         #expect(Diagnostics.fillOrder([account(.isa, paid: 0, limit: 0), account(.irp, paid: 0, limit: 0)],
                                       order: Diagnostics.defaultContributionOrder) == [.irp, .isa])
     }
@@ -450,6 +452,38 @@ struct DiagnosticsTests {
         let many = Diagnostics.run(input(drifting: 5, untargeted: 0, totalHoldings: 10))
         #expect(few.diagnoses.first { $0.kind == .targetWeights }?.status == .watch)
         #expect(many.diagnoses.first { $0.kind == .targetWeights }?.status == .act)
+    }
+
+    @Test("ISA 만 있으면 연말에도 주의를 띄우지 않는다 (265번)")
+    func limitsIsaOnlyNoWatch() {
+        #expect(Diagnostics.taxStatus(monthsLeft: 1, kinds: [.isa]) == .pass)
+        #expect(Diagnostics.taxStatus(monthsLeft: 8, kinds: [.isa]) == .pass)
+    }
+
+    @Test("올해 채움 표시 — 연금 계좌를 다 표시하면 연말에도 지킴 · 같은 종류는 모두 채워야 · 한도가 없으면 표시가 아니다 (265번)")
+    func limitsFilledThisYear() {
+        // 표시 = 그해 납입액 칸에 한도가 적힘(앱이 대신 적는다). 아빠 IRP 300만 채움 · 엄마 IRP 300만 아직 · 연금저축 600만 채움.
+        let dadIRP = account(.irp, paid: 3_000_000, limit: 3_000_000)
+        let momIRP = account(.irp, paid: 0, limit: 3_000_000)
+        let pension = account(.pensionSavings, paid: 6_000_000, limit: 6_000_000)
+        let isa = account(.isa, paid: 0, limit: 20_000_000)
+        #expect(Diagnostics.filledKinds([dadIRP, momIRP, pension, isa]) == [.pensionSavings])
+        #expect(Diagnostics.filledKinds([dadIRP, pension, isa]) == [.irp, .pensionSavings])
+        // 한도를 안 적은 계좌는 납입액이 0 이어도 채운 것이 아니다
+        #expect(Diagnostics.filledKinds([account(.irp, paid: 0, limit: 0)]).isEmpty)
+
+        let all: [AccountKind] = [.irp, .pensionSavings, .isa]
+        #expect(Diagnostics.taxStatus(monthsLeft: 1, kinds: all, filled: [.pensionSavings]) == .watch)
+        #expect(Diagnostics.taxStatus(monthsLeft: 1, kinds: all, filled: [.irp, .pensionSavings]) == .pass)
+
+        let some = Diagnostics.taxAction(kinds: all, monthsLeft: 1, filled: [.pensionSavings])
+        #expect(some.hasPrefix("올해가 1달 남았습니다. 증권사 앱에서 IRP → ISA 순서로"))
+        #expect(some.contains("올해 채움 표시: 연금저축."))
+        #expect(some.contains("`올해 채움` 을 켜면 다시 묻지 않습니다"))
+        let pensionDone = Diagnostics.taxAction(kinds: all, monthsLeft: 1, filled: [.irp, .pensionSavings])
+        #expect(pensionDone.hasPrefix("올해 채움 표시: IRP · 연금저축. ISA 는"))
+        let allDone = Diagnostics.taxAction(kinds: all, monthsLeft: 1, filled: Set(all))
+        #expect(allDone == "올해 채움 표시: IRP · 연금저축 · ISA. 올해 챙길 것이 없습니다 — 새해가 되면 표시가 저절로 풀립니다.")
     }
 
     // MARK: - 3-2) 주식 비중 (257번)

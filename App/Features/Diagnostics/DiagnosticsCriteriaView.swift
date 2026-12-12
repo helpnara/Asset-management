@@ -133,6 +133,15 @@ struct DiagnosticsCriteriaView: View {
                     } else {
                         ForEach(limitAccounts) { account in
                             limitRow(account)
+                            // **올해 채움** (265번) — 금액 없이 한 번 켠다. 한도를 넣은 계좌 · 고칠 수 있는 사람만.
+                            if account.annualLimitMinor > 0, environment.mayEdit(account.owner) {
+                                Toggle(isOn: filledBinding(account)) {
+                                    Text("올해 채움")
+                                        .font(.scaled(13))
+                                        .foregroundStyle(Color.muted)
+                                }
+                                .padding(.leading, 12)
+                            }
                         }
                     }
                     // 채우는 순서. 예전에는 상수였고 주석에 "설정에서 고칠 수
@@ -157,7 +166,7 @@ struct DiagnosticsCriteriaView: View {
                     Text("세제혜택 계좌")
                 } footer: {
                     Text(plan.enabledDiagnoses.contains(.taxAdvantagedOrder)
-                         ? "계좌 줄을 누르면 그 계좌의 연간 한도를 고칩니다. 아래는 끌어서 채우는 순서를 바꿉니다 — 진단이 10월부터 연말까지 이 순서로 챙기라고 알립니다. 올해 얼마 넣었는지는 적지 않습니다 — 증권사 앱에서 보세요. 이 앱은 세법을 따라가지 않습니다 — 한도가 바뀌면 직접 고치세요."
+                         ? "계좌 줄을 누르면 그 계좌의 연간 한도를 고칩니다. 증권사 앱에서 올해 한도를 다 채운 것을 확인했으면 `올해 채움` 을 켜세요 — 진단이 연말에 그 계좌는 다시 묻지 않고, 새해가 되면 저절로 꺼집니다(한도를 넣은 계좌만). 아래는 끌어서 채우는 순서를 바꿉니다 — 진단이 10월부터 연말까지 이 순서로 챙기라고 알립니다(ISA 만 남으면 알리지 않습니다 — 못 채운 한도가 다음 해로 넘어갈 수 있습니다). 올해 얼마 넣었는지는 적지 않습니다 — 증권사 앱에서 보세요. 이 앱은 세법을 따라가지 않습니다 — 한도가 바뀌면 직접 고치세요."
                          : "이 앱은 세법을 따라가지 않습니다. 한도가 바뀌면 직접 고치세요 — 앱에 숫자를 박아 두면 세법이 바뀐 뒤 조용히 틀린 조언을 하게 됩니다.")
                 }
                 // **어떤 규칙을 볼지도 사용자가 정한다** (docs/08-feedback.md 47번).
@@ -246,6 +255,19 @@ struct DiagnosticsCriteriaView: View {
         } else {
             content
         }
+    }
+
+    /// `올해 채움` (265번). 켜면 그해 납입액 칸에 한도를 적고, 끄면 0 으로 — 239번에 화면에서 뺀 칸을 표시로 다시 쓴다
+    /// (모델 그대로). 해가 바뀌면 그 칸이 작년 것이 되어 저절로 꺼진다(`contributedMinor(in:)`).
+    private func filledBinding(_ account: Account) -> Binding<Bool> {
+        let year = Calendar.app.component(.year, from: .now)
+        return Binding(
+            get: { account.annualLimitMinor > 0 && account.contributedMinor(in: year) >= account.annualLimitMinor },
+            set: { on in
+                account.annualContributionMinor = on ? account.annualLimitMinor : 0
+                account.annualContributionYear = year
+            }
+        )
     }
 
     /// 규칙 하나의 켜짐. 계획의 `enabledDiagnoses` 를 그대로 읽고 쓴다.
