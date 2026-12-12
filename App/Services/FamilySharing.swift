@@ -195,7 +195,23 @@ final class FamilySharing {
         guard let share = try? container.fetchShares(matching: [household.objectID])[household.objectID]
         else { return 0 }
         _ = share
-        return unshared(in: context, container: container).count
+        return unsharedCount(in: context, container: container)
+    }
+
+    /// 공유 존 밖에 남은 기록 **수만** (263번 B7). 앞으로 나올 때마다 도는 자리라 객체를 만들지 않고 ID 만 읽는다 —
+    /// 5년이면 종목별 지난 값만 8천 줄이 넘는데, 예전에는 세려고 그것을 전부 객체로 꺼냈다.
+    nonisolated static func unsharedCount(in context: NSManagedObjectContext,
+                                          container: NSPersistentCloudKitContainer) -> Int {
+        var count = 0
+        for entity in householdEntities(of: container) {
+            let request = NSFetchRequest<NSManagedObjectID>(entityName: entity)
+            request.resultType = .managedObjectIDResultType
+            let ids = (try? context.fetch(request)) ?? []
+            guard !ids.isEmpty else { continue }
+            let shares = (try? container.fetchShares(matching: ids)) ?? [:]
+            count += ids.filter { shares[$0] == nil }.count
+        }
+        return count
     }
 
     /// 참가자 기기의 **개인 저장소**에 있는 가족 기록 수. 가구 자체는 세지

@@ -29,8 +29,11 @@ struct PastRecordsView: View {
     @State private var editing: PastRecordDraft?
 
     var body: some View {
+        // 한 번만 꺼낸다 (263번 B4). `@Fetched` 는 읽을 때마다 배열을 새로 만드는데, 줄마다 두 번 읽어
+        // 5년치(260주)면 한 번 그릴 때 13만 개를 복사했다.
+        let records = snapshots
         List {
-            if snapshots.isEmpty {
+            if records.isEmpty {
                 Section {
                     Text(canManageHousehold
                          ? "아직 기록이 없습니다. 오른쪽 위 + 로 과거 시점의 총자산을 넣으세요."
@@ -41,8 +44,8 @@ struct PastRecordsView: View {
             }
 
             // 새 기록이 위다 — 바로 아래 줄이 직전 기록 (219번 H).
-            ForEach(Array(snapshots.enumerated()), id: \.element.id) { index, snapshot in
-                let previous = snapshots.indices.contains(index + 1) ? snapshots[index + 1] : nil
+            ForEach(Array(records.enumerated()), id: \.element.id) { index, snapshot in
+                let previous = records.indices.contains(index + 1) ? records[index + 1] : nil
                 // 보기 전용이면 버튼으로 두지 않는다 — 눌러도 아무 일이 없는
                 // 버튼은 잠긴 화면이 아니라 고장 난 화면으로 읽힌다.
                 if canManageHousehold {

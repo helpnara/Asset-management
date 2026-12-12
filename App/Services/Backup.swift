@@ -573,11 +573,52 @@ extension BackupDocument {
             throw ReadError.newerFormat(format)
         }
 
+        let document: BackupDocument
         do {
-            return try decoder.decode(BackupDocument.self, from: data)
+            document = try decoder.decode(BackupDocument.self, from: data)
         } catch let error as DecodingError {
             throw readError(error)
         }
+        // **값의 범위도 본다** (263번 A4). 모양이 맞아도 손으로 고쳤거나 깨진 파일에 터무니없는 금액이 있으면
+        // 되돌린 뒤 합계가 Int 를 넘어 앱이 켤 때마다 죽는다(159번과 같은 꼴). 그래서 되돌리기 전에 막는다.
+        if let problem = outOfRange(data) { throw problem }
+        return document
+    }
+
+    /// 금액(`…Minor`) · 연도(`…Year`) · 비율(`…BP`) 칸이 앱이 다룰 수 있는 범위 밖이면 그 칸을 알린다 (263번 A4).
+    ///
+    /// 칸 이름의 꼬리로 고른다 — 백업 구조가 늘어도 같은 이름 규칙을 쓰는 한 따로 적을 필요가 없다.
+    /// 금액은 입력 칸과 같은 한도(`MoneyLimits`, 1조 원 미만), 연도는 0(안 적음) 또는 1900 ~ 2300,
+    /// 비율은 −99.99% ~ 1,000% (물가 −100% 이하면 궤적의 할인 계수가 0 이 된다).
+    static func outOfRange(_ data: Data) -> ReadError? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) else { return nil }
+        func check(_ value: Any, path: String) -> ReadError? {
+            if let object = value as? [String: Any] {
+                for (key, child) in object.sorted(by: { $0.key < $1.key }) {
+                    let childPath = path.isEmpty ? key : path + "." + key
+                    if let number = child as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
+                        let int = number.int64Value
+                        if key.hasSuffix("Minor"), !MoneyLimits.isWithinRange(Int(int)) {
+                            return .field(path: childPath, problem: "금액이 1조 원을 넘습니다")
+                        }
+                        if key.hasSuffix("Year") || key == "year", int != 0, !(1900...2300).contains(int) {
+                            return .field(path: childPath, problem: "연도가 범위를 벗어났습니다")
+                        }
+                        if key.hasSuffix("BP"), !(-9_999...100_000).contains(int) {
+                            return .field(path: childPath, problem: "비율이 범위를 벗어났습니다")
+                        }
+                    } else if let problem = check(child, path: childPath) {
+                        return problem
+                    }
+                }
+            } else if let array = value as? [Any] {
+                for (index, child) in array.enumerated() {
+                    if let problem = check(child, path: path + "[\(index)]") { return problem }
+                }
+            }
+            return nil
+        }
+        return check(root, path: "")
     }
 
     /// `DecodingError` 를 사람이 읽는 칸 이름과 까닭으로 편다.

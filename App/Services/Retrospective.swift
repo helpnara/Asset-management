@@ -103,6 +103,7 @@ enum Retrospective {
         incomes: [IncomeStream],
         diary: [DiaryEntry],
         logs: [ChangeLog],
+        planProjection: ProjectionResult?? = nil,
         asOf now: Date = .now,
         calendar: Calendar = .app
     ) -> Summary {
@@ -155,8 +156,15 @@ enum Retrospective {
         var gapText: String?
         var gapAhead = false
         if let last {
-            let projection = PlanTrack.projection(plan: plan, snapshots: snapshots, cashEvents: cashEvents,
+            // 부르는 쪽이 이미 굴린 계획선이 있으면 그것을 쓴다 (263번 B1). 현황판은 본문에서 이 요약을 만들어,
+            // 일기 한 글자를 칠 때마다 수백 달치 계획선을 처음부터 다시 굴렸다 — 같은 계획선을 `.task` 에서 이미 굴려 둔다.
+            let projection: ProjectionResult?
+            if case .some(let given) = planProjection {
+                projection = given
+            } else {
+                projection = PlanTrack.projection(plan: plan, snapshots: snapshots, cashEvents: cashEvents,
                                                   incomes: incomes, members: members)
+            }
             if let gap = PlanTrack.gap(projection, actual: Money(minorUnits: last.netWorthMinor, currency: .krw),
                                        at: last.weekAnchor) {
                 gapText = gap.text

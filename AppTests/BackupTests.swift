@@ -115,6 +115,37 @@ final class BackupTests: XCTestCase {
         }
     }
 
+    /// 금액 · 연도 · 비율이 범위 밖이면 되돌리기 전에 막고 그 칸을 알려 준다 (263번 A4).
+    func testOutOfRangeValuesAreRefused() throws {
+        let source = Persistence.makeTrialContainer().viewContext
+        let base = try json(try BackupDocument.make(from: source).encoded())
+        // 체험 자료 그대로는 통과한다.
+        XCTAssertNil(BackupDocument.outOfRange(try data(base)))
+
+        var object = base
+        var plan = try XCTUnwrap(object["plan"] as? [String: Any])
+        plan["monthlyContributionMinor"] = 5_000_000_000_000_000
+        object["plan"] = plan
+        XCTAssertThrowsError(try BackupDocument.decode(try data(object))) { error in
+            XCTAssertEqual(error as? BackupDocument.ReadError,
+                           .field(path: "plan.monthlyContributionMinor", problem: "금액이 1조 원을 넘습니다"))
+        }
+
+        object = base
+        plan = try XCTUnwrap(object["plan"] as? [String: Any])
+        plan["horizonYear"] = 100_000
+        object["plan"] = plan
+        XCTAssertEqual(BackupDocument.outOfRange(try data(object)),
+                       .field(path: "plan.horizonYear", problem: "연도가 범위를 벗어났습니다"))
+
+        object = base
+        plan = try XCTUnwrap(object["plan"] as? [String: Any])
+        plan["inflationBP"] = -10_000
+        object["plan"] = plan
+        XCTAssertEqual(BackupDocument.outOfRange(try data(object)),
+                       .field(path: "plan.inflationBP", problem: "비율이 범위를 벗어났습니다"))
+    }
+
     /// 백업이 아닌 파일은 백업이 아니라고만 한다.
     func testNotABackup() {
         for text in ["hello", "[1, 2, 3]", "{\"formatVersion\": \"x\"}"] {

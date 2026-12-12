@@ -18,6 +18,9 @@ struct MemberTrajectoryView: View {
     @Fetched(sort: \Plan.createdAt) private var plans: [Plan]
     @Fetched private var holdings: [Holding]
     @Fetched(sort: \Snapshot.weekAnchor) private var snapshots: [Snapshot]
+    /// 구성원별 주간 값 — 한 번에 읽는다 (263번 B5). 예전에는 스냅샷마다 `sortedLines` 를 불러
+    /// 5년이면 처음 열 때 저장소를 260번 따로 읽었다.
+    @Fetched private var lines: [SnapshotLine]
     @Fetched(sort: \UserMilestone.year) private var userMilestones: [UserMilestone]
 
     /// 손잡이. nil 이면 지금 계획대로다.
@@ -30,6 +33,16 @@ struct MemberTrajectoryView: View {
     private var plan: Plan? { Plan.primary(plans) }
 
     var body: some View {
+        // **지워진 구성원을 다시 그리지 않는다** (263번 A1 · 189번 규칙). 이 화면을 열어 둔 채 백업 되돌리기를
+        // 하거나 다른 기기에서 구성원을 지우면, 저장 뒤 `member.id` 가 nil 이 되어 읽는 순간 죽는다.
+        if member.isGone {
+            Color.ground.onAppear { dismiss() }
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 headline
@@ -112,10 +125,17 @@ struct MemberTrajectoryView: View {
 
     /// 과거는 매주 적어 둔 구성원별 값, 미래는 이 사람 몫의 예측.
     private var points: [TrajectoryChart.Point] {
+        // 스냅샷마다 이 사람의 줄 — 같은 스냅샷에 둘이면 예전 `sortedLines.first` 처럼 순서가 앞선 것.
+        let memberID = member.id
+        var best: [NSManagedObjectID: (sortIndex: Int, minor: Int)] = [:]
+        for line in lines where !line.isDeleted && line.memberID == memberID {
+            guard let snapshot = line.snapshot else { continue }
+            if let current = best[snapshot.objectID], current.sortIndex <= line.sortIndex { continue }
+            best[snapshot.objectID] = (line.sortIndex, line.valueMinor)
+        }
         var result: [TrajectoryChart.Point] = snapshots.compactMap { snapshot in
-            guard let line = snapshot.sortedLines.first(where: { $0.memberID == member.id })
-            else { return nil }
-            return .init(date: snapshot.weekAnchor, minor: line.valueMinor, series: .actual)
+            guard let value = best[snapshot.objectID] else { return nil }
+            return .init(date: snapshot.weekAnchor, minor: value.minor, series: .actual)
         }
         if let projection {
             // 예측은 연 단위로만 남긴다. 매달 찍으면 선이 두꺼워지기만 한다.

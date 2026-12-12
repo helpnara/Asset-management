@@ -527,7 +527,9 @@ struct DashboardView: View {
         let period = Retrospective.Period.containing(.now, scope: .month, offset: -1)
         let summary = Retrospective.summarize(period: period, snapshots: snapshots, sessions: sessions,
                                               members: members, plan: plan, cashEvents: cashEvents,
-                                              incomes: incomes, diary: diary, logs: logs)
+                                              incomes: incomes, diary: diary, logs: logs,
+                                              // 계획선은 `.task` 가 굴려 둔 것 (263번 B1) — 본문에서 다시 굴리지 않는다.
+                                              planProjection: .some(planProjected))
         if summary.hasRecords {
             sectionHeader("지난달 회고", trailing: period.title)
             Button {

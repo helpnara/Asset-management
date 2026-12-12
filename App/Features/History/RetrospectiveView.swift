@@ -42,6 +42,8 @@ struct RetrospectiveView: View {
     }
 
     var body: some View {
+        // 한 번 그릴 때 한 번만 만든다 (263번 B2) — 예전에는 카드와 공유 단추가 따로 읽어 계획선을 두 번 굴렸다.
+        let current = summary
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Picker("범위", selection: $scope) {
@@ -60,7 +62,7 @@ struct RetrospectiveView: View {
                         let thisYear = Retrospective.Period.containing(.now, scope: .year)
                         yearOffset = lastMonth.start < thisYear.start ? -1 : 0
                     }
-                RetrospectiveCard(summary: summary)
+                RetrospectiveCard(summary: current)
                 // 숫자 아래 — 우리가 한 일 (256번 B). 진행 중인 기간에도 적을 수 있다.
                 RetroNoteCard(period: period)
 
@@ -74,7 +76,7 @@ struct RetrospectiveView: View {
                 }
                 .buttonStyle(.bordered)
                 .tint(Color.ink)
-                .disabled(!summary.hasRecords)
+                .disabled(!current.hasRecords)
 
                 Text("넣은 돈은 계획의 월 적립을 날수로 나눠 어림한 값입니다. 그림에는 금액이 그대로 나옵니다 — 가리기가 켜져 있어도요.")
                     .font(.scaled(11))

@@ -24,7 +24,6 @@ struct DiagnosticsView: View {
     /// 진단 이력 (A9). 점검을 끝낼 때마다 그 주의 판정이 남는다.
     @Fetched private var sessions: [ReviewSession]
 
-    @State private var expanded: Set<String> = []
     @State private var isEditingCriteria = false
     /// **마지막으로 끝난 궤적** (157번). 예전에는 `content(plan)` 이 화면을
     /// 그릴 때마다 30년치를 주 스레드에서 다시 굴렸다 — 기준을 한 칸 고칠
@@ -214,30 +213,9 @@ struct DiagnosticsView: View {
             }
 
             // 이유는 접어 둔다. 매주 볼 화면에 매번 펼쳐 두면 읽히지 않는다.
-            Button {
-                if expanded.contains(diagnosis.id) {
-                    expanded.remove(diagnosis.id)
-                } else {
-                    expanded.insert(diagnosis.id)
-                }
-            } label: {
-                HStack(spacing: 4) {
-                    Text("왜 이 기준인가")
-                    Image(systemName: expanded.contains(diagnosis.id) ? "chevron.up" : "chevron.down")
-                        .font(.scaled(9))
-                }
-                .font(.scaled(11))
-                .foregroundStyle(Color.brand)
-            }
-
-            if expanded.contains(diagnosis.id) {
-                Text(diagnosis.rationale)
-                    .font(.scaled(11.5))
-                    .foregroundStyle(Color.faint)
-                    .lineSpacing(3)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 1)
-            }
+            // 펼침은 카드 안에서만 다시 그린다 (263번 B3) — 화면 전체의 상태로 두면 한 번 펼 때마다 진단 여덟 개를
+            // 처음부터 다시 판정했다(종목별 지난 값 조회 포함).
+            RationaleToggle(rationale: diagnosis.rationale)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
@@ -357,3 +335,33 @@ private struct PlanObserver<Content: View>: View {
     }
 }
 
+/// `왜 이 기준인가` 펼치기 — 제 상태를 스스로 든다 (263번 B3).
+private struct RationaleToggle: View {
+    let rationale: String
+    @State private var isExpanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+        Button {
+            isExpanded.toggle()
+        } label: {
+            HStack(spacing: 4) {
+                Text("왜 이 기준인가")
+                Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                    .font(.scaled(9))
+            }
+            .font(.scaled(11))
+            .foregroundStyle(Color.brand)
+        }
+
+        if isExpanded {
+            Text(rationale)
+                .font(.scaled(11.5))
+                .foregroundStyle(Color.faint)
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 1)
+        }
+        }
+    }
+}

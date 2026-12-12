@@ -41,6 +41,16 @@ enum ThisWeekReconcile {
         let anchorPredicate = NSPredicate(format: "weekAnchor > %@ AND weekAnchor < %@",
                                           range.lower as NSDate, range.upper as NSDate)
 
+        // **내 기기 시계가 가족보다 뒤처져 있으면 손대지 않는다** (263번 A5). 시간대가 서쪽인 기기는 한국이 이미 새 주로
+        // 넘어간 몇 시간 동안 아직 지난 주로 본다 — 그때 가족이 새로 적은 종목값으로 "이번 주"(사실은 지난 주) 기록을
+        // 덮으면 역사가 바뀐다. 더 뒤 주의 점검 · 기록이 이미 있으면 이 기기가 늦은 것이다.
+        let later = NSPredicate(format: "weekAnchor >= %@", range.upper as NSDate)
+        let isBehind = context.all(ReviewSession.self, predicate: later)
+            .contains { !ReviewWeek.isSameWeek($0.weekAnchor, anchor) && $0.weekAnchor > anchor }
+            || context.all(Snapshot.self, predicate: later)
+            .contains { !ReviewWeek.isSameWeek($0.weekAnchor, anchor) && $0.weekAnchor > anchor }
+        guard !isBehind else { return false }
+
         let sessions = context.all(ReviewSession.self, predicate: anchorPredicate)
             .filter { ReviewWeek.isSameWeek($0.weekAnchor, anchor) }
         // 같은 주가 둘이면 `WeekDedup` 이 먼저 하나로 만든다. 여기서는 남을 것 하나만 본다.

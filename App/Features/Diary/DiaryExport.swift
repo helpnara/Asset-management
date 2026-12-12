@@ -13,13 +13,20 @@ import Foundation
 /// 부른다 — 둘이 따로 지으면 칸이 어긋난다.
 @MainActor
 enum DiaryExport {
-    static func csv(_ entries: [DiaryEntry], exportedOn now: Date = .now) -> CSVFile {
-        // 기계가 읽는 날짜라 기기 달력 · 지역과 상관없이 같은 모양 (194번 D2) — 주간 기록 CSV 와 같다.
+    /// 기계가 읽는 날짜라 기기 달력 · 지역과 상관없이 같은 모양 (194번 D2) — 주간 기록 CSV 도 이것을 쓴다.
+    /// **한 번만 만든다** (263번 B6). 공유 단추가 화면을 그릴 때마다 CSV 를 만들어서, 그때마다 새로 만들던 것.
+    @MainActor static let dayFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.calendar = .app
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = Calendar.app.timeZone
         formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
+    @MainActor
+    static func csv(_ entries: [DiaryEntry], exportedOn now: Date = .now) -> CSVFile {
+        let formatter = dayFormatter
 
         var lines = ["날짜,요일,목표,실적,감사"]
         for entry in entries.sorted(by: { $0.day < $1.day }) where !entry.isGone {

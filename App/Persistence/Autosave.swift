@@ -94,11 +94,14 @@ final class Autosave {
     /// 사라지는데 사용자는 몰랐다. 이제 실패는 여기 한 곳에 적히고, `RootView`
     /// 의 위쪽 띠가 풀릴 때까지 보여 준다.
     ///
-    /// 매달기(`Household.attachNew`)는 부르지 않는다 — 필요한 자리는 이미 직접
-    /// 부르고, 여기서 끼우면 이 문을 지나는 모든 저장의 뜻이 바뀐다.
+    /// **매달기(`Household.attachNew`)도 여기서 한다** (263번 A2). 예전에는 "필요한 자리가 직접 부른다" 고
+    /// 두었는데, 새 객체를 만들고 400ms 자동 저장을 기다리는 사이에 순서 바꾸기 같은 바로 저장이 끼면 그 객체가
+    /// 가구 없이 개인 저장소에 굳었다 — 저장된 뒤에는 `insertedObjects` 에 없어 다시 못 잡고, 참가자 기기에서는
+    /// 고칠 길이 없다. 새로 만든 것이 없으면 `attachNew` 는 아무것도 안 하므로 다른 저장의 뜻은 그대로다.
     @discardableResult
     func save(_ context: NSManagedObjectContext) -> Bool {
         guard context.hasChanges else { return true }
+        Household.attachNew(in: context)
         do {
             try context.save()
             lastFailure = nil

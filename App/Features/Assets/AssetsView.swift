@@ -828,6 +828,8 @@ struct AssetsView: View {
 
     /// 종목을 다른 계좌로. 편집 시트의 "소속" 과 같은 일이다.
     private func move(_ holding: Holding, to account: Account) {
+        // 시트가 떠 있는 동안 다른 식구가 지웠으면 아무것도 안 한다 (263번 A3).
+        guard !holding.isGone, !account.isGone else { return }
         guard mayEdit(account.owner), mayEdit(holding.account?.owner), holding.account != account else { return }
         let before = holding.account?.weightLabel ?? "이름 없음"
         holding.account = account
@@ -847,6 +849,7 @@ struct AssetsView: View {
 
     /// 계좌를 다른 구성원에게.
     private func move(_ account: Account, to member: Member) {
+        guard !account.isGone, !member.isGone else { return }
         guard mayEdit(member), mayEdit(account.owner), account.owner != member else { return }
         let before = account.owner?.name ?? "이름 없음"
         account.owner = member
@@ -872,6 +875,8 @@ struct AssetsView: View {
     }
 
     private func delete(_ holding: Holding) {
+        // 확인 창이 떠 있는 동안 다른 기기에서 지워졌으면 다시 지우지 않는다 (263번 A3).
+        guard !holding.isGone else { return }
         let account = holding.account
         let owner = account?.owner?.name ?? ""
         let name = holding.name.isEmpty ? "이름 없음" : holding.name
