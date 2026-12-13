@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""느린 시리즈 앱 아이콘을 입체로 그린다 (2026-12-04).
+"""느린 시리즈 앱 아이콘을 입체로 그린다 (2026-12-04 · 12-13 크기 78%).
 
     python3 Tools/icon3d.py                 # 이 앱의 원본(Tools/icon-source.png)을 다시 그린다
     python3 Tools/icon3d.py <asset|notes|people> [출력경로]
@@ -16,6 +16,7 @@
 · 반사광(하이라이트) — 윤기
 · 위에 놓인 모양이 아래 모양 · 바탕에 부드러운 그림자를 드리운다
 · 바탕은 크림색 그대로, 가운데 위가 아주 조금 밝다
+· 그림은 긴 쪽이 캔버스의 78% 가 되게 키운다(FILL · 2026-12-13) — 바탕의 명암은 키우지 않는다
 · 잎맥 한 줄 — 큰 크기(스토어 · 설정)에서만 읽히고 홈 화면 60pt 에서는 사라진다
 
 모양은 거리장(SDF)으로 정의하고 2배 크기(2048)로 그린 뒤 1024 로 줄인다.
@@ -48,8 +49,21 @@ LIGHT = LIGHT / np.linalg.norm(LIGHT)
 HALF = LIGHT + np.array([0, 0, 1.0])
 HALF = HALF / np.linalg.norm(HALF)
 
-_c = (np.arange(N) + 0.5) / SS
-X, Y = np.meshgrid(_c, _c)          # 1024 좌표계로 잰다
+SCALE = 1.0                 # 그림 배율 — 화면 좌표 = 가운데 + (논리 좌표 - 그림 중심) × 배율
+CENTER = (512.0, 512.0)     # 그림 중심(논리 좌표) — 이 점이 화면 가운데(512, 512)에 온다
+PX = SS * SCALE             # 논리 단위 하나가 차지하는 화소
+
+
+def set_frame(scale, center):
+    global SCALE, CENTER, PX, X, Y, SX, SY
+    SCALE, CENTER, PX = scale, center, SS * scale
+    _s = (np.arange(N) + 0.5) / SS                  # 화면 좌표(1024 기준)
+    SX, SY = np.meshgrid(_s, _s)
+    X = center[0] + (SX - 512) / scale
+    Y = center[1] + (SY - 512) / scale
+
+
+set_frame(SCALE, CENTER)
 
 
 # ── 거리장 ─────────────────────────────────────────────────────
@@ -86,16 +100,16 @@ def leaf(P, Q, s1, s2):
 
 # ── 그리기 ─────────────────────────────────────────────────────
 def coverage(d):
-    return np.clip(0.5 - d * SS, 0, 1)
+    return np.clip(0.5 - d * PX, 0, 1)
 
 
 def blur(a, radius):
     img = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
-    return np.asarray(img.filter(ImageFilter.GaussianBlur(radius * SS)), float) / 255
+    return np.asarray(img.filter(ImageFilter.GaussianBlur(radius * PX)), float) / 255
 
 
 def shift(a, dx, dy):
-    dx, dy = int(round(dx * SS)), int(round(dy * SS))
+    dx, dy = int(round(dx * PX)), int(round(dy * PX))
     out = np.zeros_like(a)
     ys, yd = (slice(0, N - dy), slice(dy, N)) if dy >= 0 else (slice(-dy, N), slice(0, N + dy))
     xs, xd = (slice(0, N - dx), slice(dx, N)) if dx >= 0 else (slice(-dx, N), slice(0, N + dx))
@@ -107,7 +121,7 @@ def background():
     img = np.empty((N, N, 3))
     img[:] = CREAM
     # 가운데 위가 아주 조금 밝고 둘레가 조금 어둡다 — 평평한 종이가 아니라 빛이 닿은 종이
-    r = np.hypot(X - 470, Y - 420) / 760
+    r = np.hypot(SX - 470, SY - 420) / 760   # 바탕은 화면 좌표 — 그림을 키워도 그대로
     img *= (1.035 - 0.07 * np.clip(r, 0, 1.3) ** 2)[..., None]
     return img
 
@@ -125,7 +139,7 @@ def shade(layer):
     h = layer.bevel * np.sqrt(1 - (1 - t) ** 2)       # 둘레가 둥근 경사 (사분원)
     if layer.engraved:
         h = -h
-    gy, gx = np.gradient(h, 1 / SS)
+    gy, gx = np.gradient(h, 1 / PX)
     n = np.dstack([-gx, -gy, np.ones_like(h)])
     n /= np.linalg.norm(n, axis=2, keepdims=True)
     diff = n @ LIGHT
@@ -220,6 +234,23 @@ def people():
 
 SCENES = {"asset": asset, "notes": notes, "people": people}
 
+# 그림이 차지하는 범위(논리 좌표 · 평면 원본에서 잰 것 — 잎 끝 · 동전 · 노트 뒷장 · 몸 아래 끝까지).
+# 평면 아이콘을 그대로 옮기면 긴 쪽이 캔버스의 56~61% 라 홈 화면에서 덜 찬 느낌이었다 (2026-12-13 사용자).
+# 긴 쪽이 FILL 이 되게 키우고 범위의 가운데를 화면 가운데에 둔다 — 셋을 같은 배율로 키우면
+# 크기가 들쭉날쭉해서, 긴 쪽 기준으로 맞춰야 홈 화면에 나란히 놓였을 때 같은 무게로 보인다.
+# 86% 는 노트가 iOS 의 둥근 모서리에 닿을 듯해 답답했다. 배율은 부자 1.31 · 여백 1.40 · 인연 1.28.
+FILL = 0.78
+BOXES = {
+    "asset": (292, 151, 731, 760),
+    "notes": (272, 231, 751, 803),
+    "people": (200, 279, 823, 767),
+}
+
+
+def frame_for(name):
+    x0, y0, x1, y1 = BOXES[name]
+    return FILL * SIZE / max(x1 - x0, y1 - y0), ((x0 + x1) / 2, (y0 + y1) / 2)
+
 
 DEFAULT_SCENE = "asset"
 DEFAULT_OUTPUT = Path("Tools/icon-source.png")
@@ -230,6 +261,7 @@ def main():
     if name not in SCENES:
         raise SystemExit(f"그림 이름은 {', '.join(SCENES)} 중 하나")
     out = Path(sys.argv[2]) if len(sys.argv) > 2 else DEFAULT_OUTPUT
+    set_frame(*frame_for(name))
     img = render(SCENES[name]())
     assert img.mode == "RGB" and img.size == (SIZE, SIZE)
     out.parent.mkdir(parents=True, exist_ok=True)
