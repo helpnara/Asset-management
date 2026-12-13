@@ -330,7 +330,8 @@ enum FamilyAllocation {
                        targets: [FamilyTarget],
                        tolerance: Allocation.Tolerance,
                        overrides: [String: Int] = [:],
-                       equityOnly: Bool = false) -> [Allocation.Slice] {
+                       equityOnly: Bool = false,
+                       includeTargetOnly: Bool = false) -> [Allocation.Slice] {
         var targetByKey: [String: Int] = [:]
         for target in canonical(targets) where target.dimension == dimension {
             targetByKey[target.key] = target.targetBP
@@ -349,6 +350,19 @@ enum FamilyAllocation {
                                                     amount: Money(minorUnits: minor, currency: .krw),
                                                     targetBP: bp))
                 }
+            }
+        }
+        // **목표만 있고 가진 종목이 없는 줄** (271번, 12-14 사용자: "자산군 합계가 100이 안되는 이유가 있어?").
+        // 줄은 가진 것만 그리고 머리글 `목표 합` 은 적은 목표를 다 더해, 보이는 줄의 목표가 96% 인데 100% 라고 했다 —
+        // 숨은 4% 는 보이지도 고쳐지지도 않았다. 가족 자산 배분 화면에서는 `0/4%` 로 그려 `−` 로 내릴 수 있게 한다.
+        // 0 으로 내리면(손을 뗀 뒤 저장되면) 줄이 사라진다. 1페이지 막대는 가진 것만 그대로.
+        if includeTargetOnly {
+            for (key, bp) in targetByKey.sorted(by: { $0.key < $1.key })
+            where !attached.contains(key) && (bp > 0 || overrides[key] != nil) {
+                entries.append(Allocation.Entry(key: key,
+                                                label: label(forKey: key, dimension: dimension),
+                                                amount: Money(minorUnits: 0, currency: .krw),
+                                                targetBP: bp))
             }
         }
         return Allocation.slices(entries, tolerance: tolerance)

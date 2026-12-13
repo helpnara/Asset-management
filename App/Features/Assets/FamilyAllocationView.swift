@@ -129,7 +129,8 @@ struct FamilyAllocationView: View {
         let slices = FamilyAllocation.slices(scoped, dimension: dimension,
                                              targets: withTargets ? targets : [], tolerance: tolerance,
                                              overrides: withTargets ? overrides : [:],
-                                             equityOnly: dimension == .region && stocksOnly)
+                                             equityOnly: dimension == .region && stocksOnly,
+                                             includeTargetOnly: withTargets)
         Section {
             if dimension == .region {
                 Picker("재는 범위", selection: $stocksOnly) {
@@ -212,10 +213,10 @@ struct FamilyAllocationView: View {
     }
 
     /// 화면은 라벨을 보여주지만 저장은 rawValue 로 한다. 라벨에서 키를 되찾는다.
+    /// 줄의 열쇠는 `slice.key` 가 들고 있다(`Allocation.Entry` 의 열쇠 = 저장 rawValue) — 가진 종목이 없는
+    /// 목표만의 줄(271번)도 같은 열쇠라, 라벨로 되찾다 못 찾아 라벨을 열쇠로 새 목표를 만드는 일이 없다.
     private func key(for slice: Allocation.Slice, in dimension: FamilyTarget.Dimension) -> String {
-        FamilyAllocation.usedKeys(members, dimension: dimension)
-            .first { FamilyAllocation.label(forKey: $0, dimension: dimension) == slice.label }
-            ?? slice.label
+        slice.key
     }
 
     private func sumLabel(_ dimension: FamilyTarget.Dimension) -> some View {
