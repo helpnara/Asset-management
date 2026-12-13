@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """느린 시리즈 앱 아이콘을 입체로 그린다 (2026-12-04 · 12-13 크기 78%).
 
+**2026-12-13 부터 앱 아이콘 원본은 같은 폴더의 `icon_medal.py`(둥근 창 판)가 그린다.** 이 파일은 그 모양 · 틀 함수를
+빌려 주는 곳이고, 아래 설명은 그 전 입체판(78%) 기록이다.
+
     python3 Tools/icon3d.py                 # 이 앱의 원본(Tools/icon-source.png)을 다시 그린다
     python3 Tools/icon3d.py <asset|notes|people> [출력경로]
 
@@ -257,6 +260,11 @@ DEFAULT_OUTPUT = Path("Tools/icon-source.png")
 
 
 def main():
+    # 2026-12-13 부터 앱 아이콘 원본은 `Tools/icon_medal.py`(둥근 창 판)이 그린다 — 이 파일은 그 모양 · 틀 함수를 빌려 주고,
+    # 옛 입체판(78%)은 이름을 주면 그대로 그려 볼 수 있다. 인자 없이 돌려 원본을 옛 판으로 덮어쓰지 않게 막는다.
+    if len(sys.argv) < 3:
+        raise SystemExit("앱 아이콘 원본은 python3 Tools/icon_medal.py 로 그립니다. "
+                         "옛 입체판을 보려면: python3 Tools/icon3d.py <asset|notes|people> 출력경로")
     name = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_SCENE
     if name not in SCENES:
         raise SystemExit(f"그림 이름은 {', '.join(SCENES)} 중 하나")
