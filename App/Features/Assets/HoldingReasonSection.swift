@@ -17,7 +17,9 @@ struct HoldingReasonSection: View {
     @Environment(\.managedObjectContext) private var context
     @Environment(\.canEdit) private var canEdit
 
-    @State private var draft = ""
+    /// 적고 있는 글. **시트가 든다** (270번) — `담기` 를 안 누르고 `완료` · 끌어내리기로 닫아도
+    /// 시트가 닫히며 한 줄로 담는다. 예전에는 이 구역의 `@State` 라 닫으면 말없이 사라졌다.
+    @Binding var draft: String
     @FocusState private var isWriting: Bool
 
     var body: some View {
@@ -101,11 +103,11 @@ struct HoldingReasonSection: View {
     private var footerText: String {
         if holding.sortedNotes.isEmpty && holding.note.isEmpty {
             return canEdit
-                ? "고른 이유를 적어 두면 자산 탭과 주간 점검에 가장 최근 줄이 한 줄로 보입니다. 나중에 \"왜 이걸 샀지\" 에 답이 됩니다."
+                ? "고른 이유를 적고 `담기` 나 `완료` 를 누르면 한 줄로 남습니다(`취소` 는 버립니다). 자산 탭과 주간 점검에 가장 최근 줄이 한 줄로 보입니다 — 나중에 \"왜 이걸 샀지\" 에 답이 됩니다."
                 : "아직 적힌 것이 없습니다."
         }
         return canEdit
-            ? "생각이 바뀌면 고치지 말고 새로 적습니다 — 그래야 바뀐 과정이 남습니다. 판 종목은 지우지 말고 상태를 정리 완료 로 두면 이유가 그대로 남습니다."
+            ? "생각이 바뀌면 고치지 말고 새로 적습니다 — 그래야 바뀐 과정이 남습니다. 적고 `담기` 나 `완료` 를 누르면 한 줄로 남습니다. 판 종목은 지우지 말고 상태를 정리 완료 로 두면 이유가 그대로 남습니다."
             : "최신이 위입니다."
     }
 }

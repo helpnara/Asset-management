@@ -616,6 +616,9 @@ struct HoldingEditView: View {
     /// 지울 이유 한 줄을 담아 두는 그릇 (186번). **화면 몸체가 안 읽는 그릇**
     /// 이라야 목록이 통째로 다시 안 그려진다 (182번).
     @State private var pendingNoteDelete = PendingDelete<HoldingNote>()
+    /// `왜 샀나` 에 적고 있는 글 (270번, 12-13 사용자: "종목에 왜 샀나를 입력해도 저장이 안되는 것 같은데").
+    /// `담기` 를 안 누르고 `완료` · 끌어내리기로 닫으면 사라졌다 — 시트가 들고 있다가 닫힐 때 담는다(`취소` 는 버린다).
+    @State private var reasonDraft = ""
 
     /// **값은 주간 점검에서만 적는다** (145번). 여기서 고칠 수 있는 것은 둘뿐이다 —
     /// 한 번도 적힌 적 없는 종목의 **첫 값**, 그리고 점검 큐에 오지 않는 `고정` 주기.
@@ -795,7 +798,7 @@ struct HoldingEditView: View {
 
                 // 왜 샀나 (186번). 예전 `메모` 한 칸을 대신한다 — 줄이 쌓이고,
                 // 가장 최근 줄이 자산 탭과 주간 점검에 한 줄로 나간다.
-                HoldingReasonSection(holding: holding, pendingDelete: pendingNoteDelete)
+                HoldingReasonSection(holding: holding, pendingDelete: pendingNoteDelete, draft: $reasonDraft)
                     .id(Self.reasonAnchor)
 
                 // 종목별 지난 값 (A3). 새 종목에는 있을 수 없다.
@@ -845,7 +848,7 @@ struct HoldingEditView: View {
                 if valueOnOpen == nil { valueOnOpen = holding.valueMinor }
                 if valueEditableAtOpen == nil { valueEditableAtOpen = isNew || holding.lastEnteredAt == nil }
             }
-            .onDisappear { dropIfEmptyNew(); logChange() }
+            .onDisappear { dropIfEmptyNew(); commitReasonDraft(); logChange() }
             }
         }
     }
@@ -867,6 +870,14 @@ struct HoldingEditView: View {
         let account = holding.account.map { $0.name.isEmpty ? $0.kind.label : $0.name } ?? ""
         let name = holding.name.isEmpty ? "이름 없음" : holding.name
         return [owner, account, name].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// 닫힐 때 적던 이유를 한 줄로 담는다 (270번). `취소` · 지운 종목 · 빈 새 종목(위에서 지움)은 담지 않는다.
+    /// 빈 글은 `add` 가 거른다.
+    private func commitReasonDraft() {
+        guard !isCancelled, !holding.isGone, environment.canEdit else { return }
+        HoldingNote.add(reasonDraft, to: holding, in: context)
+        reasonDraft = ""
     }
 
     /// 새로 만들다 그냥 닫으면 빈 것을 남기지 않는다 (199번 C9) — 이름도 값도 없을 때만.
