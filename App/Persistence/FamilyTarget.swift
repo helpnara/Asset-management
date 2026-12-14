@@ -264,6 +264,15 @@ enum FamilyAllocation {
         assetAccounts(members).filter { !$0.kind.countsAsInvestable }.reduce(0) { $0 + $1.totalMinor }
     }
 
+    /// 막대 밖으로 빠진 계좌의 이름 (272번) — `투자자산 밖` 줄이 "부동산 · 보증금 · 받을 돈" 이라는 종류 대신 실제 계좌를 적는다.
+    /// 이름이 없으면 계좌 종류. 같은 이름은 한 번만.
+    static func outsideInvestableNames(_ members: [Member]) -> [String] {
+        var seen = Set<String>()
+        return assetAccounts(members).filter { !$0.kind.countsAsInvestable && $0.totalMinor != 0 }
+            .map { $0.name.isEmpty ? $0.kind.label : $0.name }
+            .filter { seen.insert($0).inserted }
+    }
+
     /// 투자자산으로 바꾸면서 막대에서 빠지는 자산군 (257번).
     static let outsideInvestableKeys: Set<String> = Set([AssetClass.realEstate, .leaseDeposit, .receivable].map(\.rawValue))
 

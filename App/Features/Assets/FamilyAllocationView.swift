@@ -66,6 +66,22 @@ struct FamilyAllocationView: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    // **한 사람의 자산 = 투자자산 + 밖** (272번, 12-14 사용자: "엄마 자산이 왜 다르게 나오는지") —
+                    // 자산 탭의 사람 합계와 아래 막대의 합이 달라 보이던 것을 한 줄로 잇는다.
+                    if !isFamilyScope, let person = scoped.first {
+                        let outside = FamilyAllocation.outsideInvestableMinor(scoped)
+                        let total = person.assetTotalMinor
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("\(person.name.isEmpty ? "이름 없음" : person.name) 자산")
+                                .font(.scaled(12.5))
+                                .foregroundStyle(Color.bodyText)
+                            Spacer(minLength: 6)
+                            Text("투자자산 \(Won.abbreviated(Money(minorUnits: total - outside, currency: .krw), suffix: "원")) + 밖 \(Won.abbreviated(Money(minorUnits: outside, currency: .krw), suffix: "원")) = \(Won.abbreviated(Money(minorUnits: total, currency: .krw), suffix: "원"))")
+                                .font(.figure(12))
+                                .foregroundStyle(Color.ink)
+                                .multilineTextAlignment(.trailing)
+                        }
+                    }
                 } footer: {
                     Text(isFamilyScope
                          ? "한 사람을 고르면 그 사람의 계좌만으로 아래 지역 · 자산군을 다시 잽니다."
@@ -176,7 +192,10 @@ struct FamilyAllocationView: View {
             // **막대 밖** (257번) — 자산군도 투자자산으로 재므로 빠진 몫을 한 줄로 밝힌다. 목표는 없다.
             if dimension == .assetClass, outsideTotal.minorUnits > 0 {
                 HStack(spacing: 8) {
-                    Text("투자자산 밖 · 부동산 · 보증금 · 받을 돈")
+                    // 실제 계좌 이름을 적는다 (272번) — 종류 이름만 적으니 청약 계좌가 왜 빠졌는지 안 보였다.
+                    let names = FamilyAllocation.outsideInvestableNames(scoped)
+                    Text(names.isEmpty ? "투자자산 밖 · 부동산 · 보증금 · 받을 돈"
+                                       : "투자자산 밖 · \(names.prefix(4).joined(separator: " · "))\(names.count > 4 ? " 외 \(names.count - 4)" : "")")
                         .font(.scaled(12.5))
                         .foregroundStyle(Color.muted)
                     Spacer(minLength: 6)

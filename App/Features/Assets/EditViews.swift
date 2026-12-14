@@ -521,13 +521,19 @@ struct AccountEditView: View {
     }
 
     private var accountFooter: String {
+        // 계좌 이름이 다른 종류를 말하면 맨 앞에 (272번) — `주택청약…` 이 받을 돈으로 적혀 투자자산에서 빠졌다.
+        let nameNote = NameClassifier.accountMismatch(name: account.name, kind: account.kind)
+            .map { "이름으로 보면 \($0.suggested) 계좌 같습니다. 일부러 그렇게 정했으면 그대로 두세요. " } ?? ""
+        let base: String
         if account.kind.isLiability {
-            return "부채 계좌입니다. 총자산에서 뺍니다."
+            base = "부채 계좌입니다. 총자산에서 뺍니다."
+        } else if !account.kind.countsAsInvestable {
+            base = "자산에는 넣지만 '투자자산 합계'와 국가 비중에서는 뺍니다. 전월세보증금·부동산·받을 돈이 여기 해당합니다."
+        } else {
+            base = "투자자산으로 셉니다."
         }
-        if !account.kind.countsAsInvestable {
-            return "자산에는 넣지만 '투자자산 합계'와 국가 비중에서는 뺍니다. 전월세보증금·부동산·받을 돈이 여기 해당합니다."
-        }
-        return "투자자산으로 셉니다."
+        // 금 · 리츠를 계좌 종류에서 찾다 못 찾는다 (272번, 엄마의 금 계좌).
+        return nameNote + base + " 금 · 원자재 · 리츠는 계좌 종류가 아니라 종목의 자산군에서 고릅니다."
     }
 
     /// 켜면 1년 뒤로 잡아 준다. 만기는 대개 몇 년 뒤라 오늘로 두면 매번 크게
@@ -619,6 +625,8 @@ struct HoldingEditView: View {
     /// `왜 샀나` 에 적고 있는 글 (270번, 12-13 사용자: "종목에 왜 샀나를 입력해도 저장이 안되는 것 같은데").
     /// `담기` 를 안 누르고 `완료` · 끌어내리기로 닫으면 사라졌다 — 시트가 들고 있다가 닫힐 때 담는다(`취소` 는 버린다).
     @State private var reasonDraft = ""
+    /// 새 종목에서 이름으로 미리 채운 분류 (272번). 지금 값이 이것과 같을 때만 다시 채운다 — 사람이 고르면 손대지 않는다.
+    @State private var autoClass: AutoClass?
 
     /// **값은 주간 점검에서만 적는다** (145번). 여기서 고칠 수 있는 것은 둘뿐이다 —
     /// 한 번도 적힌 적 없는 종목의 **첫 값**, 그리고 점검 큐에 오지 않는 `고정` 주기.
@@ -717,6 +725,21 @@ struct HoldingEditView: View {
                         Text("한국").tag("KR")
                         Text("미국").tag("US")
                         Text("기타").tag("XX")
+                    }
+                    // **이름으로 보면** (272번) — 이름의 단서와 분류가 다르면 한 줄과 `바꾸기`.
+                    if let fix = nameFix {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(fix.text)
+                                .font(.scaled(12.5))
+                                .foregroundStyle(Color.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 6)
+                            if fix.canApply, environment.canEdit {
+                                Button("바꾸기") { applyNameFix(fix) }
+                                    .buttonStyle(.borderless)
+                                    .font(.scaled(13, weight: .semibold))
+                            }
+                        }
                     }
                 } header: {
                     Text("분류")
@@ -844,10 +867,15 @@ struct HoldingEditView: View {
             }
             .onAppear {
                 if nameOnOpen == nil { nameOnOpen = holding.name }
+                if isNew, autoClass == nil {
+                    autoClass = AutoClass(of: holding)
+                    prefillFromName()
+                }
                 if snapshot == nil { snapshot = EditSnapshot(of: holding) }
                 if valueOnOpen == nil { valueOnOpen = holding.valueMinor }
                 if valueEditableAtOpen == nil { valueEditableAtOpen = isNew || holding.lastEnteredAt == nil }
             }
+            .onChange(of: holding.name) { _, _ in prefillFromName() }
             .onDisappear { dropIfEmptyNew(); commitReasonDraft(); logChange() }
             }
         }
@@ -870,6 +898,102 @@ struct HoldingEditView: View {
         let account = holding.account.map { $0.name.isEmpty ? $0.kind.label : $0.name } ?? ""
         let name = holding.name.isEmpty ? "이름 없음" : holding.name
         return [owner, account, name].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    // MARK: - 이름으로 보는 분류 (272번)
+
+    /// 분류 세 칸 — 새 종목에서 "아직 사람이 안 고른 값" 을 알아보는 데 쓴다.
+    struct AutoClass: Equatable {
+        var assetClass: AssetClass
+        var instrumentType: InstrumentType
+        var country: String
+        @MainActor init(of holding: Holding) {
+            assetClass = holding.assetClass
+            instrumentType = holding.instrumentType
+            country = holding.listingCountryCode
+        }
+        init(assetClass: AssetClass, instrumentType: InstrumentType, country: String) {
+            self.assetClass = assetClass
+            self.instrumentType = instrumentType
+            self.country = country
+        }
+    }
+
+    /// **새 종목은 이름을 적는 대로 분류를 미리 채운다.** 사람이 한 칸이라도 고르면(지금 값 ≠ 미리 채운 값) 멈춘다.
+    /// 단서가 없으면 계좌 이름 · 기관(금 계좌)을, 그것도 없으면 계좌의 기본값을 쓴다.
+    private func prefillFromName() {
+        guard isNew, !holding.isGone, let auto = autoClass, AutoClass(of: holding) == auto else { return }
+        let kind = holding.account?.kind ?? .other
+        let allowed = kind.allowedAssetClasses
+        let hint = NameClassifier.hint(forHolding: holding.name)
+        var assetClass = kind.defaultAssetClass
+        if let suggested = hint?.assetClass {
+            if allowed.contains(suggested) { assetClass = suggested }
+        } else if kind.countsAsInvestable,
+                  case let (suggested, _)? = NameClassifier.assetClass(forAccount: holding.account?.name ?? "",
+                                                                       institution: holding.account?.institution ?? ""),
+                  allowed.contains(suggested) {
+            assetClass = suggested
+        }
+        var type = assetClass.defaultInstrumentType
+        if let suggested = hint?.instrumentType, assetClass.allowedInstrumentTypes.contains(suggested) { type = suggested }
+        let next = AutoClass(assetClass: assetClass, instrumentType: type, country: hint?.countryCode ?? auto.country)
+        guard next != auto else { return }
+        holding.assetClass = next.assetClass
+        holding.instrumentType = next.instrumentType
+        holding.listingCountryCode = next.country
+        autoClass = next
+    }
+
+    /// 분류 칸 아래 한 줄 — 무엇이 다른지와 바꿀 값.
+    struct NameFix {
+        var text: String
+        var assetClass: AssetClass?
+        var instrumentType: InstrumentType?
+        var country: String?
+        var canApply: Bool { assetClass != nil || instrumentType != nil || country != nil }
+    }
+
+    private var nameFix: NameFix? {
+        let found = holding.nameMismatches
+        guard !found.isEmpty else { return nil }
+        var fix = NameFix(text: "")
+        var parts: [String] = []
+        var notes: [String] = []
+        let allowed = holding.account?.kind.allowedAssetClasses ?? AssetClass.allCases
+        for m in found {
+            switch m.field {
+            case .assetClass:
+                parts.append("자산군 \(m.suggested)")
+                if let value = AssetClass.allCases.first(where: { $0.label == m.suggested }), allowed.contains(value) {
+                    fix.assetClass = value
+                }
+            case .instrumentType:
+                parts.append("상품 종류 \(m.suggested)")
+                fix.instrumentType = InstrumentType.allCases.first { $0.label == m.suggested }
+            case .country:
+                parts.append("상장 국가 \(m.suggested)")
+                fix.country = ["한국": "KR", "미국": "US", "기타": "XX"][m.suggested]
+            case .accountKind:
+                notes.append("계좌 종류도 \(m.suggested) 쪽이 맞아 보입니다 — 계좌 편집에서 바꿉니다.")
+            case .equityShare:
+                notes.append("TDF · 혼합형이면 아래 '주식과 채권이 섞인 펀드' 를 켜고 주식 비중을 적으세요.")
+            }
+        }
+        var text = parts.isEmpty ? "" : "이름으로 보면 \(parts.joined(separator: " · ")) 같습니다."
+        if !notes.isEmpty { text += (text.isEmpty ? "" : " ") + notes.joined(separator: " ") }
+        text += " 일부러 그렇게 적었으면 그대로 두세요."
+        fix.text = text
+        return fix
+    }
+
+    private func applyNameFix(_ fix: NameFix) {
+        guard !holding.isGone else { return }
+        if let value = fix.assetClass { holding.assetClass = value }
+        if let value = fix.instrumentType, holding.assetClass.allowedInstrumentTypes.contains(value) {
+            holding.instrumentType = value
+        }
+        if let value = fix.country { holding.listingCountryCode = value }
     }
 
     /// 닫힐 때 적던 이유를 한 줄로 담는다 (270번). `취소` · 지운 종목 · 빈 새 종목(위에서 지움)은 담지 않는다.

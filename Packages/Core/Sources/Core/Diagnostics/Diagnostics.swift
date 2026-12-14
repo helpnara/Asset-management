@@ -48,6 +48,7 @@ public enum DiagnosisKind: String, Sendable, Hashable, CaseIterable, Identifiabl
     case savingsRate         // 6) 선저축 비율
     case targetWeights       // 7) 목표 비중 유지
     case rentRatio           // 8) 월세 적정성 — 세 든 집의 연 월세 ÷ 매매가
+    case classification      // 9) 분류 점검 — 이름과 어긋난 자산군 · 상품 종류 · 상장 국가 (272번)
 
     public var id: String { rawValue }
 
@@ -61,6 +62,7 @@ public enum DiagnosisKind: String, Sendable, Hashable, CaseIterable, Identifiabl
         case .savingsRate: return "선저축 비율"
         case .targetWeights: return "목표 비중"
         case .rentRatio: return "월세 적정성"
+        case .classification: return "분류 점검"
         }
     }
 
@@ -83,6 +85,8 @@ public enum DiagnosisKind: String, Sendable, Hashable, CaseIterable, Identifiabl
             return "주식·ETF 투자는 비중을 유지하면서 규모를 키우는 것입니다. 오르내리다 보면 저절로 한쪽으로 기울고, 그걸 놓치면 어느새 다른 포트폴리오가 됩니다."
         case .rentRatio:
             return "세 든 집의 연 월세가 매매가의 5%를 넘으면 그 돈으로 집을 사는 쪽이 낫습니다. 5% 안이면 세 들어 살며 차액을 굴리는 것이 손해가 아닙니다."
+        case .classification:
+            return "자산군 · 상품 종류 · 상장 국가가 틀리면 비중 막대도, 궤적의 수익 속도도, 다른 진단도 모두 틀린 말을 합니다. 이름에 뚜렷한 단서(골드 · 청약 · KODEX · VOO …)가 있는데 분류가 다른 곳만 골라 보여 줍니다 — 이름만 보고 하는 짐작이라, 일부러 그렇게 적은 것이면 그대로 두세요."
         }
     }
 }
@@ -197,6 +201,12 @@ public struct DiagnosticsInput: Sendable {
     /// 적정 상한. 기본 5% = 500bp.
     public var rentCap: Ratio
 
+    // MARK: 분류 점검 (272번)
+    /// 이름과 분류가 어긋난 곳 — 한 줄에 하나(`NameClassifier.line`). 앱이 만든다.
+    public var classificationIssues: [String] = []
+    /// 살펴본 종목 수. 0 이면 판단하지 않는다.
+    public var checkedHoldings: Int = 0
+
     /// 켜 둔 규칙 (docs/08-feedback.md 47번). 비어 있으면 **전부** 본다.
     ///
     /// 규칙은 사용자의 것이어야 한다. 쓰지 않는 규칙이 늘 `조치` 로 떠 있으면
@@ -308,7 +318,8 @@ public enum Diagnostics {
             .taxAdvantagedOrder: taxAdvantagedOrder,
             .savingsRate: savingsRate,
             .targetWeights: targetWeights,
-            .rentRatio: rentRatio
+            .rentRatio: rentRatio,
+            .classification: classification
         ]
         // 순서는 `allCases` 가 정한다 — 켠 것만 걸러도 늘 같은 차례로 선다.
         let diagnoses = DiagnosisKind.allCases
@@ -575,6 +586,40 @@ public enum Diagnostics {
             headline: "주식 · ETF \(shown)% (기준 110 − \(age)세 = \(guide)%)",
             action: action,
             progress: guide > 0 ? decimalToDouble(exact / target) : nil
+        )
+    }
+
+    // MARK: - 9) 분류 점검 (272번)
+
+    /// 화면에 다 적는 줄 수. 넘으면 "그 밖 n곳" 으로 줄인다.
+    static let classificationLineLimit = 6
+
+    /// 이름이 말하는 분류와 적힌 분류가 다른 곳. **조치는 내지 않는다** — 이름만 보고 하는 짐작이다.
+    private static func classification(_ input: DiagnosticsInput) -> Diagnosis {
+        guard input.checkedHoldings > 0 else {
+            return Diagnosis(kind: .classification, status: .unknown,
+                             headline: "종목을 먼저 등록하세요",
+                             action: "자산 탭에서 종목을 적으면 이름과 분류가 맞는지 봅니다.",
+                             progress: nil)
+        }
+        let issues = input.classificationIssues
+        guard !issues.isEmpty else {
+            return Diagnosis(kind: .classification, status: .pass,
+                             headline: "종목 \(input.checkedHoldings)개 — 이름과 어긋난 분류가 없습니다",
+                             action: "새 종목을 적을 때 이름에 단서가 있으면 자산군 · 상품 종류 · 상장 국가를 미리 채워 둡니다.",
+                             progress: nil)
+        }
+        var lines = Array(issues.prefix(classificationLineLimit))
+        if issues.count > classificationLineLimit {
+            lines.append("그 밖 \(issues.count - classificationLineLimit)곳")
+        }
+        return Diagnosis(
+            kind: .classification,
+            status: .watch,
+            headline: "\(issues.count)곳의 분류를 확인하세요",
+            action: lines.joined(separator: "\n")
+                + "\n고치는 곳: 자산 탭 → 종목 편집 → 분류 · 계좌 종류는 계좌의 ⋯ → 계좌 편집 → 종류. 일부러 그렇게 적었으면 그대로 두세요 — 거슬리면 진단 기준에서 이 규칙을 끌 수 있습니다.",
+            progress: nil
         )
     }
 

@@ -602,7 +602,7 @@ extension Plan {
         let annualRent = Money(minorUnits: SafeMath.share(monthlyRent, times: 12, over: 1),
                                currency: .krw)
 
-        return DiagnosticsInput(
+        var input = DiagnosticsInput(
             netWorth: rollup.netWorth,
             investable: rollup.investable,
             illiquid: illiquid,
@@ -652,6 +652,11 @@ extension Plan {
             byAssetClass: rollup.byAssetClass,
             headAge: members.familyHead?.age
         )
+        // 분류 점검 (272번) — 이름과 어긋난 자산군 · 상품 종류 · 상장 국가 · 계좌 종류.
+        let check = ClassificationCheck.issues(members)
+        input.classificationIssues = check.lines
+        input.checkedHoldings = check.checked
+        return input
     }
 
     /// **가족 대표의 은퇴 목표를 계획의 은퇴 연도로 삼는다** (168번). 바뀌었으면 `true`.

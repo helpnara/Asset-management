@@ -38,7 +38,9 @@ public extension AccountKind {
         case .receivable:
             return [.receivable]
         case .other:
-            return AssetClass.allCases
+            // 기본은 `기타` (272번) — 예전에는 `allCases` 의 첫째인 `현금` 이라, 금 계좌에 종목을 넣고 그대로 두면
+            // 현금으로 셌다(엄마의 금 계좌). 모르면 모른다고 `기타` 로 둔다.
+            return [.other] + AssetClass.allCases.filter { $0 != .other }
         }
     }
 
