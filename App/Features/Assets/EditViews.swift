@@ -726,6 +726,18 @@ struct HoldingEditView: View {
                         Text("미국").tag("US")
                         Text("기타").tag("XX")
                     }
+                    // **투자 국가** (273번) — 돈이 걸린 나라. 지역 비중 · 국가 배분이 이것을 읽는다.
+                    // 나라를 묻지 않는 자산군(금 · 현금성 · 암호화폐 · 보험)에는 보이지 않는다.
+                    if !NameClassifier.nationless(holding.assetClass) {
+                        Picker("투자 국가", selection: Binding(
+                            get: { holding.isGone ? "KR" : holding.investmentCountry },
+                            set: { if !holding.isGone { holding.investmentCountry = $0 } }
+                        )) {
+                            Text("한국").tag("KR")
+                            Text("미국").tag("US")
+                            Text("기타 · 여러 나라").tag("XX")
+                        }
+                    }
                     // **이름으로 보면** (272번) — 이름의 단서와 분류가 다르면 한 줄과 `바꾸기`.
                     if let fix = nameFix {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -744,7 +756,8 @@ struct HoldingEditView: View {
                 } header: {
                     Text("분류")
                 } footer: {
-                    if !classFooter.isEmpty { Text(classFooter) }
+                    Text(([classFooter, NameClassifier.nationless(holding.assetClass) ? "" : "상장 국가는 어느 시장에서 샀나(PFIC · 세금), 투자 국가는 돈이 어느 나라에 걸렸나(지역 비중 · 국가 배분)입니다 — TIGER 미국S&P500 은 상장 한국 · 투자 미국."]
+                          .filter { !$0.isEmpty }).joined(separator: " "))
                 }
                 .onChange(of: holding.assetClass) { _, assetClass in
                     // 자산군을 바꿨는데 상품 종류가 안 맞으면 그 자산군의 기본으로.
@@ -907,15 +920,18 @@ struct HoldingEditView: View {
         var assetClass: AssetClass
         var instrumentType: InstrumentType
         var country: String
+        var investmentCountry: String
         @MainActor init(of holding: Holding) {
             assetClass = holding.assetClass
             instrumentType = holding.instrumentType
             country = holding.listingCountryCode
+            investmentCountry = holding.investmentCountry
         }
-        init(assetClass: AssetClass, instrumentType: InstrumentType, country: String) {
+        init(assetClass: AssetClass, instrumentType: InstrumentType, country: String, investmentCountry: String) {
             self.assetClass = assetClass
             self.instrumentType = instrumentType
             self.country = country
+            self.investmentCountry = investmentCountry
         }
     }
 
@@ -937,12 +953,17 @@ struct HoldingEditView: View {
         }
         var type = assetClass.defaultInstrumentType
         if let suggested = hint?.instrumentType, assetClass.allowedInstrumentTypes.contains(suggested) { type = suggested }
-        let next = AutoClass(assetClass: assetClass, instrumentType: type, country: hint?.countryCode ?? auto.country)
+        let country = hint?.countryCode ?? auto.country
+        // 투자 국가는 이름의 나라 낱말, 없으면 상장 국가를 따른다 (273번).
+        let next = AutoClass(assetClass: assetClass, instrumentType: type, country: country,
+                             investmentCountry: hint?.investmentCountryCode ?? country)
         guard next != auto else { return }
         holding.assetClass = next.assetClass
         holding.instrumentType = next.instrumentType
         holding.listingCountryCode = next.country
-        autoClass = next
+        holding.investmentCountry = next.investmentCountry
+        // 저장한 뒤의 실제 값으로 기억한다 — 투자 국가가 상장 국가와 같으면 빈 칸으로 저장돼도 읽는 값은 같다.
+        autoClass = AutoClass(of: holding)
     }
 
     /// 분류 칸 아래 한 줄 — 무엇이 다른지와 바꿀 값.
@@ -951,7 +972,8 @@ struct HoldingEditView: View {
         var assetClass: AssetClass?
         var instrumentType: InstrumentType?
         var country: String?
-        var canApply: Bool { assetClass != nil || instrumentType != nil || country != nil }
+        var investmentCountry: String?
+        var canApply: Bool { assetClass != nil || instrumentType != nil || country != nil || investmentCountry != nil }
     }
 
     private var nameFix: NameFix? {
@@ -974,6 +996,9 @@ struct HoldingEditView: View {
             case .country:
                 parts.append("상장 국가 \(m.suggested)")
                 fix.country = ["한국": "KR", "미국": "US", "기타": "XX"][m.suggested]
+            case .investmentCountry:
+                parts.append("투자 국가 \(m.suggested)")
+                fix.investmentCountry = ["한국": "KR", "미국": "US", "기타": "XX"][m.suggested]
             case .accountKind:
                 notes.append("계좌 종류도 \(m.suggested) 쪽이 맞아 보입니다 — 계좌 편집에서 바꿉니다.")
             case .equityShare:
@@ -993,7 +1018,10 @@ struct HoldingEditView: View {
         if let value = fix.instrumentType, holding.assetClass.allowedInstrumentTypes.contains(value) {
             holding.instrumentType = value
         }
+        // 상장 국가를 먼저 — 투자 국가의 빈 칸이 "상장 국가와 같음" 이라 순서가 바뀌면 값이 따라 움직인다.
+        let investment = fix.investmentCountry ?? holding.investmentCountry
         if let value = fix.country { holding.listingCountryCode = value }
+        holding.investmentCountry = investment
     }
 
     /// 닫힐 때 적던 이유를 한 줄로 담는다 (270번). `취소` · 지운 종목 · 빈 새 종목(위에서 지움)은 담지 않는다.

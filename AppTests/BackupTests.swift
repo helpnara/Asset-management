@@ -91,6 +91,20 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(target.all(Holding.self).first { $0.id == holding.id }?.equityShareBP, 7_000)
     }
 
+    /// 투자 국가(모델 6판, 273번)가 백업을 건너 그대로 온다 — 상장 한국 · 투자 미국.
+    func testInvestmentCountryRoundTrips() throws {
+        let source = Persistence.makeTrialContainer().viewContext
+        let holding = try XCTUnwrap(source.all(Holding.self).first)
+        holding.listingCountryCode = "KR"
+        holding.investmentCountry = "US"
+        let decoded = try BackupDocument.decode(try BackupDocument.make(from: source).encoded())
+        let target = Persistence.makeEmptyContainer().viewContext
+        XCTAssertTrue(BackupDocument.restore(decoded, into: target))
+        let restored = try XCTUnwrap(target.all(Holding.self).first { $0.id == holding.id })
+        XCTAssertEqual(restored.listingCountryCode, "KR")
+        XCTAssertEqual(restored.investmentCountry, "US")
+    }
+
     /// 더 새 판 앱이 만든 백업(형식 2)은 거절한다 — "업데이트하세요" (R6).
     func testNewerFormatIsRefused() throws {
         let sourceContainer = Persistence.makeTrialContainer()

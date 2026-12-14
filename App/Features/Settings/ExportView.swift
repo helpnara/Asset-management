@@ -304,14 +304,16 @@ struct ExportView: View {
     }
 
     private var holdingsCSV: CSVFile {
-        var lines = ["구성원,계좌,종목,자산군,상장국가,평가액,입력주기"]
+        var lines = ["구성원,계좌,종목,자산군,상장국가,평가액,입력주기,투자국가"]
         for member in members {
             for account in member.sortedAccounts {
                 for holding in account.sortedHoldings {
                     lines.append([
                         cell(member.name), cell(account.name), cell(holding.name),
                         cell(holding.assetClass.label), cell(holding.listingCountryCode),
-                        "\(holding.valueMinor)", cell(holding.cadence.label)
+                        "\(holding.valueMinor)", cell(holding.cadence.label),
+                        // 투자 국가는 맨 끝에 (273번) — 앞 열 순서로 읽는 표를 깨지 않게.
+                        cell(holding.investmentCountry)
                     ].joined(separator: ","))
                 }
             }

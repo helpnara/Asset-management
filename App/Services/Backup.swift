@@ -179,6 +179,8 @@ struct BackupDocument: Codable, Sendable {
         var assetClass: String
         var instrumentType: String
         var listingCountryCode: String
+        /// 투자 국가 (273번, 모델 6판). 옛 백업에는 없다 — 없으면 빈 칸(상장 국가와 같음).
+        var investmentCountryCode: String?
         var status: String
         var cadence: String
         var valueMinor: Int
@@ -358,6 +360,7 @@ extension BackupDocument {
                                     assetClass: holding.assetClassRaw,
                                     instrumentType: holding.instrumentTypeRaw,
                                     listingCountryCode: holding.listingCountryCode,
+                                    investmentCountryCode: holding.investmentCountryCode,
                                     status: holding.statusRaw, cadence: holding.cadenceRaw,
                                     valueMinor: holding.valueMinor,
                                     lastEnteredValueMinor: holding.lastEnteredValueMinor,
@@ -751,6 +754,7 @@ extension BackupDocument {
                     holding.id = holdingData.id
                     holding.captureName = holdingData.captureName ?? ""
                     holding.equityShareBP = holdingData.equityShareBP ?? 0
+                    holding.investmentCountryCode = holdingData.investmentCountryCode ?? ""
                     holding.lastEnteredValueMinor = holdingData.lastEnteredValueMinor
                     holding.lastEnteredAt = holdingData.lastEnteredAt
                     holding.note = holdingData.note

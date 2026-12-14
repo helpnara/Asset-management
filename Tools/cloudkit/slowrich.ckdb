@@ -162,6 +162,8 @@ DEFINE SCHEMA
         CD_instrumentTypeRaw_ckAsset ASSET,
         CD_listingCountryCode STRING,
         CD_listingCountryCode_ckAsset ASSET,
+        CD_investmentCountryCode STRING,
+        CD_investmentCountryCode_ckAsset ASSET,
         CD_statusRaw STRING,
         CD_statusRaw_ckAsset ASSET,
         CD_cadenceRaw STRING,

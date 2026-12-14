@@ -86,7 +86,7 @@ public enum DiagnosisKind: String, Sendable, Hashable, CaseIterable, Identifiabl
         case .rentRatio:
             return "세 든 집의 연 월세가 매매가의 5%를 넘으면 그 돈으로 집을 사는 쪽이 낫습니다. 5% 안이면 세 들어 살며 차액을 굴리는 것이 손해가 아닙니다."
         case .classification:
-            return "자산군 · 상품 종류 · 상장 국가가 틀리면 비중 막대도, 궤적의 수익 속도도, 다른 진단도 모두 틀린 말을 합니다. 이름에 뚜렷한 단서(골드 · 청약 · KODEX · VOO …)가 있는데 분류가 다른 곳만 골라 보여 줍니다 — 이름만 보고 하는 짐작이라, 일부러 그렇게 적은 것이면 그대로 두세요."
+            return "자산군 · 상품 종류 · 국가가 틀리면 비중 막대도, 궤적의 수익 속도도, 다른 진단도 모두 틀린 말을 합니다. 이름에 뚜렷한 단서(골드 · 청약 · KODEX · VOO …)가 있는데 분류가 다른 곳만 골라 보여 줍니다 — 이름만 보고 하는 짐작이라, 일부러 그렇게 적은 것이면 그대로 두세요."
         }
     }
 }
@@ -466,7 +466,7 @@ public enum Diagnostics {
         guard input.investable.minorUnits > 0 else {
             return Diagnosis(kind: .countryMix, status: .unknown,
                              headline: "투자자산을 먼저 등록하세요",
-                             action: "종목마다 상장 국가를 골라 두면 비중이 계산됩니다.",
+                             action: "종목마다 투자 국가를 골라 두면 비중이 계산됩니다.",
                              progress: nil)
         }
 
@@ -606,7 +606,7 @@ public enum Diagnostics {
         guard !issues.isEmpty else {
             return Diagnosis(kind: .classification, status: .pass,
                              headline: "종목 \(input.checkedHoldings)개 — 이름과 어긋난 분류가 없습니다",
-                             action: "새 종목을 적을 때 이름에 단서가 있으면 자산군 · 상품 종류 · 상장 국가를 미리 채워 둡니다.",
+                             action: "새 종목을 적을 때 이름에 단서가 있으면 자산군 · 상품 종류 · 국가를 미리 채워 둡니다.",
                              progress: nil)
         }
         var lines = Array(issues.prefix(classificationLineLimit))

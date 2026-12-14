@@ -141,3 +141,49 @@ struct NameClassifierTests {
         #expect(many?.action.contains("줄 7") == false)
     }
 }
+
+/// 투자 국가 (273번) — 상장은 한국이어도 돈이 걸린 나라.
+@Suite("NameClassifier — 투자 국가")
+struct InvestmentCountryTests {
+
+    @Test("국내 상장 미국 지수 ETF 는 상장 한국 · 투자 미국")
+    func koreanListedUSIndex() {
+        let hint = NameClassifier.hint(forHolding: "TIGER 미국S&P500")
+        #expect(hint?.countryCode == "KR")
+        #expect(hint?.investmentCountryCode == "US")
+        #expect(NameClassifier.hint(forHolding: "KODEX 미국나스닥100")?.investmentCountryCode == "US")
+        #expect(NameClassifier.hint(forHolding: "VOO")?.investmentCountryCode == "US")
+    }
+
+    @Test("여러 나라 · 한국 밖은 기타, 국내 지수는 한국")
+    func globalAndKorea() {
+        #expect(NameClassifier.hint(forHolding: "ACE 글로벌반도체")?.investmentCountryCode == "XX")
+        #expect(NameClassifier.hint(forHolding: "KODEX 코스피")?.investmentCountryCode == "KR")
+    }
+
+    @Test("회사 이름의 낱말은 나라가 아니다 — 신세계 · 다우기술")
+    func companyNames() {
+        #expect(NameClassifier.hint(forHolding: "신세계") == nil)
+        #expect(NameClassifier.hint(forHolding: "다우기술") == nil)
+    }
+
+    @Test("금 · 현금성은 나라를 묻지 않는다")
+    func nationless() {
+        #expect(NameClassifier.hint(forHolding: "KODEX 미국 골드")?.investmentCountryCode == nil)
+        #expect(NameClassifier.hint(forHolding: "GLD")?.investmentCountryCode == nil)
+    }
+
+    @Test("투자 국가가 한국으로 적힌 미국 지수 ETF — 투자 국가만 짚는다")
+    func mismatch() {
+        let input = NameClassifier.Input(accountName: "연금저축", accountKind: .pensionSavings,
+                                         holdingName: "TIGER 미국S&P500", assetClass: .equity,
+                                         instrumentType: .etf, countryCode: "KR", investmentCountryCode: "KR")
+        let found = NameClassifier.mismatches(input)
+        #expect(found == [NameClassifier.Mismatch(field: .investmentCountry, current: "한국", suggested: "미국")])
+        #expect(NameClassifier.line(member: "", account: "연금저축", holding: "TIGER 미국S&P500", found)
+                == "연금저축 · TIGER 미국S&P500 — 투자 국가 한국 → 미국")
+        var fixed = input
+        fixed.investmentCountryCode = "US"
+        #expect(NameClassifier.mismatches(fixed).isEmpty)
+    }
+}

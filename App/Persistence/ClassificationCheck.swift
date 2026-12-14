@@ -16,6 +16,7 @@ extension Holding {
             assetClass: assetClass,
             instrumentType: instrumentType,
             countryCode: listingCountryCode,
+            investmentCountryCode: investmentCountry,
             equityShareBP: equityShareBP
         )
     }

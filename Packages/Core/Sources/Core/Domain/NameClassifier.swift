@@ -15,18 +15,21 @@ public enum NameClassifier {
         public var assetClass: AssetClass?
         public var instrumentType: InstrumentType?
         public var countryCode: String?
+        /// **투자 국가** (273번) — 돈이 걸린 나라. `TIGER 미국S&P500` 은 상장 KR · 투자 US.
+        public var investmentCountryCode: String?
         /// 이름에서 찾은 낱말 — 화면에 "이름의 '골드'" 처럼 근거로 보인다.
         public var clue: String
 
         public init(assetClass: AssetClass? = nil, instrumentType: InstrumentType? = nil,
-                    countryCode: String? = nil, clue: String) {
+                    countryCode: String? = nil, investmentCountryCode: String? = nil, clue: String) {
             self.assetClass = assetClass
             self.instrumentType = instrumentType
             self.countryCode = countryCode
+            self.investmentCountryCode = investmentCountryCode
             self.clue = clue
         }
 
-        var isEmpty: Bool { assetClass == nil && instrumentType == nil && countryCode == nil }
+        var isEmpty: Bool { assetClass == nil && instrumentType == nil && countryCode == nil && investmentCountryCode == nil }
     }
 
     // MARK: - 낱말 목록
@@ -67,6 +70,21 @@ public enum NameClassifier {
         (["예수금", "현금"], .cash),
     ]
 
+    /// 투자 국가 낱말 (273번). 여러 나라 · 한 나라 밖이 먼저 — `글로벌` 은 미국이 섞여도 `기타`.
+    // `세계` 는 `신세계` 에, `다우` 는 `다우기술` 에 있다 — 넣지 않는다.
+    static let globalWords = ["글로벌", "전세계", "선진국", "신흥국", "중국", "차이나", "china", "일본", "japan",
+                              "인도", "india", "베트남", "유럽", "europe", "acwi", "msci", "world"]
+    static let usWords = ["미국", "s&p", "sp500", "나스닥", "nasdaq", "다우존스", "dowjones", "필라델피아", "뉴욕"]
+    static let krWords = ["코스피", "코스닥", "kospi", "kosdaq", "국내", "한국"]
+
+    /// 투자 국가 — 단서가 없으면 nil. 금 · 원자재 · 암호화폐 · 현금성은 나라를 묻지 않는다.
+    static func investmentCountry(compact: String) -> (String, String)? {
+        if let word = globalWords.first(where: { compact.contains($0) }) { return ("XX", word) }
+        if let word = usWords.first(where: { compact.contains($0) }) { return ("US", word) }
+        if let word = krWords.first(where: { compact.contains($0) }) { return ("KR", word) }
+        return nil
+    }
+
     /// 혼합형 · 생애주기 — 상품 종류만 펀드로 본다(자산군은 사람이 정한다).
     static let mixedWords = ["tdf", "혼합", "밸런스", "자산배분", "타겟데이트", "targetdate", "라이프사이클"]
 
@@ -87,6 +105,7 @@ public enum NameClassifier {
             hint.assetClass = assetClass
             hint.instrumentType = .etf
             hint.countryCode = "US"
+            if [.equity, .bond, .realEstate].contains(assetClass) { hint.investmentCountryCode = "US" }
             clues.append(ticker.uppercased())
         }
         // 2) 국내 ETF 상표 — 첫 낱말일 때. 이름에 `미국` 이 있어도 **상장은 한국**이다.
@@ -107,6 +126,12 @@ public enum NameClassifier {
             hint.instrumentType = .fund
             clues.append(word == "tdf" ? "TDF" : word)
         }
+        // 투자 국가 (273번) — 이름의 나라 낱말. 금 · 원자재 · 암호화폐 · 현금성에는 묻지 않는다.
+        if hint.investmentCountryCode == nil, !nationless(hint.assetClass),
+           case let (code, word)? = investmentCountry(compact: compact) {
+            hint.investmentCountryCode = code
+            clues.append(word)
+        }
         // 맡긴 돈 · 현금은 상품 종류가 `현금성` 하나다.
         if let assetClass = hint.assetClass, hint.instrumentType == nil,
            assetClass.allowedInstrumentTypes == [.cash] {
@@ -120,6 +145,12 @@ public enum NameClassifier {
         guard !hint.isEmpty else { return nil }
         hint.clue = clues.joined(separator: " · ")
         return hint
+    }
+
+    /// 나라를 묻지 않는 자산군 — 금 · 원자재 · 암호화폐 · 현금성 · 보험.
+    public static func nationless(_ assetClass: AssetClass?) -> Bool {
+        guard let assetClass else { return false }
+        return [.commodity, .crypto, .insurance].contains(assetClass) || assetClass.isCashLike
     }
 
     /// 계좌 이름 · 기관으로 자산군을 짐작한다 — 종목 이름에 단서가 없을 때만 쓴다(`금투자` 계좌의 `실물`).
@@ -167,7 +198,7 @@ public enum NameClassifier {
 
     /// 종목 하나의 어긋난 칸.
     public enum Field: String, Sendable, Hashable {
-        case assetClass, instrumentType, country, accountKind, equityShare
+        case assetClass, instrumentType, country, investmentCountry, accountKind, equityShare
     }
 
     public struct Mismatch: Sendable, Hashable {
@@ -191,12 +222,15 @@ public enum NameClassifier {
         public var assetClass: AssetClass
         public var instrumentType: InstrumentType
         public var countryCode: String
+        /// 투자 국가 (273번) — 빈 칸이 아니라 실제로 쓰는 값(빈 칸이면 상장 국가를 넣어 넘긴다). nil = 비교하지 않음.
+        public var investmentCountryCode: String?
         /// 혼합형의 주식 비중(basis point). 0 = 안 적음.
         public var equityShareBP: Int
 
         public init(memberName: String = "", accountName: String, institution: String = "", accountKind: AccountKind,
                     holdingName: String, assetClass: AssetClass, instrumentType: InstrumentType,
-                    countryCode: String, equityShareBP: Int = 0) {
+                    countryCode: String, investmentCountryCode: String? = nil, equityShareBP: Int = 0) {
+            self.investmentCountryCode = investmentCountryCode
             self.memberName = memberName
             self.accountName = accountName
             self.institution = institution
@@ -246,6 +280,11 @@ public enum NameClassifier {
         if let country = own?.countryCode, country != input.countryCode {
             out.append(Mismatch(field: .country, current: countryLabel(input.countryCode), suggested: countryLabel(country)))
         }
+        // 투자 국가 (273번) — 나라를 묻는 자산군일 때만.
+        if let current = input.investmentCountryCode, let country = own?.investmentCountryCode,
+           country != current, !nationless(classAfter) {
+            out.append(Mismatch(field: .investmentCountry, current: countryLabel(current), suggested: countryLabel(country)))
+        }
         // 혼합형인데 주식 비중을 안 적었다 — 자산군 막대가 통째로 한 칸이 된다(258번).
         let compactName = input.holdingName.lowercased().filter { !$0.isWhitespace }
         if mixedWords.contains(where: { compactName.contains($0) }), MixedFund.canMix(classAfter),
@@ -280,6 +319,7 @@ public enum NameClassifier {
             case .assetClass: return "자산군 \(m.current) → \(m.suggested)"
             case .instrumentType: return "상품 종류 \(m.current) → \(m.suggested)"
             case .country: return "상장 국가 \(m.current) → \(m.suggested)"
+            case .investmentCountry: return "투자 국가 \(m.current) → \(m.suggested)"
             case .accountKind: return "계좌 종류 \(m.current) → \(m.suggested)"
             case .equityShare: return "혼합형 주식 비중 안 적음"
             }
