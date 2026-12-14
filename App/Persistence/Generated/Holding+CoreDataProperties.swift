@@ -33,6 +33,9 @@ extension Holding {
     @NSManaged var instrumentTypeRaw: String
 
     @NSManaged var listingCountryCode: String
+    /// **투자 국가** (273번, 모델 6판). 빈 값 = 상장 국가와 같다 — 옛 자료 · 옛 판 앱은 이 칸을 모르고, 숫자가 안 바뀐다.
+    /// 지역 비중 · 국가 배분 진단이 읽는다(`investmentCountry`). 상장 국가는 PFIC · 세금 몫으로 남는다.
+    @NSManaged var investmentCountryCode: String
 
     @NSManaged var statusRaw: String
 

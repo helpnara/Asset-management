@@ -722,7 +722,10 @@ struct AssetsView: View {
                 // 자산군 라벨("주식 · ETF")에 이미 가운뎃점이 있어 네 항목처럼 읽혔다.
                 // 목록에서 실제로 궁금한 것은 상품 종류다.
                 // 혼합형이면 주식 비중을 한 마디 (258번) — 자산군 합계에서 나눠 센다는 표시.
-                Text("\(holding.instrumentType.label) · \(holding.listingCountryCode) · \(holding.cadence.label)"
+                // 투자 국가가 상장 국가와 다르면 `KR → US` (273번) — 상장은 한국, 돈은 미국.
+                Text("\(holding.instrumentType.label) · \(holding.listingCountryCode)"
+                     + (holding.investmentCountry != holding.listingCountryCode ? " → \(holding.investmentCountry)" : "")
+                     + " · \(holding.cadence.label)"
                      + (holding.isMixedFund ? " · 주식 \(holding.equityShareBP / 100)%" : ""))
                     .font(.scaled(11))
                     .foregroundStyle(Color.faint)

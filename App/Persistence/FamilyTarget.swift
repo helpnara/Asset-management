@@ -34,7 +34,7 @@ extension FamilyTarget {
         var footnote: String {
             switch self {
             case .region:
-                return "투자자산을 상장 국가로 가릅니다 — 부동산 · 전월세보증금 · 받을 돈은 빼고 잽니다. 자산 진단의 국가 배분과 같은 기준입니다. 예적금처럼 상장되지 않은 것은 한국으로 잡힙니다."
+                return "투자자산을 투자 국가로 가릅니다 — TIGER 미국S&P500 처럼 한국에 상장한 미국 지수 ETF 는 미국입니다. 부동산 · 전월세보증금 · 받을 돈은 빼고 잽니다. 자산 진단의 국가 배분과 같은 기준입니다. 예적금처럼 상장되지 않은 것은 한국으로 잡힙니다."
             case .assetClass:
                 return "투자자산을 자산군으로 가릅니다 — 지역과 같은 분모입니다. 부동산 · 전월세보증금 · 받을 돈은 맨 아래 한 줄로 따로 적습니다. 같은 자산군이 여러 계좌에 흩어져 있어도 하나로 합칩니다."
             }
@@ -411,7 +411,7 @@ enum FamilyAllocation {
 
     static func key(of holding: Holding, dimension: FamilyTarget.Dimension) -> String {
         switch dimension {
-        case .region: return Region.of(countryCode: holding.listingCountryCode).rawValue
+        case .region: return Region.of(countryCode: holding.investmentCountry).rawValue   // 투자 국가 (273번)
         case .assetClass: return holding.assetClass.rawValue
         }
     }

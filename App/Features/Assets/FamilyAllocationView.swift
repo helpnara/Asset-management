@@ -224,7 +224,7 @@ struct FamilyAllocationView: View {
 
     private func footer(_ dimension: FamilyTarget.Dimension) -> String {
         if dimension == .region, stocksOnly {
-            return "주식 · ETF 만 상장 국가로 가릅니다 — 예적금 · 현금 · 채권 · 금은 빼고, 혼합형 펀드는 주식 몫만 셉니다. 목표 비중과 자산 진단의 국가 배분은 투자자산 전체 기준이라 여기서는 실제 비중만 봅니다."
+            return "주식 · ETF 만 투자 국가로 가릅니다 — 예적금 · 현금 · 채권 · 금은 빼고, 혼합형 펀드는 주식 몫만 셉니다. 목표 비중과 자산 진단의 국가 배분은 투자자산 전체 기준이라 여기서는 실제 비중만 봅니다."
         }
         guard dimension == .region, isFamilyScope else { return dimension.footnote }
         // 미국 목표는 여기가 원본이다 (A4). 진단의 "국가 배분" 이 이 값을 읽는다.

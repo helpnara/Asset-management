@@ -141,3 +141,160 @@ struct NameClassifierTests {
         #expect(many?.action.contains("줄 7") == false)
     }
 }
+
+/// 투자 국가 (273번) — 상장은 한국이어도 돈이 걸린 나라.
+@Suite("NameClassifier — 투자 국가")
+struct InvestmentCountryTests {
+
+    @Test("국내 상장 미국 지수 ETF 는 상장 한국 · 투자 미국")
+    func koreanListedUSIndex() {
+        let hint = NameClassifier.hint(forHolding: "TIGER 미국S&P500")
+        #expect(hint?.countryCode == "KR")
+        #expect(hint?.investmentCountryCode == "US")
+        #expect(NameClassifier.hint(forHolding: "KODEX 미국나스닥100")?.investmentCountryCode == "US")
+        #expect(NameClassifier.hint(forHolding: "VOO")?.investmentCountryCode == "US")
+    }
+
+    @Test("여러 나라 · 한국 밖은 기타, 국내 지수는 한국")
+    func globalAndKorea() {
+        #expect(NameClassifier.hint(forHolding: "ACE 글로벌반도체")?.investmentCountryCode == "XX")
+        #expect(NameClassifier.hint(forHolding: "KODEX 코스피")?.investmentCountryCode == "KR")
+    }
+
+    @Test("회사 이름의 낱말은 나라가 아니다 — 신세계 · 다우기술")
+    func companyNames() {
+        #expect(NameClassifier.hint(forHolding: "신세계") == nil)
+        #expect(NameClassifier.hint(forHolding: "다우기술") == nil)
+    }
+
+    @Test("금 · 현금성은 나라를 묻지 않는다")
+    func nationless() {
+        #expect(NameClassifier.hint(forHolding: "KODEX 미국 골드")?.investmentCountryCode == nil)
+        #expect(NameClassifier.hint(forHolding: "GLD")?.investmentCountryCode == nil)
+    }
+
+    @Test("투자 국가가 한국으로 적힌 미국 지수 ETF — 투자 국가만 짚는다")
+    func mismatch() {
+        let input = NameClassifier.Input(accountName: "연금저축", accountKind: .pensionSavings,
+                                         holdingName: "TIGER 미국S&P500", assetClass: .equity,
+                                         instrumentType: .etf, countryCode: "KR", investmentCountryCode: "KR")
+        let found = NameClassifier.mismatches(input)
+        #expect(found == [NameClassifier.Mismatch(field: .investmentCountry, current: "한국", suggested: "미국")])
+        #expect(NameClassifier.line(member: "", account: "연금저축", holding: "TIGER 미국S&P500", found)
+                == "연금저축 · TIGER 미국S&P500 — 투자 국가 한국 → 미국")
+        var fixed = input
+        fixed.investmentCountryCode = "US"
+        #expect(NameClassifier.mismatches(fixed).isEmpty)
+    }
+}
+
+/// `유지` 한 곳 (274번) — 줄에서는 빠지고 수만 밝힌다.
+@Suite("분류 점검 — 유지한 곳")
+struct KeptClassificationTests {
+    private func run(_ issues: [String], kept: Int) -> Diagnosis? {
+        var input = DiagnosticsInput(
+            netWorth: .zero(.krw), investable: .zero(.krw), illiquid: .zero(.krw), byCountry: [:],
+            monthlySpending: .zero(.krw), withdrawalRate: Ratio(basisPoints: 400), monthlyIncome: .zero(.krw),
+            monthlyContribution: .zero(.krw), savingsFloor: Ratio(basisPoints: 2_000),
+            annualReturn: Ratio(basisPoints: 500), illiquidCap: Ratio(basisPoints: 5_000),
+            usTarget: Ratio(basisPoints: 5_000), mixTolerance: Ratio(basisPoints: 500),
+            yearsToRetirement: 20, currentYear: 2026)
+        input.enabledKinds = [.classification]
+        input.classificationIssues = issues
+        input.checkedHoldings = 5
+        input.keptClassifications = kept
+        return Diagnostics.run(input).diagnosis(.classification)
+    }
+
+    @Test("다 유지했으면 지킴 — 유지한 곳 수를 밝힌다")
+    func allKept() {
+        let d = run([], kept: 2)
+        #expect(d?.status == .pass)
+        #expect(d?.headline == "종목 5개 — 이름과 어긋난 분류가 없습니다 · 유지한 곳 2")
+    }
+
+    @Test("남은 곳이 있으면 주의 · 유지한 곳은 머리줄에만")
+    func someKept() {
+        let d = run(["줄 1"], kept: 1)
+        #expect(d?.status == .watch)
+        #expect(d?.headline == "1곳의 분류를 확인하세요 · 유지한 곳 1")
+        #expect(d?.action.contains("한 번에 고치기") == true)
+    }
+
+    @Test("유지한 곳이 없으면 머리줄은 그대로")
+    func noneKept() {
+        #expect(run([], kept: 0)?.headline == "종목 5개 — 이름과 어긋난 분류가 없습니다")
+    }
+}
+
+/// 붙여 쓴 이름 · 비슷한 말 (275번, 12-14 사용자: *"개인IRP 라고 쓰면 IRP 로 분류가 되어야 하는데 동작하지 않아"*).
+@Suite("NameClassifier — 붙여 쓴 이름")
+struct JoinedNameTests {
+    private func kind(_ name: String) -> AccountKind? { NameClassifier.accountKind(forAccount: name)?.0 }
+
+    @Test("한글에 붙인 영문 약어 — 개인IRP · 중개형ISA · 전각 ＩＲＰ")
+    func joinedAbbreviations() {
+        #expect(kind("개인IRP") == .irp)
+        #expect(kind("IRP계좌") == .irp)
+        #expect(kind("미래IRP(퇴직)") == .irp)
+        #expect(kind("ＩＲＰ") == .irp)
+        #expect(kind("중개형ISA") == .isa)
+        #expect(kind("ISA중개형") == .isa)
+        #expect(kind("DC형퇴직연금") == .retirementPension)
+    }
+
+    @Test("영문 단어 안의 글자는 약어가 아니다 — VISA · DIRPA")
+    func notInsideWords() {
+        #expect(kind("VISA카드") == nil)
+        #expect(kind("dirpa") == nil)
+    }
+
+    @Test("한글 풀이 이름 — 개인형퇴직연금 · 개인종합자산관리 · 연금저축보험 · 개인연금보험")
+    func koreanLongNames() {
+        #expect(kind("개인형퇴직연금") == .irp)
+        #expect(kind("개인종합자산관리계좌") == .isa)
+        #expect(kind("연금저축보험") == .pensionSavings)
+        #expect(kind("연금저축펀드") == .pensionSavings)
+        #expect(kind("개인연금보험") == .insurance)
+        #expect(kind("개인연금") == .pensionSavings)
+        #expect(kind("퇴직연금DB") == .retirementPension)
+    }
+
+    @Test("좁은 것이 먼저 — 전세자금대출은 대출, 주택청약은 예적금, 주택담보는 대출")
+    func narrowFirst() {
+        #expect(kind("전세자금대출") == .loan)
+        #expect(kind("주택청약종합저축") == .deposit)
+        #expect(kind("주택담보") == .loan)
+        #expect(kind("우리집아파트") == .realEstate)
+        #expect(kind("전세보증금") == .leaseDeposit)
+        #expect(kind("동생빌려준돈") == .receivable)
+        #expect(kind("파킹통장") == .deposit)
+        #expect(kind("삼성CMA") == .deposit)
+        #expect(kind("해외주식위탁") == .general)
+        #expect(kind("가족통장") == nil)
+        #expect(kind("일반적립") == nil)
+    }
+
+    @Test("약한 단서는 투자 계좌를 흔들지 않는다 — 해외주식 ISA · 정기예금 IRP")
+    func weakHints() {
+        #expect(NameClassifier.accountMismatch(name: "해외주식", kind: .isa) == nil)
+        #expect(NameClassifier.accountMismatch(name: "해외주식", kind: .deposit)?.suggested == "일반 위탁")
+        #expect(NameClassifier.accountMismatch(name: "정기예금", kind: .irp) == nil)
+        #expect(NameClassifier.accountMismatch(name: "개인IRP", kind: .general)?.suggested == "IRP")
+    }
+
+    @Test("붙여 쓴 종목 이름 — TIGER미국S&P500 · 미국VOO · 1Q · 금99.99 · 삼성CMA")
+    func joinedHoldings() {
+        let tiger = NameClassifier.hint(forHolding: "TIGER미국S&P500")
+        #expect(tiger?.instrumentType == .etf)
+        #expect(tiger?.countryCode == "KR")
+        #expect(tiger?.investmentCountryCode == "US")
+        #expect(NameClassifier.hint(forHolding: "미국VOO")?.countryCode == "US")
+        #expect(NameClassifier.hint(forHolding: "1Q미국나스닥100")?.countryCode == "KR")
+        #expect(NameClassifier.hint(forHolding: "금99.99")?.assetClass == .commodity)
+        #expect(NameClassifier.hint(forHolding: "금(1kg)")?.assetClass == .commodity)
+        #expect(NameClassifier.hint(forHolding: "금융지주") == nil)
+        #expect(NameClassifier.hint(forHolding: "삼성CMA")?.assetClass == .cash)
+        #expect(NameClassifier.hint(forHolding: "발행어음")?.assetClass == .deposit)
+    }
+}

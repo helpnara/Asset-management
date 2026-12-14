@@ -205,6 +205,14 @@ extension Holding {
             && listingCountryCode == "KR"
     }
 
+    /// **투자 국가** (273번) — 돈이 실제로 걸린 나라. 빈 칸이면 상장 국가와 같다.
+    /// `TIGER 미국S&P500` 은 상장 한국 · 투자 미국. 지역 비중 · 국가 배분이 이것을 읽고, PFIC 는 상장 국가를 읽는다.
+    var investmentCountry: String {
+        get { investmentCountryCode.isEmpty ? listingCountryCode : investmentCountryCode }
+        // 상장 국가와 같으면 비워 둔다 — 상장 국가를 나중에 고쳐도 따라가게.
+        set { investmentCountryCode = newValue == listingCountryCode ? "" : newValue }
+    }
+
     /// 계산 계층으로 넘길 납작한 값 타입 (ADR-0002).
     func position() -> Position? {
         guard let account, let owner = account.owner else { return nil }
@@ -212,7 +220,8 @@ extension Holding {
             memberID: owner.id,
             accountID: account.id,
             assetClass: assetClass,
-            countryCode: listingCountryCode,
+            // 국가 비중 · 국가 배분은 투자 국가로 (273번).
+            countryCode: investmentCountry,
             value: value,
             isLiability: account.kind.isLiability,
             countsAsInvestable: account.kind.countsAsInvestable,
