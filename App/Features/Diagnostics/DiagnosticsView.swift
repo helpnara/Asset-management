@@ -25,6 +25,9 @@ struct DiagnosticsView: View {
     @Fetched private var sessions: [ReviewSession]
 
     @State private var isEditingCriteria = false
+    /// 분류 한 번에 고치기 (274번).
+    @State private var isReviewingClassification = false
+    @Environment(\.canEdit) private var canEdit
     /// **마지막으로 끝난 궤적** (157번). 예전에는 `content(plan)` 이 화면을
     /// 그릴 때마다 30년치를 주 스레드에서 다시 굴렸다 — 기준을 한 칸 고칠
     /// 때마다 화면이 굳던 것이 이 때문이다.
@@ -52,6 +55,9 @@ struct DiagnosticsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $isEditingCriteria) {
             if let plan = Plan.primary(plans) { DiagnosticsCriteriaView(plan: plan) }
+        }
+        .sheet(isPresented: $isReviewingClassification) {
+            ClassificationReviewView()
         }
     }
 
@@ -210,6 +216,18 @@ struct DiagnosticsView: View {
                             .buttonStyle(.plain)
                     }
                 }
+            }
+
+            // **분류 한 번에 고치기** (274번) — 곳마다 종목 편집을 열지 않게. 고칠 수 있는 기기에서만.
+            if diagnosis.kind == .classification, diagnosis.status == .watch, canEdit {
+                Button {
+                    isReviewingClassification = true
+                } label: {
+                    Label("한 번에 고치기", systemImage: "checklist")
+                        .font(.scaled(12.5, weight: .semibold))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.brand)
             }
 
             // 이유는 접어 둔다. 매주 볼 화면에 매번 펼쳐 두면 읽히지 않는다.

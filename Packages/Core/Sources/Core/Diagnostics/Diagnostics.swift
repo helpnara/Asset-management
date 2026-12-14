@@ -206,6 +206,8 @@ public struct DiagnosticsInput: Sendable {
     public var classificationIssues: [String] = []
     /// 살펴본 종목 수. 0 이면 판단하지 않는다.
     public var checkedHoldings: Int = 0
+    /// 사람이 `유지` 로 둔 곳 (274번) — 줄에서는 빠지고 수만 밝힌다.
+    public var keptClassifications: Int = 0
 
     /// 켜 둔 규칙 (docs/08-feedback.md 47번). 비어 있으면 **전부** 본다.
     ///
@@ -603,9 +605,10 @@ public enum Diagnostics {
                              progress: nil)
         }
         let issues = input.classificationIssues
+        let keptNote = input.keptClassifications > 0 ? " · 유지한 곳 \(input.keptClassifications)" : ""
         guard !issues.isEmpty else {
             return Diagnosis(kind: .classification, status: .pass,
-                             headline: "종목 \(input.checkedHoldings)개 — 이름과 어긋난 분류가 없습니다",
+                             headline: "종목 \(input.checkedHoldings)개 — 이름과 어긋난 분류가 없습니다\(keptNote)",
                              action: "새 종목을 적을 때 이름에 단서가 있으면 자산군 · 상품 종류 · 국가를 미리 채워 둡니다.",
                              progress: nil)
         }
@@ -616,9 +619,9 @@ public enum Diagnostics {
         return Diagnosis(
             kind: .classification,
             status: .watch,
-            headline: "\(issues.count)곳의 분류를 확인하세요",
+            headline: "\(issues.count)곳의 분류를 확인하세요\(keptNote)",
             action: lines.joined(separator: "\n")
-                + "\n고치는 곳: 자산 탭 → 종목 편집 → 분류 · 계좌 종류는 계좌의 ⋯ → 계좌 편집 → 종류. 일부러 그렇게 적었으면 그대로 두세요 — 거슬리면 진단 기준에서 이 규칙을 끌 수 있습니다.",
+                + "\n아래 '한 번에 고치기' 에서 곳마다 바꾸기 · 유지를 골라 한 번에 고칩니다. 하나씩 고치려면 자산 탭 → 종목 편집 → 분류 · 계좌 종류는 계좌의 ⋯ → 계좌 편집 → 종류.",
             progress: nil
         )
     }

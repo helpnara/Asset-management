@@ -656,6 +656,7 @@ extension Plan {
         let check = ClassificationCheck.issues(members)
         input.classificationIssues = check.lines
         input.checkedHoldings = check.checked
+        input.keptClassifications = check.kept
         return input
     }
 

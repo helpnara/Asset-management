@@ -187,3 +187,42 @@ struct InvestmentCountryTests {
         #expect(NameClassifier.mismatches(fixed).isEmpty)
     }
 }
+
+/// `유지` 한 곳 (274번) — 줄에서는 빠지고 수만 밝힌다.
+@Suite("분류 점검 — 유지한 곳")
+struct KeptClassificationTests {
+    private func run(_ issues: [String], kept: Int) -> Diagnosis? {
+        var input = DiagnosticsInput(
+            netWorth: .zero(.krw), investable: .zero(.krw), illiquid: .zero(.krw), byCountry: [:],
+            monthlySpending: .zero(.krw), withdrawalRate: Ratio(basisPoints: 400), monthlyIncome: .zero(.krw),
+            monthlyContribution: .zero(.krw), savingsFloor: Ratio(basisPoints: 2_000),
+            annualReturn: Ratio(basisPoints: 500), illiquidCap: Ratio(basisPoints: 5_000),
+            usTarget: Ratio(basisPoints: 5_000), mixTolerance: Ratio(basisPoints: 500),
+            yearsToRetirement: 20, currentYear: 2026)
+        input.enabledKinds = [.classification]
+        input.classificationIssues = issues
+        input.checkedHoldings = 5
+        input.keptClassifications = kept
+        return Diagnostics.run(input).diagnosis(.classification)
+    }
+
+    @Test("다 유지했으면 지킴 — 유지한 곳 수를 밝힌다")
+    func allKept() {
+        let d = run([], kept: 2)
+        #expect(d?.status == .pass)
+        #expect(d?.headline == "종목 5개 — 이름과 어긋난 분류가 없습니다 · 유지한 곳 2")
+    }
+
+    @Test("남은 곳이 있으면 주의 · 유지한 곳은 머리줄에만")
+    func someKept() {
+        let d = run(["줄 1"], kept: 1)
+        #expect(d?.status == .watch)
+        #expect(d?.headline == "1곳의 분류를 확인하세요 · 유지한 곳 1")
+        #expect(d?.action.contains("한 번에 고치기") == true)
+    }
+
+    @Test("유지한 곳이 없으면 머리줄은 그대로")
+    func noneKept() {
+        #expect(run([], kept: 0)?.headline == "종목 5개 — 이름과 어긋난 분류가 없습니다")
+    }
+}
