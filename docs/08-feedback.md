@@ -10044,7 +10044,7 @@ CloudKit: CI 초록이면 `CloudKit 스키마 → apply`(Development) → **사�
 
 모델 그대로 · 1.0.37 (아직 제출 전).
 
-**빌드.** CI 통과 → **TestFlight 빌드 197 (1.0.37, 276 · 277)** 12-15 올라감. 만료 2027-03-15.
+**빌드.** CI 통과 → **TestFlight 197 실패 — 아카이브에서 `maximum number of certificates`** (12-05 빌드 174 와 같은 원인: CI 러너가 빌드마다 Apple Development 인증서를 새로 받아 한도가 찼다). 사용자가 developer.apple.com → Certificates 에서 오래된 Apple Development 인증서를 지운 뒤 다시 돌린다. 아래 체크리스트는 다음 빌드(198 예정)에 쓴다.
 
 | # | 어디서 · 조건 | 볼 것 |
 |---|---|---|
