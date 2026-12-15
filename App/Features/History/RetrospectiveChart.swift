@@ -6,9 +6,12 @@ import SwiftUI
 /// *"회고가 가장 좋은 것 같아. 순자산궤적은 조금 역할이 다르니깐"*).
 ///
 /// 봉 대신 막대다 — 순자산은 넣은 돈 · 꺼내 쓴 돈 · 시장이 함께 움직여서 봉의 오르내림만으로는 까닭을 모른다.
-/// - **연간**: 달마다 증감을 `넣은 돈` · `자란 돈` 으로 나눠 쌓은 막대 열두 개(월봉 열두 개를 보는 셈).
-///   막대를 누르면 그 달의 증감 · 넣은 · 자란 · 월말 순자산 · 최저 ~ 최고.
-/// - **월간**: 그달의 주별 순자산 선(그달의 봉 하나를 펼쳐 본 셈)과 최저 ~ 최고.
+/// - **연간**: 달마다 증감을 `넣은 돈` · `자란 돈`(줄었으면 `줄어든 돈`) 으로 나눠 쌓은 막대.
+///   누른 달이 진하게 남고 아래 줄이 그 달을 말한다(누르기 전에는 마지막 달).
+/// - **월간**: 그달의 주별 순자산 선. 누른 주가 남고 그 주의 값 · 지난주 대비.
+///
+/// **277번 (12-15 사용자: *"그래프마다 단위 표기법 수정 필요 · 막대 하나를 누르고 있어야 값이 고정되는데"*)** —
+/// 축은 궤적 차트와 같은 한국어 단위(`5,310만` · `3.0억`), 달은 `10월`, 주는 `12.05`. 고른 것은 손을 떼도 남는다.
 /// 계산은 `PeriodBars`(Core) — 넣은 돈은 회고 카드와 같은 어림이다. 금액 가리기가 켜지면 축과 값을 가린다.
 struct RetrospectiveChart: View {
     let period: Retrospective.Period
@@ -17,7 +20,14 @@ struct RetrospectiveChart: View {
     let lumps: [DatedAmount]
 
     @AppStorage(AmountPrivacy.key) private var hideAmounts = false
-    @State private var selected: Date?
+    /// 누르는 동안의 위치 — Charts 가 손을 떼면 지운다.
+    @State private var hover: Date?
+    /// **손을 떼도 남는 고른 시점** (277번). 누른 순간 `hover` 에서 옮겨 담는다.
+    @State private var pinned: Date?
+
+    private static let contributedKey = "넣은 돈"
+    private static let grownKey = "자란 돈"
+    private static let shrunkKey = "줄어든 돈"
 
     private var bars: [MonthBar] {
         PeriodBars.months(from: period.start, to: period.end, points: points,
@@ -41,6 +51,28 @@ struct RetrospectiveChart: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .background(Color.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .onChange(of: hover) { _, value in
+            if let value { pinned = value }
+        }
+        // 기간을 넘기면 고른 것을 지운다 — 다른 해의 같은 달을 가리키지 않게.
+        .onChange(of: period) { _, _ in pinned = nil }
+    }
+
+    // MARK: - 축
+
+    /// 금액 눈금 — 궤적 차트와 같은 한 단위 축약(`5,310만` · `3.0억`). 가리기가 켜지면 눈금 글자를 비운다. 글씨는 11pt(원칙: 그 아래는 안 쓴다).
+    private func amountAxis(sign: KoreanAmountFormatter.SignStyle) -> some AxisContent {
+        AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
+            AxisGridLine().foregroundStyle(Color.rule)
+            AxisValueLabel {
+                if let raw = value.as(Double.self), !hideAmounts {
+                    // Charts 가 건네는 값이라 터무니없이 클 수 있다 — 자르고 쓴다 (159번).
+                    Text(Won.compact(Money(minorUnits: SafeMath.clampedInt(raw), currency: .krw), sign: sign))
+                        .font(.figure(11))
+                        .foregroundStyle(Color.faint)
+                }
+            }
+        }
     }
 
     // MARK: - 연간
@@ -48,48 +80,67 @@ struct RetrospectiveChart: View {
     @ViewBuilder private var yearChart: some View {
         let bars = self.bars
         if bars.contains(where: { $0.attribution != nil }) {
+            let focus = focused(bars)
             Chart {
                 ForEach(bars) { bar in
                     if let split = bar.attribution {
+                        let isFocus = bar.monthStart == focus?.monthStart
                         BarMark(x: .value("달", bar.monthStart, unit: .month),
                                 y: .value("금액", Double(split.contributed.minorUnits)))
-                            .foregroundStyle(by: .value("몫", "넣은 돈"))
+                            .foregroundStyle(by: .value("몫", Self.contributedKey))
+                            .opacity(isFocus ? 1 : 0.45)
                         BarMark(x: .value("달", bar.monthStart, unit: .month),
                                 y: .value("금액", Double(split.gained.minorUnits)))
-                            .foregroundStyle(by: .value("몫", "자란 돈"))
+                            .foregroundStyle(by: .value("몫", split.gained.minorUnits >= 0 ? Self.grownKey : Self.shrunkKey))
+                            .opacity(isFocus ? 1 : 0.45)
                     }
                 }
                 RuleMark(y: .value("0", 0))
-                    .foregroundStyle(Color.faint.opacity(0.6))
-                    .lineStyle(StrokeStyle(lineWidth: 0.5))
+                    .foregroundStyle(Color.faint)
+                    .lineStyle(StrokeStyle(lineWidth: 0.6))
             }
-            .chartForegroundStyleScale(["넣은 돈": Color.brand.opacity(0.45), "자란 돈": Color.gain])
-            .chartLegend(position: .bottom, alignment: .leading)
+            .chartForegroundStyleScale([
+                Self.contributedKey: Color.brand.opacity(0.5),
+                Self.grownKey: Color.gain,
+                Self.shrunkKey: Color.loss,
+            ])
+            .chartLegend(position: .bottom, alignment: .leading, spacing: 8)
+            .chartXScale(domain: period.start...period.end)
             .chartXAxis {
                 AxisMarks(values: .stride(by: .month)) { value in
-                    AxisValueLabel(format: .dateTime.month(.defaultDigits), centered: true)
+                    AxisValueLabel(centered: true) {
+                        if let date = value.as(Date.self) {
+                            Text(verbatim: "\(Calendar.app.component(.month, from: date))월")
+                                .font(.figure(11))
+                                .foregroundStyle(Color.faint)
+                        }
+                    }
                 }
             }
-            .chartYAxis(hideAmounts ? .hidden : .automatic)
-            .chartXSelection(value: $selected)
-            .frame(height: 180)
+            .chartYAxis { amountAxis(sign: .negativeOnly) }
+            .chartXSelection(value: $hover)
+            .frame(height: 190)
 
-            if let bar = focused(bars) {
-                monthDetail(bar)
+            if let focus {
+                monthDetail(focus)
             }
+            Text("막대를 누르면 그 달을 봅니다.")
+                .font(.scaled(11))
+                .foregroundStyle(Color.faint)
         } else {
             empty("두 달 이상 기록이 쌓이면 달마다 넣은 돈 · 자란 돈이 막대로 보입니다.")
         }
     }
 
-    /// 누른 달, 없으면 마지막 달.
+    /// 고른 달, 없으면 증감을 나눈 마지막 달.
     private func focused(_ bars: [MonthBar]) -> MonthBar? {
         let calendar = Calendar.app
-        if let selected,
-           let bar = bars.first(where: { calendar.isDate($0.monthStart, equalTo: selected, toGranularity: .month) }) {
+        if let pinned,
+           let bar = bars.first(where: { $0.attribution != nil
+               && calendar.isDate($0.monthStart, equalTo: pinned, toGranularity: .month) }) {
             return bar
         }
-        return bars.last
+        return bars.last { $0.attribution != nil }
     }
 
     private func monthDetail(_ bar: MonthBar) -> some View {
@@ -113,6 +164,7 @@ struct RetrospectiveChart: View {
             Text("월말 \(Won.abbreviated(bar.endValue, suffix: "원")) · 그달 \(Won.abbreviated(bar.low, suffix: "원")) ~ \(Won.abbreviated(bar.high, suffix: "원")) · 점검 \(bar.weeks)주")
                 .font(.figure(11.5))
                 .foregroundStyle(Color.muted)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -126,26 +178,47 @@ struct RetrospectiveChart: View {
             let highMinor = weekly.map(\.value.minorUnits).max() ?? 0
             let low = Double(lowMinor)
             let high = Double(highMinor)
-            let pad = max((high - low) * 0.15, abs(high) * 0.002, 1)
+            let pad = max((high - low) * 0.2, abs(high) * 0.002, 1)
+            let focus = focusedWeek(weekly)
             Chart {
                 ForEach(weekly, id: \.date) { point in
+                    AreaMark(x: .value("주", point.date),
+                             yStart: .value("바닥", low - pad),
+                             yEnd: .value("순자산", Double(point.value.minorUnits)))
+                        .foregroundStyle(Color.brand.opacity(0.08))
                     LineMark(x: .value("주", point.date), y: .value("순자산", Double(point.value.minorUnits)))
                         .foregroundStyle(Color.brand)
+                        .lineStyle(StrokeStyle(lineWidth: 2))
                     PointMark(x: .value("주", point.date), y: .value("순자산", Double(point.value.minorUnits)))
-                        .foregroundStyle(Color.brand)
-                        .symbolSize(28)
+                        .foregroundStyle(point.date == focus?.date ? Color.brand : Color.brand.opacity(0.5))
+                        .symbolSize(point.date == focus?.date ? 70 : 26)
+                }
+                if let focus {
+                    RuleMark(x: .value("고른 주", focus.date))
+                        .foregroundStyle(Color.faint.opacity(0.5))
+                        .lineStyle(StrokeStyle(lineWidth: 0.6, dash: [3, 3]))
                 }
             }
             // 그달의 흔들림이 보이게 축을 0 에서 띄운다 — 0 부터 그리면 선이 납작해진다.
             .chartYScale(domain: (low - pad)...(high + pad))
             .chartXAxis {
-                AxisMarks(values: weekly.map(\.date)) { _ in
-                    AxisValueLabel(format: .dateTime.month(.defaultDigits).day())
+                AxisMarks(values: weekly.map(\.date)) { value in
+                    AxisValueLabel {
+                        if let date = value.as(Date.self) {
+                            Text(verbatim: DateText.short(date))
+                                .font(.figure(11))
+                                .foregroundStyle(Color.faint)
+                        }
+                    }
                 }
             }
-            .chartYAxis(hideAmounts ? .hidden : .automatic)
-            .frame(height: 150)
+            .chartYAxis { amountAxis(sign: .negativeOnly) }
+            .chartXSelection(value: $hover)
+            .frame(height: 160)
 
+            if let focus {
+                weekDetail(focus, in: weekly)
+            }
             let first = weekly.first!.value
             let last = weekly.last!.value
             Text("그달 \(Won.abbreviated(Money(minorUnits: lowMinor, currency: .krw), suffix: "원")) ~ \(Won.abbreviated(Money(minorUnits: highMinor, currency: .krw), suffix: "원")) · 첫 주 → 마지막 주 \(Won.abbreviated(last - first, suffix: "원", sign: .always))")
@@ -154,6 +227,31 @@ struct RetrospectiveChart: View {
                 .fixedSize(horizontal: false, vertical: true)
         } else {
             empty("이달 점검이 두 주 이상 쌓이면 주마다 선으로 보입니다.")
+        }
+    }
+
+    /// 고른 주(가장 가까운 점), 없으면 마지막 주.
+    private func focusedWeek(_ weekly: [WeeklyValue]) -> WeeklyValue? {
+        guard let pinned else { return weekly.last }
+        return weekly.min { abs($0.date.timeIntervalSince(pinned)) < abs($1.date.timeIntervalSince(pinned)) }
+    }
+
+    private func weekDetail(_ point: WeeklyValue, in weekly: [WeeklyValue]) -> some View {
+        let previous = points.filter { $0.date < point.date }.max { $0.date < $1.date }
+        return HStack(alignment: .firstTextBaseline) {
+            Text(DateText.short(point.date))
+                .font(.scaled(12.5, weight: .semibold))
+                .foregroundStyle(Color.ink)
+            Text(Won.abbreviated(point.value, suffix: "원"))
+                .font(.figure(12.5))
+                .foregroundStyle(Color.bodyText)
+            Spacer()
+            if let previous {
+                let change = point.value - previous.value
+                Text("지난주보다 \(Won.abbreviated(change, suffix: "원", sign: .always))")
+                    .font(.figure(11.5))
+                    .foregroundStyle(change.minorUnits >= 0 ? Color.gain : Color.loss)
+            }
         }
     }
 
