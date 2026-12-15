@@ -63,6 +63,11 @@ struct RetrospectiveView: View {
                         yearOffset = lastMonth.start < thisYear.start ? -1 : 0
                     }
                 RetrospectiveCard(summary: current)
+                // 달마다 · 주마다 그림 (276번) — 월봉 · 연봉 대신 넣은 돈 · 자란 돈 막대.
+                RetrospectiveChart(period: period, points: weeklyValues,
+                                   monthlyContribution: Plan.primary(plans)?.effectiveMonthlyContribution(members: members)
+                                       ?? .zero(.krw),
+                                   lumps: cashEvents.map { DatedAmount(date: $0.date, amount: $0.amount) })
                 // 숫자 아래 — 우리가 한 일 (256번 B). 진행 중인 기간에도 적을 수 있다.
                 RetroNoteCard(period: period)
 
@@ -89,6 +94,11 @@ struct RetrospectiveView: View {
         .readableWidth()
         .navigationTitle("회고")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// 주별 순자산 — 회고 그림의 재료 (276번). 관리 객체는 여기서 값으로 바꾼다.
+    private var weeklyValues: [WeeklyValue] {
+        snapshots.map { WeeklyValue(date: $0.weekAnchor, value: Money(minorUnits: $0.netWorthMinor, currency: .krw)) }
     }
 
     private var periodBar: some View {
