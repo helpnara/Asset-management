@@ -47,6 +47,8 @@ struct AssetsView: View {
     @State private var movingHolding: Holding?
     @State private var movingAccount: Account?
     @State private var targetingAccount: Account?
+    /// 이번 달 적립 자세히 (278번).
+    @State private var contributionMember: Member?
     @State private var isOrderingMembers = false
     /// **순서를 바꾸는 중** (179번). `편집` 버튼이 켜고 끈다. `EditButton` 을
     /// 쓰지 않는 것은, 그것이 읽는 `editMode` 를 이 화면 **안쪽의**
@@ -258,6 +260,9 @@ struct AssetsView: View {
             .onChange(of: isReordering) { _, on in
                 if !on { reorderDrafts.removeAll() }
             }
+            .sheet(item: $contributionMember) { member in
+                ContributionPlanView(member: member)
+            }
             .sheet(item: $editingMember, onDismiss: { newIDs.removeAll() }) {
                 MemberEditView(member: $0, isNew: !$0.isGone && newIDs.contains($0.id)).saveFailureBand()
             }
@@ -339,6 +344,26 @@ struct AssetsView: View {
             ForEach(members) { member in
                 Section {
                     if isExpanded(member) || isNarrowing {
+                        // **이번 달 적립 한 줄** (278번) — 이 사람 몫을 적립중 종목에 어떻게 나누면 되는지. 누르면 자세히.
+                        if !isNarrowing, let summary = member.contributionSummary(plan: Plan.primary(plans), members: members) {
+                            Button {
+                                contributionMember = member
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Text(summary)
+                                        .font(.figure(12))
+                                        .foregroundStyle(Color.muted)
+                                        .lineLimit(1)
+                                        .truncationMode(.tail)
+                                    Spacer(minLength: 4)
+                                    Image(systemName: "chevron.right")
+                                        .font(.scaled(11))
+                                        .foregroundStyle(Color.faint)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("이번 달 적립을 종목별로 봅니다")
+                        }
                         ForEach(member.sortedAccounts.filter { !isNarrowing || !visibleHoldings($0).isEmpty }) { account in
                             accountRows(account)
                         }

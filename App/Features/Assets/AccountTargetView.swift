@@ -91,7 +91,7 @@ struct AccountTargetView: View {
                 } header: {
                     Text("이번 달 적립을 이렇게 나누면").textCase(nil)
                 } footer: {
-                    Text("파는 이야기는 하지 않습니다. 매도는 세금과 수수료가 들고, 무엇을 팔지는 앱이 판단할 일이 아닙니다. 넣는 돈으로 맞춰 가면 목표에 가장 가까워집니다.")
+                    Text(splitBasis + "파는 이야기는 하지 않습니다. 매도는 세금과 수수료가 들고, 무엇을 팔지는 앱이 판단할 일이 아닙니다. 넣는 돈으로 맞춰 가면 목표에 가장 가까워집니다.")
                 }
             }
         }
@@ -108,23 +108,6 @@ struct AccountTargetView: View {
         }
     }
 
-    /// 이 사람 몫의 월 적립.
-    ///
-    /// 구성원별로 나눠 적지 않았으면 (그게 기본값이다) `Member` 쪽이 0이라
-    /// 제안이 **영영 안 뜬다.** 그때는 계획의 총 적립을 가족 자산 비중으로
-    /// 나눠 이 사람 몫을 어림한다.
-    ///
-    /// **구성원 궤적 · 1페이지와 같은 함수다** (`Plan.memberMonthlyContributionMinor`,
-    /// docs/08-feedback.md 51번). 여기만 따로 셈하던 때는 부채를 빼지 않은
-    /// 자산으로 비중을 내서 두 화면의 "이 사람 몫" 이 달랐다.
-    private func ownerMonthlyContribution(_ owner: Member) -> Int {
-        guard let plan = Plan.primary(plans) else {
-            return owner.monthlyContributionMinor + owner.employerMatchMinor
-        }
-        let family = Money(minorUnits: members.reduce(0) { $0 + $1.netTotalMinor }, currency: .krw)
-        return plan.memberMonthlyContributionMinor(owner, familyTotal: family)
-    }
-
     /// 합계는 늘 보인다. 100%가 아니면 눈에 띄게 적되 막지는 않는다.
     private var targetSum: some View {
         let sum = account.targetSumBP
@@ -134,26 +117,26 @@ struct AccountTargetView: View {
             .foregroundStyle(isHundred ? Color.gain : Color.loss)
     }
 
-    /// **팔지 않고 적립으로 맞춘다.** 이 계좌에 넣을 돈을 종목별로 얼마씩 나누면
-    /// 목표에 가장 가까워지는지 계산한다.
+    /// **팔지 않고 적립으로 맞춘다** — 이 계좌 몫과 종목별 금액.
     ///
-    /// 이 계좌 몫의 적립액은 따로 적는 곳이 없으므로, 주인의 월 적립(본인 +
-    /// 회사 매칭)을 **이 계좌가 그 사람 자산에서 차지하는 비중만큼** 잡는다.
-    /// 어림이지만 "어느 쪽에 더 넣어야 하나" 라는 질문에는 충분하다.
+    /// 구성원 아래 한 줄 · 자세히 보기와 **같은 계산**이다(`Member.contributionPlan`, 278번). 예전에는 주인의 월 적립을
+    /// 그 사람 **자산 전체**(보증금 · 청약 · 동결 종목까지)에서 이 계좌가 차지하는 몫으로 나눠, 월 50만원인데 1만원이 나왔다.
+    /// 이제 `적립중` 종목만 모은다. 목표 손잡이를 돌리면 손을 멈춘 뒤(저장된 뒤) 다시 센다.
+    private var accountPlan: ContributionPlanner.AccountPlan? {
+        guard let owner = account.owner else { return nil }
+        return owner.contributionPlan(plan: Plan.primary(plans), members: members).accounts
+            .first { $0.id == account.id }
+    }
+
     private var splitSuggestion: [(label: String, amount: Money)] {
-        guard let owner = account.owner else { return [] }
-        let ownerTotal = owner.assetTotalMinor
-        let monthly = ownerMonthlyContribution(owner)
-        guard monthly > 0, ownerTotal > 0, account.totalMinor > 0 else { return [] }
-        // 정수로 계산한다 — 원 단위라 나눗셈 한 번의 버림은 1원이고, 어차피
-        // 어림잡는 값이다. **금액 × 금액이라 중간값이 쉽게 넘친다** (159번) —
-        // 월 적립과 계좌 자산을 그냥 곱하면 10²⁰ 도 나온다.
-        let forThisAccount = SafeMath.share(monthly, times: account.totalMinor, over: ownerTotal)
-        guard forThisAccount > 0 else { return [] }
-        return Allocation.contributionSplit(
-            slices,
-            contribution: Money(minorUnits: forThisAccount, currency: .krw)
-        )
+        accountPlan?.lines.map { ($0.label, $0.amount) } ?? []
+    }
+
+    /// 근거 한 줄 — 누구의 월 적립 얼마 가운데 이 계좌 몫이 얼마인지.
+    private var splitBasis: String {
+        guard let owner = account.owner, let plan = accountPlan else { return "" }
+        let monthly = Money(minorUnits: owner.monthlyContributionMinor(plan: Plan.primary(plans), members: members), currency: .krw)
+        return "\(owner.name.isEmpty ? "이 사람" : owner.name) 월 적립 \(Won.abbreviated(monthly, suffix: "원")) 가운데 이 계좌 몫 \(Won.abbreviated(plan.amount, suffix: "원")) — 상태가 적립중인 종목의 금액 비율로 나눴습니다. 동결 종목에는 넣지 않습니다. "
     }
 }
 

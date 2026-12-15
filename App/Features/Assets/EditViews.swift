@@ -837,14 +837,18 @@ struct HoldingEditView: View {
                 }
 
                 Section {
+                    // **고르는 것은 둘** (278번) — 적립중 · 동결. 예전 값(신규 · 정리 완료)이 저장돼 있으면 그 종목에서만 남긴다.
                     Picker("상태", selection: $holding.status) {
-                        ForEach(HoldingStatus.allCases) { Text($0.label).tag($0) }
+                        ForEach(HoldingStatus.choices.contains(holding.status)
+                                ? HoldingStatus.choices : HoldingStatus.choices + [holding.status]) {
+                            Text($0.label).tag($0)
+                        }
                     }
                     Picker("입력 주기", selection: $holding.cadence) {
                         ForEach(EntryCadence.allCases) { Text($0.label).tag($0) }
                     }
                 } footer: {
-                    Text(cadenceFooter)
+                    Text(holding.status.meaning + " " + cadenceFooter)
                 }
 
                 if holding.violatesPFIC {
