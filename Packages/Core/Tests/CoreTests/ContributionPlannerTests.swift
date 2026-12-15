@@ -120,7 +120,7 @@ struct ContributionTaxModeTests {
         #expect(result.accounts.map(\.name) == ["ISA", "IRP"])
         #expect(result.accounts.map(\.amount) == [won(300_000), won(200_000)])
         #expect(result.unallocated == won(0))
-        #expect(result.accounts.allSatisfy(\.isTaxAdvantaged))
+        #expect(result.accounts.map(\.isTaxAdvantaged) == [true, true])
     }
 
     @Test("세제혜택 먼저 — 다 채운 계좌는 빠지고, 남는 돈은 일반 계좌의 모자란 종목으로")
