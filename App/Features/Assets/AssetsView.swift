@@ -49,6 +49,8 @@ struct AssetsView: View {
     @State private var targetingAccount: Account?
     /// 이번 달 적립 자세히 (278번).
     @State private var contributionMember: Member?
+    /// 세제혜택 고려 (279번) — 자세히 화면에서 바꾸면 이 한 줄도 따라 바뀐다.
+    @AppStorage(ContributionMode.key) private var contributionTaxFirst = true
     @State private var isOrderingMembers = false
     /// **순서를 바꾸는 중** (179번). `편집` 버튼이 켜고 끈다. `EditButton` 을
     /// 쓰지 않는 것은, 그것이 읽는 `editMode` 를 이 화면 **안쪽의**
@@ -345,7 +347,7 @@ struct AssetsView: View {
                 Section {
                     if isExpanded(member) || isNarrowing {
                         // **이번 달 적립 한 줄** (278번) — 이 사람 몫을 적립중 종목에 어떻게 나누면 되는지. 누르면 자세히.
-                        if !isNarrowing, let summary = member.contributionSummary(plan: Plan.primary(plans), members: members) {
+                        if !isNarrowing, let summary = member.contributionSummary(plan: Plan.primary(plans), members: members, taxFirst: contributionTaxFirst) {
                             Button {
                                 contributionMember = member
                             } label: {

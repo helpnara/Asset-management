@@ -17,6 +17,8 @@ struct AccountTargetView: View {
     @Fetched(sort: \Member.sortIndex) private var members: [Member]
     /// 종목 목표를 스테퍼로 바꾸면 그 줄과 `목표 합` 이 바로 바뀌어야 한다 (72번).
     @Fetched private var holdings: [Holding]
+    /// 세제혜택 고려 (279번) — `이번 달 적립` 화면에서 고른 방식 그대로.
+    @AppStorage(ContributionMode.key) private var contributionTaxFirst = true
     @Environment(\.self) private var environment
     /// 관리자는 전부, `editor` 는 권한 받은 구성원의 계좌만 (FamilyRole.mayEdit(editorIDs:participantID:)).
     private var canEdit: Bool { environment.mayEdit(account.owner) }
@@ -124,7 +126,7 @@ struct AccountTargetView: View {
     /// 이제 `적립중` 종목만 모은다. 목표 손잡이를 돌리면 손을 멈춘 뒤(저장된 뒤) 다시 센다.
     private var accountPlan: ContributionPlanner.AccountPlan? {
         guard let owner = account.owner else { return nil }
-        return owner.contributionPlan(plan: Plan.primary(plans), members: members).accounts
+        return owner.contributionPlan(plan: Plan.primary(plans), members: members, taxFirst: contributionTaxFirst).accounts
             .first { $0.id == account.id }
     }
 
@@ -136,7 +138,7 @@ struct AccountTargetView: View {
     private var splitBasis: String {
         guard let owner = account.owner, let plan = accountPlan else { return "" }
         let monthly = Money(minorUnits: owner.monthlyContributionMinor(plan: Plan.primary(plans), members: members), currency: .krw)
-        return "\(owner.name.isEmpty ? "이 사람" : owner.name) 월 적립 \(Won.abbreviated(monthly, suffix: "원")) 가운데 이 계좌 몫 \(Won.abbreviated(plan.amount, suffix: "원")) — 상태가 적립중인 종목의 금액 비율로 나눴습니다. 동결 종목에는 넣지 않습니다. "
+        return "\(owner.name.isEmpty ? "이 사람" : owner.name) 월 적립 \(Won.abbreviated(monthly, suffix: "원")) 가운데 이 계좌 몫 \(Won.abbreviated(plan.amount, suffix: "원")) — 자산 탭 `이번 달 적립` 과 같은 계산입니다(\(contributionTaxFirst ? "세제혜택 계좌 먼저" : "모자란 종목 먼저")). 동결 종목에는 넣지 않습니다. "
     }
 }
 

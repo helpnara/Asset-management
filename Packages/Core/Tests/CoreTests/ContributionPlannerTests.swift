@@ -92,3 +92,123 @@ struct ContributionPlannerTests {
         #expect(HoldingStatus.choices == [.accumulating, .frozen])
     }
 }
+
+/// 세제혜택 고려 (279번). 기댓값은 손과 파이썬으로 따로 셌다 —
+/// 모자란 금액 300,000 · 100,000 에 500,000 을 나누면 375,000 · 125,000.
+@Suite("ContributionPlanner — 세제혜택 먼저 / 모자란 종목 먼저")
+struct ContributionTaxModeTests {
+    private func won(_ v: Int) -> Money { Money(minorUnits: v, currency: .krw) }
+    private func holding(_ label: String, _ amount: Int, _ target: Int?, active: Bool = true) -> ContributionPlanner.Holding {
+        .init(label: label, amount: won(amount), targetBP: target, isActive: active)
+    }
+    private func account(_ name: String, _ holdings: [ContributionPlanner.Holding],
+                         rank: Int? = nil, room: Int? = nil) -> ContributionPlanner.Account {
+        .init(id: UUID(), name: name, holdings: holdings, taxRank: rank, remainingLimit: room)
+    }
+    /// 일반 계좌 — A 가 120만 모자라다(전체 400만 · 목표 반반).
+    private var general: ContributionPlanner.Account {
+        account("위탁", [holding("A", 1_000_000, 5_000), holding("B", 3_000_000, 5_000)])
+    }
+
+    @Test("세제혜택 먼저 — 순서대로 남은 한도까지 채우고 넘긴다")
+    func taxFirstFillsInOrder() {
+        let result = ContributionPlanner.plan(monthly: won(500_000), accounts: [
+            general,
+            account("ISA", [holding("I", 1_000_000, 10_000)], rank: 1, room: 1_000_000),
+            account("IRP", [holding("P", 1_000_000, 10_000)], rank: 0, room: 200_000),
+        ], mode: .taxFirst)
+        #expect(result.accounts.map(\.name) == ["ISA", "IRP"])
+        #expect(result.accounts.map(\.amount) == [won(300_000), won(200_000)])
+        #expect(result.unallocated == won(0))
+        #expect(result.accounts.allSatisfy(\.isTaxAdvantaged))
+    }
+
+    @Test("세제혜택 먼저 — 다 채운 계좌는 빠지고, 남는 돈은 일반 계좌의 모자란 종목으로")
+    func taxFirstSkipsFilled() {
+        let result = ContributionPlanner.plan(monthly: won(500_000), accounts: [
+            account("IRP", [holding("P", 1_000_000, 10_000)], rank: 0, room: 0),
+            account("ISA", [holding("I", 1_000_000, 10_000)], rank: 1, room: 100_000),
+            general,
+        ], mode: .taxFirst)
+        #expect(result.filled == ["IRP"])
+        #expect(result.accounts.map(\.name) == ["ISA", "위탁"])
+        #expect(result.accounts.map(\.amount) == [won(100_000), won(400_000)])
+        #expect(result.accounts[1].lines == [ContributionPlanner.Line(label: "A", amount: won(400_000))])
+    }
+
+    @Test("세제혜택 먼저 — 받을 곳이 없으면 남는 돈으로 알린다")
+    func taxFirstLeftover() {
+        let result = ContributionPlanner.plan(monthly: won(500_000), accounts: [
+            account("ISA", [holding("I", 1_000_000, 10_000)], rank: 0, room: 100_000),
+        ], mode: .taxFirst)
+        #expect(result.accounts.map(\.amount) == [won(100_000)])
+        #expect(result.unallocated == won(400_000))
+    }
+
+    @Test("세제혜택 먼저 — 한도를 안 적은 계좌는 한도 없이 받는다 · 적립중 종목이 없으면 건너뛴다")
+    func taxFirstNoLimit() {
+        let result = ContributionPlanner.plan(monthly: won(500_000), accounts: [
+            account("IRP", [holding("P", 1_000_000, 10_000, active: false)], rank: 0, room: 9_000_000),
+            account("연금저축", [holding("S", 1_000_000, nil)], rank: 1),
+            general,
+        ], mode: .taxFirst)
+        #expect(result.accounts.map(\.name) == ["연금저축"])
+        #expect(result.accounts[0].amount == won(500_000))
+    }
+
+    @Test("모자란 종목 먼저 — 계좌 종류를 가리지 않고 모자란 금액 비율로")
+    func shortfallAcrossAccounts() {
+        let result = ContributionPlanner.plan(monthly: won(500_000), accounts: [
+            account("ISA", [holding("A", 700_000, 5_000), holding("B", 1_300_000, 5_000)], rank: 0, room: 5_000_000),
+            account("위탁", [holding("C", 400_000, 5_000), holding("D", 600_000, 5_000)]),
+        ], mode: .shortfall)
+        #expect(result.accounts.map(\.amount) == [won(375_000), won(125_000)])
+        #expect(result.accounts[0].lines == [ContributionPlanner.Line(label: "A", amount: won(375_000))])
+        #expect(result.accounts[1].lines == [ContributionPlanner.Line(label: "C", amount: won(125_000))])
+    }
+
+    @Test("모자란 종목 먼저 — 남은 한도는 넘기지 않고, 다 채운 계좌는 빠진다")
+    func shortfallRespectsLimit() {
+        let capped = ContributionPlanner.plan(monthly: won(500_000), accounts: [
+            account("ISA", [holding("A", 700_000, 5_000), holding("B", 1_300_000, 5_000)], rank: 0, room: 100_000),
+            account("위탁", [holding("C", 400_000, 5_000), holding("D", 600_000, 5_000)]),
+        ], mode: .shortfall)
+        #expect(capped.accounts.map(\.amount) == [won(100_000), won(400_000)])
+
+        let filled = ContributionPlanner.plan(monthly: won(500_000), accounts: [
+            account("ISA", [holding("A", 700_000, 5_000), holding("B", 1_300_000, 5_000)], rank: 0, room: 0),
+            account("위탁", [holding("C", 400_000, 5_000), holding("D", 600_000, 5_000)]),
+        ], mode: .shortfall)
+        #expect(filled.accounts.map(\.name) == ["위탁"])
+        #expect(filled.accounts[0].amount == won(500_000))
+        #expect(filled.filled == ["ISA"])
+    }
+
+    @Test("모자란 종목 먼저 — 목표가 없는 계좌는 모자란 곳이 있는 동안 받지 않는다")
+    func shortfallSkipsTargetless() {
+        let result = ContributionPlanner.plan(monthly: won(500_000), accounts: [
+            account("위탁", [holding("로봇주", 4_190_000, 5_000, active: false), holding("전자우", 740_000, 5_000)]),
+            account("금투자", [holding("금", 25_630_000, nil)]),
+        ], mode: .shortfall)
+        #expect(result.accounts.map(\.name) == ["위탁"])
+        #expect(result.accounts[0].lines == [ContributionPlanner.Line(label: "전자우", amount: won(500_000))])
+    }
+
+    @Test("모자란 종목 먼저 — 모자란 곳이 하나도 없으면 적립중 금액 비율로(278번과 같은 숫자)")
+    func shortfallFallsBack() {
+        let result = ContributionPlanner.plan(monthly: won(500_000), accounts: [
+            account("위탁", [holding("전자우", 740_000, nil)]),
+            account("금투자", [holding("금", 25_630_000, nil)]),
+        ], mode: .shortfall)
+        #expect(result.accounts.map(\.amount) == [won(14_031), won(485_969)])
+        #expect(result.unallocated == won(0))
+    }
+
+    @Test("월 적립이 0 이면 빈 결과")
+    func zeroMonthly() {
+        let result = ContributionPlanner.plan(monthly: won(0), accounts: [general], mode: .taxFirst)
+        #expect(result.accounts.isEmpty)
+        #expect(result.unallocated == won(0))
+    }
+}
+
