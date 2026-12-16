@@ -376,13 +376,14 @@ jobs:
           # 아니면 다시 찍는다.
           shoot() {
             local file="$1"; shift
-            local attempt pid size
+            local attempt pid size again settle
             # iPad 시뮬레이터는 느려서 7초 안에 안 그려질 때가 있다 (같은 118,630
             # 바이트짜리 빈 창이 세 번). 기다리는 시간과 횟수를 변수로 둔다.
             for attempt in $(seq 1 "${SHOOT_ATTEMPTS:-3}"); do
               xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
               pid=$(xcrun simctl launch "$UDID" "$BUNDLE" "$@" | awk '{print $NF}')
-              sleep "${SHOOT_WAIT:-7}"
+              # 처음 6초 — 아래 (4)가 2초 뒤에 한 장 더 찍어 견주므로, 남는 그림은 빨라야 8초 뒤 것이다.
+              sleep "${SHOOT_WAIT:-6}"
               # (1) 앱이 살아 있나. 시뮬레이터 앱은 호스트의 프로세스라 여기서 보인다.
               if ! kill -0 "$pid" 2>/dev/null; then
                 echo "  앱이 떠 있지 않습니다 (pid $pid). 다시 ($attempt/${SHOOT_ATTEMPTS:-3})"
@@ -393,6 +394,23 @@ jobs:
               # (2) 아직 안 그려진 화면은 단색이라 PNG 가 유난히 작다.
               #     제일 단순한 실제 화면(01-empty)도 15만 바이트가 넘는다.
               size=$(stat -f%z "screenshots/$file")
+              # (4) **아직 움직이는 화면은 2초 뒤에 다시 찍으면 크기가 다르다** (282번, CI 417 · 2026-12-16).
+              #     러너가 느린 날 첫 그림이 번지는 중에(02 · 06), 점검 창이 올라오기 전에(04), 시트가 뜨기 전에(32)
+              #     찍혔는데 전부 12만 바이트를 넘어 "찍음" 으로 지나갔다 — 덜 그려진 그림을 버그로 읽을 뻔했다.
+              #     두 장이 1% 안으로 같아질 때까지 뒤에 찍은 것으로 바꾼다(많아야 네 번). 깜빡이는 커서는 0.1% 도 안 움직인다.
+              #     **예약된 일이 아직 안 일어난 것은 이것으로 못 잡는다** — 그런 컷은 `SHOOT_WAIT` 로 따로 기다린다(39 · 40).
+              for settle in 1 2 3 4; do
+                sleep 2
+                xcrun simctl io "$UDID" screenshot /tmp/shoot-again.png >/dev/null 2>&1 || break
+                again=$(stat -f%z /tmp/shoot-again.png)
+                mv /tmp/shoot-again.png "screenshots/$file"
+                if [ $(( (again > size ? again - size : size - again) * 100 )) -le "$size" ]; then
+                  size=$again
+                  break
+                fi
+                echo "  아직 움직입니다 ($size → $again 바이트). 다시 봅니다 ($settle/4)"
+                size=$again
+              done
               # (3) 홈 화면은 벽지 때문에 PNG 가 유난히 크다 (3MB 안팎). 앱 화면은
               #     제일 복잡한 것도 1MB 를 넘지 않는다. 앱이 아직 앞으로 안 나온 것이다.
               if [ "$size" -ge 2000000 ]; then
@@ -502,8 +520,10 @@ jobs:
           shoot 38-capture-test.png -skipOnboarding -seedSampleData -startTab settings -startCaptureTest
           # **캡처로 채우기** (222번) — 읽기(정밀 인식)는 러너에서 안 돌아 체험 자료로 읽은 결과를 지어 넣는다.
           # 39: 확인 시트(검산 통과 계좌 · 확인 필요 계좌 · 캡처에 없는 종목). 40: 바로 채운 점검 목록의 띠지(`캡처` · `캡처 · 확인` · `캡처에 없음`).
-          shoot 39-capture-fill.png -skipOnboarding -seedSampleData -startTab dashboard -startReview -captureFillDemo
-          shoot 40-capture-filled.png -skipOnboarding -seedSampleData -startTab dashboard -startReview -captureFillDemo -captureFillApply
+          # **둘 다 따로 기다린다** (282번). 시트 · 띠지는 점검 창이 다 올라온 1.8초 뒤에 생기는데 그 때가 찍는 때(7초)와 겹쳐,
+          # 39 는 12-13 ~ 12-16 의 열네 번 가운데 여덟 번이 시트 없이 점검 목록만 찍혔다(그런데 "찍음" — 크기는 비슷했다).
+          SHOOT_WAIT=12 shoot 39-capture-fill.png -skipOnboarding -seedSampleData -startTab dashboard -startReview -captureFillDemo
+          SHOOT_WAIT=10 shoot 40-capture-filled.png -skipOnboarding -seedSampleData -startTab dashboard -startReview -captureFillDemo -captureFillApply
           # **알림을 누르면 가는 곳** (280번) — 알림을 실제로 누르는 것은 시뮬레이터 명령으로 못 해서 같은 처리를 실행 인자로 태운다.
           # 41: 챙길 것 알림 → `계획 → 챙길 것` 목록(주간 점검 창이 아니어야 한다 · 281번에서 더보기 → 계획). 42: 만기 알림 → 자산 탭. 둘 다 현황판에서 출발한다.
           shoot 41-notification-todo.png -skipOnboarding -seedSampleData -startTab dashboard -tapNotification todo-ci
