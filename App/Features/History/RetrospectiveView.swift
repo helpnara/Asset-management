@@ -75,6 +75,14 @@ struct RetrospectiveView: View {
                         let thisYear = Retrospective.Period.containing(.now, scope: .year)
                         yearOffset = lastMonth.start < thisYear.start ? -1 : 0
                     }
+                    // 점검 완료의 `n월 회고` (282번) — 지난달 · 연간을 보던 채였어도 이번 달을 연다.
+                    .onChange(of: route.retrospectiveFromThisMonth, initial: true) { _, fromThisMonth in
+                        guard fromThisMonth else { return }
+                        route.retrospectiveFromThisMonth = false
+                        scope = .month
+                        monthOffset = 0
+                        yearOffset = 0
+                    }
                 RetrospectiveCard(summary: current)
                 // 달마다 · 주마다 그림 (276번) — 월봉 · 연봉 대신 넣은 돈 · 자란 돈 막대.
                 RetrospectiveChart(period: period, points: weeklyValues,

@@ -7,23 +7,77 @@ import SwiftUI
 ///
 /// 자산 탭의 한 줄을 누르면 뜬다. 계좌마다의 몫과 종목별 금액, 그리고 어떻게 셌는지를 적는다.
 /// 금액을 고치는 자리는 여기가 아니다 — 월 적립은 `계획` 한 곳에서 정한다.
+///
+/// **현황판 `지금 할 일` · 점검 완료 `다음에 볼 것` 에서도 이 화면으로 온다** (282번). 그 길은 한 사람의 줄을 누른 것이
+/// 아니라서, 받는 사람이 둘 이상이면 맨 위에서 사람을 바꿔 볼 수 있다 — 자산 탭의 한 줄로 들어와도 같다.
+/// 열어 본 것으로 적는다(`ContributionSeen`) — 그 달에는 현황판이 다시 부르지 않는다.
 struct ContributionPlanView: View {
+    /// 처음 보일 사람 — 누른 줄의 사람.
+    let member: Member
+    @Fetched(sort: \Plan.createdAt) private var plans: [Plan]
+    @Fetched(sort: \Member.sortIndex) private var members: [Member]
+    @Environment(\.dismiss) private var dismiss
+    /// **세제혜택 고려** (279번) — 이 기기에 기억한다. 자산 탭 한 줄과 계좌 목표 화면도 같은 값을 읽는다.
+    @AppStorage(ContributionMode.key) private var taxFirst = true
+    /// 맨 위 칸에서 고른 사람 (282번). 아직 안 골랐으면 처음 넘겨받은 사람.
+    @State private var selectedID: UUID?
+
+    /// 지금 보는 사람. 고른 사람이 그사이 지워졌으면 처음 사람으로 돌아간다.
+    private var shown: Member {
+        guard let selectedID else { return member }
+        return members.first { !$0.isGone && $0.id == selectedID } ?? member
+    }
+
+    /// 바꿔 볼 수 있는 사람 — 이번 달 적립을 받는 사람(자산 탭에 한 줄이 서는 사람)과 지금 보는 사람. 구성원 순서대로.
+    private func choices(including current: Member) -> [Member] {
+        let receiving = Set(NowItems.shares(members: members, plan: Plan.primary(plans), taxFirst: taxFirst).map(\.id))
+        return members.filter { !$0.isGone && (receiving.contains($0.id) || $0.id == current.id) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            let current = shown
+            // 값(`UUID`)만 쥔다 — 닫힘이 관리 객체를 붙잡지 않게.
+            let currentID = current.id
+            Group {
+                if current.isGone {
+                    Color.clear
+                } else {
+                    ContributionPlanPage(member: current,
+                                         choices: choices(including: current),
+                                         selection: Binding(get: { currentID }, set: { selectedID = $0 }))
+                }
+            }
+            .readableWidth()
+            .navigationTitle("이번 달 적립")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("닫기") { dismiss() }
+                }
+            }
+        }
+        .onAppear { ContributionSeen.markSeen() }
+    }
+}
+
+/// 한 사람의 이번 달 적립 — 위 화면이 고른 사람을 넘긴다.
+private struct ContributionPlanPage: View {
     @ObservedObject var member: Member
+    /// 둘 이상이면 맨 위에 고르는 칸이 선다.
+    let choices: [Member]
+    @Binding var selection: UUID
     @Fetched(sort: \Plan.createdAt) private var plans: [Plan]
     @Fetched(sort: \Member.sortIndex) private var members: [Member]
     @Fetched private var holdings: [Holding]
-    @Environment(\.dismiss) private var dismiss
-    /// **세제혜택 고려** (279번) — 이 기기에 기억한다. 자산 탭 한 줄과 계좌 목표 화면도 같은 값을 읽는다.
     @AppStorage(ContributionMode.key) private var taxFirst = true
 
     var body: some View {
         let _ = holdings.count
-        NavigationStack {
-            if member.isGone {
-                Color.clear
-            } else {
-                content
-            }
+        if member.isGone {
+            Color.clear
+        } else {
+            content
         }
     }
 
@@ -31,6 +85,19 @@ struct ContributionPlanView: View {
         // 세제혜택 계좌가 없으면 두 방식이 같다 — 스위치를 보이지 않는다.
         let result = member.contributionPlan(plan: Plan.primary(plans), members: members, taxFirst: taxFirst)
         List {
+            if choices.count > 1 {
+                Section {
+                    Picker("구성원", selection: $selection) {
+                        ForEach(choices) { choice in
+                            Text(choice.name.isEmpty ? "이름 없음" : choice.name).tag(choice.id)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                }
+            }
+
             Section {
                 HStack {
                     Text("\(member.name.isEmpty ? "이름 없음" : member.name) 월 적립")
@@ -121,14 +188,6 @@ struct ContributionPlanView: View {
                     }
                     Text("**어떻게 나눴나.** 상태가 `적립중` 인 종목만 모읍니다 — 계좌 안에서는 목표 비중에 모자란 종목부터 채웁니다. 올해 한도를 다 채운 계좌에는 넣지 않고, 어떤 계좌도 남은 한도보다 많이 받지 않습니다(남은 한도는 적어 둔 `올해 넣은 돈` 기준 — ISA 의 이월 한도는 앱이 모르니 연간 한도에 더해 적으세요). `동결` 종목과 보증금 · 부동산 · 받을 돈 계좌에는 넣지 않습니다. 이번 달 넣지 않는 종목은 종목 편집 → 상태에서 `동결` 로 두면 빠집니다. 파는 이야기는 하지 않습니다 — 넣는 돈으로 맞춰 가면 목표에 가까워집니다. 어림이며 투자 조언이 아닙니다.")
                 }
-            }
-        }
-        .readableWidth()
-        .navigationTitle("이번 달 적립")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("닫기") { dismiss() }
             }
         }
     }

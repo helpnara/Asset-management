@@ -517,6 +517,15 @@ jobs:
           shoot 45-whats-new.png -skipOnboarding -seedSampleData -startTab dashboard -showWhatsNew
           shoot 46-lookback-large-text.png -skipOnboarding -seedSampleData -startTab lookback -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           shoot 47-plan-large-text.png -skipOnboarding -seedSampleData -startTab plan -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+          # 2.0 ② 흐름 (282번). 지금 할 일 · 다음에 볼 것은 02 · 05 에 그대로 찍힌다 — 여기는 조건이 맞아야
+          # 보이는 줄(만기 · 달의 마지막 점검 · 열어 본 달)과 새 화면(점검 안 종목 추가 · 좁혀 보는 중 · 이번 달 적립)이다.
+          shoot 48-now-maturity.png -skipOnboarding -seedSampleData -startTab dashboard -sampleMaturitySoon
+          shoot 49-review-done-month-end.png -skipOnboarding -seedSampleData -startTab dashboard -showReviewComplete -showMonthEndRow
+          SHOOT_WAIT=10 shoot 50-review-add.png -skipOnboarding -seedSampleData -startTab dashboard -startReview -showReviewAdd
+          shoot 51-assets-drift-filter.png -skipOnboarding -seedSampleData -startTab assets -assets.filter drifting
+          shoot 52-contribution.png -skipOnboarding -seedSampleData -startTab assets -startContribution
+          shoot 53-whats-new-tabs-first.png -skipOnboarding -seedSampleData -startTab dashboard -showWhatsNew -whatsNew.seenEdition 0
+          shoot 54-now-contribution-seen.png -skipOnboarding -seedSampleData -startTab dashboard -contributionSeenMonth "$(date +%Y-%-m)"
           # **큰 글자** (접근성, docs/10 §3-6). 글자를 접근성 크기로 키웠을 때 표와
           # 카드가 깨지지 않는지 — 에디터 추천의 조건이고 반려 사유는 아니다.
           shoot 25-dashboard-large-text.png -skipOnboarding -seedSampleData -startTab dashboard -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL

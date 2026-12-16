@@ -508,6 +508,30 @@ struct DiagnosticsTests {
         #expect(allDone == "올해 다 채움: IRP · 연금저축 · ISA. 올해 챙길 것이 없습니다 — 새해가 되면 넣은 돈이 0 부터 다시 셉니다.")
     }
 
+    @Test("올해 한도 줄 — 진단이 주의일 때만, 채움 표시가 없는 연금 계좌를 순서대로 (282번)")
+    func limitsYearEndRow() {
+        // 아빠 IRP 채움 · 엄마 IRP 아직 · 연금저축 채움 · ISA 아직 → 12월(남은 달 1)에 IRP 만 남는다.
+        let dadIRP = account(.irp, paid: 3_000_000, limit: 3_000_000)
+        let momIRP = account(.irp, paid: 0, limit: 3_000_000)
+        let pension = account(.pensionSavings, paid: 6_000_000, limit: 6_000_000)
+        let isa = account(.isa, paid: 0, limit: 20_000_000)
+        let order = Diagnostics.defaultContributionOrder
+        let december = Diagnostics.yearEndLimit([dadIRP, momIRP, pension, isa], order: order, monthsLeft: 1)
+        #expect(december?.kinds == [AccountKind.irp])
+        #expect(december?.monthsLeft == 1)
+        // 9월(남은 달 4)에는 줄이 없다 — 진단도 `지킴`.
+        #expect(Diagnostics.yearEndLimit([dadIRP, momIRP, pension, isa], order: order, monthsLeft: 4) == nil)
+        // 연금 계좌를 다 채웠으면 연말에도 없다 — ISA 는 넘어갈 수 있어 묻지 않는다.
+        #expect(Diagnostics.yearEndLimit([dadIRP, pension, isa], order: order, monthsLeft: 1) == nil)
+        #expect(Diagnostics.yearEndLimit([isa], order: order, monthsLeft: 1) == nil)
+        #expect(Diagnostics.yearEndLimit([], order: order, monthsLeft: 1) == nil)
+        // 아무것도 안 채웠으면 사용자가 정한 순서대로 — 연금저축을 앞에 두면 연금저축 먼저.
+        let none = Diagnostics.yearEndLimit([momIRP, account(.pensionSavings, paid: 0, limit: 6_000_000), isa],
+                                            order: [.pensionSavings, .irp, .isa], monthsLeft: 3)
+        #expect(none?.kinds == [AccountKind.pensionSavings, AccountKind.irp])
+        #expect(none?.monthsLeft == 3)
+    }
+
     // MARK: - 3-2) 주식 비중 (257번)
 
     private func equityInput(equity: Int, age: Int?) -> DiagnosticsInput {

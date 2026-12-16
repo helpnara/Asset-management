@@ -7,9 +7,14 @@ import SwiftUI
 /// 다시 본다. 처음 깐 사람에게는 띄우지 않는다 — 옛 자리를 모르는 사람에게 "옮겼습니다" 는 소음이다.
 ///
 /// 내용은 **이 판에 실제로 들어 있는 것만** 적는다. 다음 묶음이 들어오면 줄을 더하고 `edition` 을 올린다.
+///
+/// **판 2 (282번 — 2.0 ② 흐름).** `지금 할 일` · `다음에 볼 것` · 점검 안 `종목 추가` 를 더했다. 탭 안내(판 1)를 이미 본
+/// 기기에는 새로 생긴 것부터, 아직 못 본 기기(1.0 에서 바로 올라온 사람)에는 탭부터 보여 준다 — 길을 먼저 알아야 한다.
 enum WhatsNew {
     /// 알릴 내용의 판 번호. 기기에 적힌 값보다 크면 한 번 띄운다.
-    static let edition = 1
+    static let edition = 2
+    /// 탭이 바뀐 것을 알린 판. 기기에 적힌 값이 이보다 작으면 탭 안내를 아직 못 봤다.
+    static let tabsEdition = 1
     static let seenKey = "whatsNew.seenEdition"
 
     struct Row: Identifiable {
@@ -33,6 +38,16 @@ enum WhatsNew {
             detail: "새 탭입니다. 누르면 이번 달 회고가 바로 열리고, 맨 위 카드에서 자산 진단 · 지난 기록 · 변경 이력 · 목 · 실 · 감으로 갑니다."),
         Row(icon: "gearshape", title: "설정",
             detail: "더보기의 새 이름입니다. 내보내기 · 알림 · 앱 설정 · 가족 · 동기화 · 도움말이 순서 그대로 있습니다."),
+    ]
+
+    /// **새로 생긴 것** (판 2 · 282번) — 화면에 보이는 이름 그대로 적는다.
+    static let flow: [Row] = [
+        Row(icon: "checklist", title: "현황판 — 지금 할 일",
+            detail: "이번 주 점검과 챙길 것 카드가 한 장이 됐습니다. 이번 달 적립 · 계좌 만기 · 올해 한도 · 계획 다시 보기도 해당하는 때에만 같은 자리에 뜹니다."),
+        Row(icon: "arrow.turn.down.right", title: "점검 완료 — 다음에 볼 것",
+            detail: "비중이 어긋난 종목 · 이번 달 적립 · 챙길 것 · 그 달의 회고를 누르면 점검이 닫히고 그 화면이 바로 열립니다."),
+        Row(icon: "plus.circle", title: "주간 점검 — 종목 추가",
+            detail: "목록 맨 끝의 종목 추가에서 계좌를 고르면, 점검을 나가지 않고 새 종목을 넣습니다."),
     ]
 
     /// 예전 자리 → 지금 자리. 화면에 보이는 이름 그대로 적는다.
@@ -70,67 +85,18 @@ enum WhatsNew {
 
 /// 본문 — 시트와 `설정` 탭의 `새로워진 것` 줄이 같은 것을 그린다.
 struct WhatsNewView: View {
+    /// 탭이 바뀐 안내를 아직 못 본 기기인가 — 그러면 탭부터, 봤으면(그리고 `설정` 에서 다시 볼 때는) 새로 생긴 것부터.
+    var tabsFirst = false
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("탭이 새로 나뉘었습니다")
-                        .font(.scaled(22, weight: .bold))
-                        .foregroundStyle(Color.ink)
-                    Text("지금 · 가진 것 · 앞으로 · 지나온 것 · 앱 꾸리기 순서입니다. 기록과 계산은 그대로입니다.")
-                        .font(.scaled(13))
-                        .foregroundStyle(Color.muted)
-                        .lineSpacing(3)
-                }
-                .padding(.horizontal, 4)
-                .padding(.top, 4)
-
-                card {
-                    ForEach(Array(WhatsNew.tabs.enumerated()), id: \.element.id) { index, row in
-                        if index > 0 { rule }
-                        HStack(alignment: .top, spacing: 12) {
-                            Image(systemName: row.icon)
-                                .font(.scaled(15, weight: .medium))
-                                .foregroundStyle(Color.brand)
-                                .frame(width: Font.scaledLength(24))
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(row.title)
-                                    .font(.scaled(14.5, weight: .semibold))
-                                    .foregroundStyle(Color.ink)
-                                Text(row.detail)
-                                    .font(.scaled(12.5))
-                                    .foregroundStyle(Color.muted)
-                                    .lineSpacing(3)
-                            }
-                        }
-                        .padding(.vertical, 12)
-                    }
-                }
-
-                Text("옮겨진 자리")
-                    .font(.scaled(15, weight: .bold))
-                    .foregroundStyle(Color.ink)
-                    .padding(.horizontal, 4)
-                    .padding(.top, 10)
-
-                card {
-                    ForEach(Array(WhatsNew.moves.enumerated()), id: \.element.id) { index, move in
-                        if index > 0 { rule }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(move.before)
-                                .font(.scaled(12))
-                                .foregroundStyle(Color.muted)
-                            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                Image(systemName: "arrow.turn.down.right")
-                                    .font(.scaled(11, weight: .semibold))
-                                    .foregroundStyle(Color.brand)
-                                Text(move.now)
-                                    .font(.scaled(14, weight: .medium))
-                                    .foregroundStyle(Color.ink)
-                            }
-                        }
-                        .padding(.vertical, 11)
-                    }
+                if tabsFirst {
+                    tabsBlock(isLead: true)
+                    flowBlock(isLead: false)
+                } else {
+                    flowBlock(isLead: true)
+                    tabsBlock(isLead: false)
                 }
 
                 Text("이 안내는 설정 탭 맨 아래 도움말 구역의 새로워진 것에서 다시 볼 수 있습니다.")
@@ -144,6 +110,90 @@ struct WhatsNewView: View {
         .readableWidth()
         .navigationTitle("새로워진 것")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// 판 2 — 할 일이 이어지는 자리 셋.
+    @ViewBuilder
+    private func flowBlock(isLead: Bool) -> some View {
+        heading("할 일이 한 장에 모였습니다",
+                "현황판에서 지금 할 일을 보고, 점검을 끝내면 다음에 볼 것으로 이어집니다. 새로 적어 넣을 것은 없습니다.",
+                isLead: isLead)
+        rows(WhatsNew.flow)
+    }
+
+    /// 판 1 — 탭과 옮겨진 자리.
+    @ViewBuilder
+    private func tabsBlock(isLead: Bool) -> some View {
+        heading("탭이 새로 나뉘었습니다",
+                "지금 · 가진 것 · 앞으로 · 지나온 것 · 앱 꾸리기 순서입니다. 기록과 계산은 그대로입니다.",
+                isLead: isLead)
+        rows(WhatsNew.tabs)
+
+        Text("옮겨진 자리")
+            .font(.scaled(15, weight: .bold))
+            .foregroundStyle(Color.ink)
+            .padding(.horizontal, 4)
+            .padding(.top, 10)
+
+        card {
+            ForEach(Array(WhatsNew.moves.enumerated()), id: \.element.id) { index, move in
+                if index > 0 { rule }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(move.before)
+                        .font(.scaled(12))
+                        .foregroundStyle(Color.muted)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: "arrow.turn.down.right")
+                            .font(.scaled(11, weight: .semibold))
+                            .foregroundStyle(Color.brand)
+                        Text(move.now)
+                            .font(.scaled(14, weight: .medium))
+                            .foregroundStyle(Color.ink)
+                    }
+                }
+                .padding(.vertical, 11)
+            }
+        }
+    }
+
+    /// 맨 위 묶음은 큰 제목, 아래 묶음은 작은 제목.
+    private func heading(_ title: String, _ detail: String, isLead: Bool) -> some View {
+        VStack(alignment: .leading, spacing: isLead ? 6 : 4) {
+            Text(title)
+                .font(.scaled(isLead ? 22 : 15, weight: .bold))
+                .foregroundStyle(Color.ink)
+            Text(detail)
+                .font(.scaled(isLead ? 13 : 12.5))
+                .foregroundStyle(Color.muted)
+                .lineSpacing(3)
+        }
+        .padding(.horizontal, 4)
+        .padding(.top, isLead ? 4 : 10)
+    }
+
+    /// 아이콘 · 제목 · 설명 줄을 카드 한 장에.
+    private func rows(_ items: [WhatsNew.Row]) -> some View {
+        card {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, row in
+                if index > 0 { rule }
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: row.icon)
+                        .font(.scaled(15, weight: .medium))
+                        .foregroundStyle(Color.brand)
+                        .frame(width: Font.scaledLength(24))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(row.title)
+                            .font(.scaled(14.5, weight: .semibold))
+                            .foregroundStyle(Color.ink)
+                        Text(row.detail)
+                            .font(.scaled(12.5))
+                            .foregroundStyle(Color.muted)
+                            .lineSpacing(3)
+                    }
+                }
+                .padding(.vertical, 12)
+            }
+        }
     }
 
     private var rule: some View {
@@ -165,10 +215,12 @@ struct WhatsNewView: View {
 /// 업데이트한 뒤 첫 실행에 뜨는 시트. 아래 단추 하나로 닫는다 — 쓸어내려도 닫힌다.
 struct WhatsNewSheet: View {
     @Environment(\.dismiss) private var dismiss
+    /// 뜨는 순간 한 번 정한다 — 닫을 때 본 것으로 적히므로(`RootView`) 그 전의 값을 읽는다.
+    @State private var tabsFirst = UserDefaults.standard.integer(forKey: WhatsNew.seenKey) < WhatsNew.tabsEdition
 
     var body: some View {
         NavigationStack {
-            WhatsNewView()
+            WhatsNewView(tabsFirst: tabsFirst)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     Button("확인") { dismiss() }
                         .buttonStyle(PrimaryCapsule(fullWidth: true))

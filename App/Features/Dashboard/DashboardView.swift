@@ -52,6 +52,12 @@ struct DashboardView: View {
     /// 카드 순서와 숨김 (83번, C6). 여기서 읽어야 설정을 바꾼 순간 다시 그려진다.
     @AppStorage(DashboardCard.orderKey) private var cardOrderRaw = ""
     @AppStorage(DashboardCard.hiddenKey) private var hiddenCardsRaw = ""
+    /// **이번 달 적립을 이 달에 열어 봤나** (282번) — 열어 본 순간 `지금 할 일` 의 그 줄이 사라지게 여기서 쥔다.
+    @AppStorage(ContributionSeen.key) private var contributionSeenMonth = ""
+    /// 세제혜택 고려 (279번) — 자산 탭의 한 줄과 같은 방식으로 나눈 몫을 읽는다.
+    @AppStorage(ContributionMode.key) private var contributionTaxFirst = true
+    /// 연말에 아직 채움 표시가 없는 연금 계좌 (282번) — 진단과 같은 자리(`runProjections`)에서 한 번 잰다.
+    @State private var yearEndLimit: Diagnostics.YearEndLimit?
 
     private var visibleCards: [DashboardCard] {
         let hidden = DashboardCard.hidden(from: hiddenCardsRaw)
@@ -137,13 +143,7 @@ struct DashboardView: View {
         case .hero:
             hero
         case .weekly:
-            // 보조 글은 카드 안(연속 기록)에 이미 있다 — 소제목에는 점검일만.
-            sectionHeader("이번 주 점검",
-                          trailing: "\(ReviewSettings.dayName(reviewWeekday)) \(DateText.short(reviewDay))")
-            weeklyBar
-            planReviewNudge
-        case .todos:
-            todosCard
+            nowCard
         case .attribution:
             attribution
         case .monthly:
@@ -253,22 +253,118 @@ struct DashboardView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// 루틴으로 되돌리는 자리. 헤더 바로 아래, 궤적보다 위 (설계 2.2.0).
-    private var weeklyBar: some View {
-        HStack(spacing: 10) {
+    // MARK: - 지금 할 일 (282번 · K2)
+
+    /// **지금 할 일 — 한 장** (282번, 12-16 사용자: "권장안대로"). 따로 있던 `이번 주 점검` 과 `챙길 것`(172번) 카드를
+    /// 합치고, 달마다(이번 달 적립) · 해마다(올해 한도 · 계획 다시 보기) 돌아오는 일을 같은 자리에 올린다.
+    ///
+    /// **새로 적는 것은 없다** — 이미 있는 계산을 한곳에 모았다(168번 정책). 해당하는 줄만 뜬다.
+    /// `이번 주 점검` 줄은 늘 있다 — 루틴으로 되돌리는 자리다(설계 2.2.0). 상태와 단추는 예전 카드 그대로.
+    @ViewBuilder
+    private var nowCard: some View {
+        let due = NowItems.due(todos: todos, accounts: accounts)
+        // 이번 달에 한 번 열어 봤으면 그 달에는 다시 부르지 않는다 — 셈도 하지 않는다.
+        let shares = ContributionSeen.isSeen(contributionSeenMonth) ? []
+            : NowItems.shares(members: members, plan: plan, taxFirst: contributionTaxFirst)
+        let planYears = PlanTrack.yearsSincePlanReview(plan)
+        // 머리글의 `n건` — 아직 할 것만 센다. 끝낸 점검 · 적을 수 없는 사람의 점검 줄은 세지 않는다.
+        // (참 · 거짓을 모아 세는 꼴로 둔다 — `? 1 : 0` 을 다섯 번 더하면 형 검사가 느려진다.)
+        let pending: [Bool] = [canEdit && !didReviewThisWeek, !shares.isEmpty, yearEndLimit != nil, planYears != nil]
+        let count = due.count + pending.filter { $0 }.count
+
+        sectionHeader("지금 할 일", trailing: count > 0 ? "\(count)건" : "")
+        VStack(spacing: 0) {
+            weeklyRow
+
+            // **이번 달 적립** (278 · 279번) — 달이 바뀌면 뜨고, 한 번 열어 보면 그 달에는 사라진다.
+            if !shares.isEmpty {
+                nowRule
+                nowRow(icon: "wonsign.circle", title: "이번 달 적립", detail: NowItems.shareText(shares)) {
+                    // 열어 본 것으로 적는 일은 시트가 뜰 때 한다(`ContributionPlanView`) — 못 열었으면 줄이 남아야 한다.
+                    AppRoute.shared.wantsContribution = true
+                    AppRoute.shared.selectedTab = RootView.Tab.assets
+                }
+            }
+
+            // **챙길 것 · 계좌 만기** — 30일 안이거나 지난 것, 가까운 것부터 셋. 만기는 여기 처음 올라온다(282번) —
+            // 예전에는 `챙길 것` 목록 · 1페이지 · 알림에만 있었다.
+            ForEach(due.prefix(3)) { item in
+                nowRule
+                nowRow(icon: item.icon, title: item.title, trailing: item.text, isLate: item.isLate) {
+                    openTodos()
+                }
+            }
+            if due.count > 3 {
+                nowRule
+                Button { openTodos() } label: {
+                    HStack(spacing: 12) {
+                        Color.clear.frame(width: Font.scaledLength(24), height: 1)
+                        Text("챙길 것 외 \(due.count - 3)건")
+                            .font(.scaled(12))
+                            .foregroundStyle(Color.muted)
+                        Spacer(minLength: 8)
+                        nowChevron
+                    }
+                    .padding(.horizontal, Card.inset)
+                    .padding(.vertical, 10)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+
+            // **올해 한도** — 10 ~ 12월에 채움 표시가 없는 IRP · 연금저축이 있을 때. 자산 진단의 `세제혜택 계좌` 가
+            // `주의` 인 때와 같은 판정이다(`Diagnostics.yearEndLimit`).
+            if let limit = yearEndLimit {
+                nowRule
+                nowRow(icon: "hourglass",
+                       title: "올해 한도 — " + limit.kinds.map(\.label).joined(separator: " · "),
+                       detail: "올해가 \(limit.monthsLeft)달 남았습니다") {
+                    AppRoute.shared.wantsDiagnostics = true
+                    AppRoute.shared.selectedTab = RootView.Tab.lookBack
+                }
+            }
+
+            // **계획 다시 보기** (43번) — 계획을 마지막으로 고친 지 1년이 넘었을 때. 주간 점검은 숫자를 적는 일이고
+            // 기대수익률 · 물가 · 목표 금액은 그대로 20년을 간다 — 한 해에 한 번은 가정을 다시 본다.
+            if let years = planYears {
+                nowRule
+                nowRow(icon: "calendar.badge.clock", title: "계획 다시 보기",
+                       detail: "\(years)년째 안 고쳤습니다 · 기대수익률 · 물가 · 목표 금액") {
+                    // `만약에` 를 보던 채였어도 계획 쪽으로 연다 (281번) — 가정을 다시 보라는 줄이다.
+                    AppRoute.shared.planMode = .plan
+                    AppRoute.shared.selectedTab = RootView.Tab.plan
+                }
+            }
+        }
+        // 바탕(`ground`) 위 둥근 카드 한 장 (35 · 217번).
+        .cardSurface()
+    }
+
+    /// 챙길 것 · 만기 줄은 `계획` 탭의 챙길 것 목록으로 간다 (172 · 281번) — 만기도 그 목록의 `다가오는 만기` 에 있다.
+    private func openTodos() {
+        AppRoute.shared.wantsTodos = true
+        AppRoute.shared.selectedTab = RootView.Tab.plan
+    }
+
+    /// 이번 주 점검 줄. **줄 어디를 눌러도 연다** (199번 C6) — 매주 누르는 자리다.
+    private var weeklyRow: some View {
+        HStack(spacing: 12) {
             Image(systemName: didReviewThisWeek ? "checkmark.circle.fill" : "calendar")
                 .font(.scaled(17, weight: .regular))
                 .foregroundStyle(didReviewThisWeek ? Color.gain : Color.brand)
+                .frame(width: Font.scaledLength(24))
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(weeklyTitle)
+                Text("이번 주 점검")
                     .font(.scaled(14, weight: .semibold))
                     .foregroundStyle(Color.ink)
-                Text(weeklySubtitle)
+                // 상태 · 연속 기록을 한 줄로 — 좁으면 두 줄로 꺾인다.
+                Text("\(weeklyTitle) · \(weeklySubtitle)")
                     .font(.scaled(11.5))
                     .foregroundStyle(Color.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 8)
 
             // 끝낸 주에도 **다시 열 수 있다** (90번). 정책은 "뒤에 끝낸 사람이
             // 갱신" 이라 저장 쪽은 처음부터 재입력을 받았는데, 입구만 없었다.
@@ -277,7 +373,7 @@ struct DashboardView: View {
                     // 창은 RootView 가 탭 바깥에서 띄운다 (199번 C4 — 아이패드를 돌려도 안 닫히게).
                     AppRoute.shared.showReview = true
                 } label: {
-                    // 각진 검은 테두리였다 — 주 단추는 채운 캡슐, 끝낸 주는 옅은 캡슐(217번, 원칙 6).
+                    // 주 단추는 채운 캡슐, 끝낸 주는 옅은 캡슐(217번, 원칙 6).
                     Text(didReviewThisWeek ? "다시 열기" : "지금 입력")
                         .font(.scaled(13, weight: .semibold))
                         .foregroundStyle(didReviewThisWeek ? Color.brand : Color.onBrand)
@@ -291,15 +387,61 @@ struct DashboardView: View {
             }
         }
         .padding(.horizontal, Card.inset)
-        .padding(.vertical, 10)
-        // **카드 아무 데나 눌러도 연다** (199번 C6). 매주 누르는 자리인데 단추가 작았다.
+        .padding(.vertical, 8)
         .contentShape(Rectangle())
         .onTapGesture { if canEdit { AppRoute.shared.showReview = true } }
-        // 바탕(`ground`) 위 둥근 카드 한 장 (35 · 217번).
-        .cardSurface()
     }
 
-    /// 소제목이 "이번 주 점검" 을 이미 말하므로 카드 안에는 상태만 (89번).
+    /// 누르는 줄 하나 — 아이콘 · 제목(아래 한 줄) · 오른쪽 글 · 꺾쇠.
+    private func nowRow(icon: String, title: String, detail: String? = nil, trailing: String = "",
+                        isLate: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.scaled(16, weight: .regular))
+                    .foregroundStyle(Color.brand)
+                    .frame(width: Font.scaledLength(24))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.scaled(14, weight: .semibold))
+                        .foregroundStyle(Color.ink)
+                        .lineLimit(1)
+                    if let detail {
+                        Text(detail)
+                            .font(.figure(11.5))
+                            .foregroundStyle(Color.muted)
+                            .lineLimit(2)
+                    }
+                }
+                Spacer(minLength: 8)
+                if !trailing.isEmpty {
+                    Text(trailing)
+                        .font(.figure(12))
+                        .foregroundStyle(isLate ? Color.loss : Color.muted)
+                        .fixedSize()
+                }
+                nowChevron
+            }
+            .padding(.horizontal, Card.inset)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var nowChevron: some View {
+        Image(systemName: "chevron.right")
+            .font(.scaled(11, weight: .semibold))
+            .foregroundStyle(Color.faint)
+    }
+
+    /// 줄 사이에만 긋는다 — 글이 시작하는 자리부터 (217번).
+    private var nowRule: some View {
+        Rectangle().fill(Color.rule).frame(height: 1)
+            .padding(.leading, Card.inset + Font.scaledLength(24) + 12)
+    }
+
+    /// 줄 제목이 "이번 주 점검" 을 이미 말하므로 여기는 상태만 (89번).
     private var weeklyTitle: String {
         if didReviewThisWeek { return "점검 완료" }
         if familyDidReviewThisWeek { return "내 몫 \(myPendingCount)건 남음" }
@@ -308,11 +450,6 @@ struct DashboardView: View {
         // 알림에 정한 요일을 따른다 (194번 U4).
         let days = ReviewSettings.daysUntilReviewDay(weekday: reviewWeekday)
         return days == 0 ? "오늘이 점검일입니다" : "\(ReviewSettings.dayName(reviewWeekday))까지 D-\(days)"
-    }
-
-    /// 이번 점검일 — 알림에 정한 요일. 오늘이 그날이면 오늘.
-    private var reviewDay: Date {
-        ReviewSettings.upcomingReviewDay(weekday: reviewWeekday)
     }
 
     private var weeklySubtitle: String {
@@ -757,44 +894,13 @@ struct DashboardView: View {
         }
         // 진단은 관리 객체를 읽으므로 주 스레드에서 — 다만 **입력이 바뀔 때
         // 한 번**이지, 그릴 때마다가 아니다.
-        diagnosis = plan.map {
-            Diagnostics.run($0.diagnosticsInput(rollup: rollup, accounts: accounts,
-                                                projection: results.now, members: members))
+        let input = plan.map {
+            $0.diagnosticsInput(rollup: rollup, accounts: accounts,
+                                projection: results.now, members: members)
         }
-    }
-
-    /// **1년에 한 번은 가정을 다시 본다** (docs/08-feedback.md 43번).
-    ///
-    /// 주간 점검은 숫자를 적는 일이고, 기대수익률·물가·목표 금액은 그대로
-    /// 20년을 간다. 계획을 마지막으로 고친 지 1년이 넘으면 여기서 한 번 부른다.
-    @ViewBuilder
-    private var planReviewNudge: some View {
-        if let years = PlanTrack.yearsSincePlanReview(plan) {
-            HStack(spacing: 10) {
-                Image(systemName: "calendar.badge.clock")
-                    .font(.scaled(16))
-                    .foregroundStyle(Color.brand)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("계획을 \(years)년째 안 고쳤습니다")
-                        .font(.scaled(13, weight: .semibold))
-                        .foregroundStyle(Color.ink)
-                    Text("기대수익률 · 물가 · 목표 금액을 지금도 그렇게 보시나요?")
-                        .font(.scaled(11))
-                        .foregroundStyle(Color.muted)
-                }
-                Spacer(minLength: 0)
-                Button("계획 열기") {
-                    // `만약에` 를 보던 채였어도 계획 쪽으로 연다 (281번) — 가정을 다시 보라는 카드다.
-                    AppRoute.shared.planMode = .plan
-                    AppRoute.shared.selectedTab = RootView.Tab.plan
-                }
-                    .buttonStyle(SecondaryCapsule())
-            }
-            .padding(.horizontal, Card.inset)
-            .padding(.vertical, 12)
-            .cardSurface()
-            .padding(.top, 10)
-        }
+        diagnosis = input.map { Diagnostics.run($0) }
+        // `지금 할 일` 의 `올해 한도` 줄 (282번) — 같은 입력, 같은 판정.
+        yearEndLimit = input.flatMap { Diagnostics.yearEndLimit($0) }
     }
 
     // MARK: - 계획선 (docs/08-feedback.md 37·46번)
@@ -1281,52 +1387,6 @@ struct DashboardView: View {
                     }
                     .padding(.horizontal, Card.inset)
                     .padding(.vertical, 16)
-                    .contentShape(Rectangle())
-                    .cardSurface()
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    /// **챙길 것** (172번). 30일 안에 날짜가 오는 것과 지난 것만 — 없으면 카드도 없다.
-    /// 누르면 계획 탭의 목록으로 간다.
-    @ViewBuilder
-    private var todosCard: some View {
-        let due = todos
-            .filter { !$0.isDone && ($0.daysRemaining ?? .max) <= 30 }
-            .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
-        if !due.isEmpty {
-            let overdue = due.filter { ($0.daysRemaining ?? 0) < 0 }.count
-            sectionHeader("챙길 것",
-                          trailing: overdue > 0
-                            ? "30일 안 \(due.count - overdue) · 지난 것 \(overdue)"
-                            : "30일 안 \(due.count)")
-            Button {
-                AppRoute.shared.wantsTodos = true
-                AppRoute.shared.selectedTab = RootView.Tab.plan
-            } label: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(due.prefix(3)) { item in
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text(item.title.isEmpty ? "이름 없음" : item.title)
-                                    .font(.scaled(13.5, weight: .medium))
-                                    .foregroundStyle(Color.ink)
-                                    .lineLimit(1)
-                                Spacer(minLength: 8)
-                                Text(item.dueText)
-                                    .font(.figure(12))
-                                    .foregroundStyle((item.daysRemaining ?? 0) < 0 ? Color.loss : Color.muted)
-                                    .fixedSize()
-                            }
-                        }
-                        if due.count > 3 {
-                            Text("외 \(due.count - 3)건")
-                                .font(.scaled(11))
-                                .foregroundStyle(Color.faint)
-                        }
-                    }
-                    .padding(.horizontal, Card.inset)
-                    .padding(.vertical, 14)
                     .contentShape(Rectangle())
                     .cardSurface()
             }

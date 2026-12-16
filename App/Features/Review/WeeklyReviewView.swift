@@ -78,6 +78,13 @@ struct WeeklyReviewView: View {
     /// 캡처로 채울 수 있는 계좌 — 이 기기에서 적을 수 있는 구성원의 것.
     private var fillableAccounts: [Account] { editableMembers.flatMap(\.sortedAccounts) }
 
+    /// **점검 안에서 종목 추가** (282번 · K5) — 계좌 고르는 줄이 펼쳐졌나 · 폼에 올린 새 종목.
+    /// 넣고 있는 종목 자체는 장부(`ledger.adding`)가 쥔다 — 시트가 내려간 뒤(`onDismiss`)에는 이 칸이 이미 비어 있다.
+    @State private var isChoosingAccount = false
+    @State private var addingHolding: Holding?
+    /// 새 종목을 넣을 수 있는 계좌 — 이 기기에서 적을 수 있는 구성원의, 보관하지 않은 계좌.
+    private var addableAccounts: [Account] { fillableAccounts.filter { !$0.isGone && !$0.isArchived } }
+
     /// **이번 주에 커서가 다녀간 줄** 을 기기에 남긴다 (144-C, 빌드 76 에서 고침).
     /// 처음에는 `lastEnteredAt` 으로 "적은 줄" 을 가렸는데, 점검을 끝내는 순간
     /// 큐 전체에 시각이 찍히므로(변동 없음도 기록이다) 다시 열면 늘 맨 위였다.
@@ -244,8 +251,15 @@ struct WeeklyReviewView: View {
                 CaptureFillSheet(draft: fill, accounts: fillableAccounts, queued: ledger.queuedIDs ?? [],
                                  onApply: applyCapture)
             }
+            // **점검 안에서 종목 추가** (282번 · K5) — 자산 탭과 같은 폼이다. 내려간 뒤 살아남은 종목을 목록에 들인다.
+            .sheet(item: $addingHolding, onDismiss: { adoptAdded() }) { holding in
+                HoldingEditView(holding: holding, isNew: true).saveFailureBand()
+            }
             .onAppear {
                 if Self.isCaptureDemo { showCaptureDemo() }
+                if Self.isAddDemo { showAddDemo() }
+                // 화면이 다시 만들어져 종목 폼이 내려갔으면(12 §10) 넣던 종목을 놓치지 않는다 (282번 · K5).
+                if ledger.queuedIDs != nil, addingHolding == nil, ledger.adding != nil { adoptAdded() }
                 if ledger.queuedIDs == nil {
                     var ids = Set(queue.map(\.id))
                     // 자산 탭에서 `이번 주 점검에서 고치기` 로 들어왔다 (145번). 그 줄이
@@ -833,7 +847,156 @@ struct WeeklyReviewView: View {
             }
             .padding(20)
         } else {
+            addHoldingRow
+                .id(Self.addAnchor)
             finishFooter
+        }
+    }
+
+    // MARK: - 점검 안에서 종목 추가 (282번 · K5)
+
+    /// CI 스크린샷이 계좌를 펼친 모습을 찍을 때 (`-showReviewAdd`).
+    private static let isAddDemo = ProcessInfo.processInfo.arguments.contains("-showReviewAdd")
+    /// 목록 끝 `종목 추가` 줄의 자리 — 펼칠 때 여기로 내려온다.
+    private static let addAnchor = "review.addHolding"
+
+    /// **목록 끝의 `종목 추가` 한 줄.** 그 주에 새로 산 종목을 넣으려면 점검을 `나중에` 로 나가(적던 값이 열 때 값으로
+    /// 돌아간다) 자산 탭에서 넣고 돌아와야 했다. 누르면 계좌가 펼쳐지고, 고르면 자산 탭과 **같은 폼**이 이 자리에서 열린다.
+    /// 새 계좌는 여기서 안 만든다 — 계좌는 종류 · 주인 · 한도를 함께 정하는 일이라 자산 탭에 둔다.
+    @ViewBuilder
+    private var addHoldingRow: some View {
+        let choices = addableAccounts
+        if !choices.isEmpty {
+            VStack(spacing: 0) {
+                Button {
+                    toggleAccountChoices()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "plus.circle")
+                            .font(.scaled(14))
+                        Text("종목 추가")
+                            .font(.scaled(13.5, weight: .medium))
+                        Spacer(minLength: 8)
+                        Image(systemName: isChoosingAccount ? "chevron.up" : "chevron.down")
+                            .font(.scaled(11, weight: .medium))
+                            .foregroundStyle(Color.muted)
+                    }
+                    .foregroundStyle(Color.brand)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 14)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("새 종목을 넣을 계좌를 고릅니다")
+
+                if isChoosingAccount {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("어느 계좌에 넣을까요?")
+                            .font(.scaled(11, weight: .medium))
+                            .foregroundStyle(Color.muted)
+                            .padding(.horizontal, Card.inset)
+                            .padding(.top, 13)
+                            .padding(.bottom, 7)
+                        ForEach(choices) { account in
+                            Rectangle().fill(Color.rule).frame(height: 1)
+                                .padding(.leading, Card.inset)
+                            Button {
+                                startAdding(to: account)
+                            } label: {
+                                HStack(spacing: 8) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(account.ownedTitle)
+                                            .font(.scaled(13.5))
+                                            .foregroundStyle(Color.ink)
+                                        if !account.institution.isEmpty {
+                                            Text(account.institution)
+                                                .font(.scaled(11))
+                                                .foregroundStyle(Color.muted)
+                                        }
+                                    }
+                                    Spacer(minLength: 8)
+                                    Image(systemName: "plus")
+                                        .font(.scaled(11, weight: .medium))
+                                        .foregroundStyle(Color.muted)
+                                }
+                                .padding(.horizontal, Card.inset)
+                                .padding(.vertical, 11)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        Rectangle().fill(Color.rule).frame(height: 1)
+                            .padding(.leading, Card.inset)
+                        Text("여기 없는 계좌는 자산 탭에서 먼저 만듭니다.")
+                            .font(.scaled(11))
+                            .foregroundStyle(Color.muted)
+                            .padding(.horizontal, Card.inset)
+                            .padding(.vertical, 11)
+                    }
+                    .cardSurface()
+                    .padding(.bottom, 14)
+                }
+            }
+            .overlay(Rectangle().fill(Color.rule).frame(height: 1), alignment: .bottom)
+        }
+    }
+
+    /// 계좌 줄을 펼치고 접는다. 펼칠 때는 키보드를 내리고 그 줄이 보이게 내려온다 — 맨 끝 줄이라 펼친 것이 화면 아래로 나간다.
+    private func toggleAccountChoices() {
+        let opening = !isChoosingAccount
+        if opening { focusedID = nil }
+        withAnimation(.easeOut(duration: 0.2)) { isChoosingAccount = opening }
+        guard opening else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            withAnimation(.easeOut(duration: 0.2)) { scrollProxy?.scrollTo(Self.addAnchor, anchor: .top) }
+        }
+    }
+
+    /// 고른 계좌에 빈 종목을 만들고 폼을 연다 — 자산 탭의 `종목 추가` 와 같은 것을 만든다(`Holding.makeNew`).
+    /// 큐에는 아직 안 넣는다: 폼에서 `취소` 하면 지워지고, `완료` 로 닫힌 뒤에 `adoptAdded` 가 들인다.
+    private func startAdding(to account: Account) {
+        guard !account.isGone, addingHolding == nil else { return }
+        isChoosingAccount = false
+        let holding = Holding.makeNew(in: account, context: context)
+        ledger.adding = holding
+        addingHolding = holding
+    }
+
+    /// **폼이 내려간 뒤** — 살아남은 새 종목을 이번 점검의 줄로 들인다. `취소` 했거나(지워짐) 이름도 값도 없이
+    /// 닫았으면(폼이 지운다 — 199번 C9) 아무것도 안 생긴다. 뒤쪽 판정을 여기서도 하는 것은, 폼이 지우는 것보다
+    /// 이 함수가 먼저 불릴 수 있어서다.
+    private func adoptAdded() {
+        guard let holding = ledger.adding else { return }
+        ledger.adding = nil
+        guard !holding.isGone,
+              !(holding.name.trimmingCharacters(in: .whitespaces).isEmpty && holding.valueMinor == 0) else { return }
+        let id = holding.id
+        // 주기가 무엇이든 **이번 점검에서는** 보인다 — 방금 여기서 넣은 줄이다. 다음 주부터는 주기를 따른다.
+        ledger.queuedIDs?.insert(id)
+        // `나중에` 가 돌아갈 곳은 폼을 닫은 순간의 값이다 — 새 종목은 남고, 그 뒤 이 화면에서 고친 것만 돌아간다.
+        ledger.originals[id] = (holding.valueMinor, holding.lastEnteredValueMinor, holding.lastEnteredAt)
+        // 폼에서 이미 적었으니 다녀간 줄이다 — 진행 막대와 `남은 n건` 이 이 줄을 다시 세지 않는다.
+        visited.insert(id)
+        ledger.visitedAtOpen.insert(id)
+        VisitedStore.save(visited, anchor: ReviewWeek.anchor(for: .now))
+        Task { @MainActor in
+            // 시트가 다 내려간 뒤에 그 줄로 — 어느 계좌 아래에 들어갔는지 보인다. 커서는 주지 않는다(값은 이미 적었다).
+            try? await Task.sleep(for: .milliseconds(350))
+            withAnimation(.easeOut(duration: 0.2)) { scrollProxy?.scrollTo(id, anchor: .center) }
+        }
+    }
+
+    /// CI 스크린샷용 — 열리고 잠시 뒤 계좌 줄을 펼친다. 펼치며 커서가 첫 줄을 떠나 "다녀간 줄" 로 적히는데,
+    /// 시뮬레이터에 남으면 뒤에 찍는 점검 화면의 진행이 달라진다 — 열 때 것으로 되돌려 둔다.
+    private func showAddDemo() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(1500))
+            guard !isChoosingAccount else { return }
+            toggleAccountChoices()
+            try? await Task.sleep(for: .milliseconds(300))
+            visited = ledger.visitedAtOpen
+            VisitedStore.save(visited, anchor: ReviewWeek.anchor(for: .now))
         }
     }
 
@@ -1221,6 +1384,8 @@ final class ReviewLedger {
     @ObservationIgnored var blocked: Set<UUID> = []
     /// **캡처로 채운 줄의 띠지** (222번). 화면이 다시 그려야 하므로 지켜본다.
     var captureMarks: [UUID: CaptureMark] = [:]
+    /// **점검 안에서 넣고 있는 새 종목** (282번 · K5). 폼이 내려간 뒤 살아 있으면 큐에 들인다.
+    @ObservationIgnored var adding: Holding?
 
     func reset() {
         queuedIDs = nil
@@ -1229,5 +1394,6 @@ final class ReviewLedger {
         visitedAtOpen = []
         blocked = []
         captureMarks = [:]
+        adding = nil
     }
 }

@@ -19,6 +19,14 @@
 | `43-lookback.png` · `44-lookback-diary.png` | `돌아보기` 탭 첫 화면 · 그 안의 `목 · 실 · 감` |
 | `45-whats-new.png` | 업데이트 뒤 첫 실행에 뜨는 `새로워진 것` |
 | `46-lookback-large-text.png` · `47-plan-large-text.png` | 큰 글씨에서 돌아보기 카드 · 계획 맨 위 단추 |
+| `02-dashboard.png` · `05-review-done.png` | 현황판의 `지금 할 일` 한 장 · 점검 완료의 `다음에 볼 것` (282번 — 따로 인자 없이 그대로 찍힌다) |
+| `48-now-maturity.png` | `지금 할 일` 에 계좌 만기 줄이 선 모습 (`-sampleMaturitySoon` — 체험 자료의 만기를 12일 뒤로) |
+| `49-review-done-month-end.png` | 그 달의 마지막 점검일 때 서는 `n월 회고` 줄 (`-showMonthEndRow`) |
+| `50-review-add.png` | 주간 점검 목록 끝의 `종목 추가` 를 펼친 모습 (`-showReviewAdd`) |
+| `51-assets-drift-filter.png` | 자산 탭을 `비중 어긋남` 으로 좁혔을 때 맨 위의 `…만 보는 중 · 전부 보기` 줄 |
+| `52-contribution.png` | `이번 달 적립` 시트 — 받는 사람이 둘 이상이면 맨 위에 사람 고르는 칸 (`-startContribution`) |
+| `53-whats-new-tabs-first.png` | `새로워진 것` — 탭 안내를 아직 못 본 기기(1.0 에서 바로 올라온 사람)에게 보이는 차례 |
+| `54-now-contribution-seen.png` | 이번 달 적립을 이 달에 열어 본 뒤의 현황판 — `이번 달 적립` 줄이 없다 |
 
 ## `dark/`
 

@@ -33,6 +33,8 @@ struct DiagnosticsView: View {
     /// 때마다 화면이 굳던 것이 이 때문이다.
     @State private var projected: ProjectionResult?
     @State private var isProjecting = false
+    /// 몇 번째 계산인가 — 취소된 계산이 `반영 중` 을 내릴 때, 그 사이 다음 계산이 시작됐는지 이것으로 안다 (282번, `PlanView` 와 같은 꼴).
+    @State private var projectionRun = 0
     // 진단 기준은 가구 하나에 한 벌이다 — 관리자만 바꾼다.
     @Environment(\.canManageHousehold) private var canManageHousehold
 
@@ -70,13 +72,18 @@ struct DiagnosticsView: View {
     /// 한 번 굴린다. `.task(id:)` 가 값이 또 달라지면 이 작업을 취소한다.
     private func runProjection(_ input: ProjectionInput?) async {
         guard let input else { projected = nil; isProjecting = false; return }
+        projectionRun += 1
+        let run = projectionRun
         isProjecting = true
+        // **취소돼도 `반영 중` 을 내린다** (282번). 끝까지 간 계산만 내리면, 계산 도중 다른 화면이 이 화면을 덮어
+        // 취소됐을 때 띠가 돌아올 때까지 남는다(281번에서 `PlanView` 를 고친 것과 같은 병).
+        // 그 사이 다음 계산이 시작됐으면 손대지 않는다 — 그쪽이 내린다.
+        defer { if run == projectionRun { isProjecting = false } }
         let result = await Task.detached(priority: .userInitiated) {
             Projection.run(input)
         }.value
         guard !Task.isCancelled else { return }
         projected = result
-        isProjecting = false
     }
 
     @ViewBuilder

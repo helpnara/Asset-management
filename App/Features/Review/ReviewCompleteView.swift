@@ -21,6 +21,12 @@ struct ReviewCompleteView: View {
     // 더 붙잡아야 토글한 순간 이 화면이 다시 그려진다.
     @AppStorage(AmountPrivacy.key) private var hideAmounts = false
 
+    // **다음에 볼 것** (282번 · K1) 의 재료 — 현황판 `지금 할 일` 과 같은 셈(`NowItems`)을 쓴다.
+    @Fetched(sort: \TodoItem.sortIndex) private var todos: [TodoItem]
+    @Fetched private var accounts: [Account]
+    @AppStorage(ContributionSeen.key) private var contributionSeenMonth = ""
+    @AppStorage(ContributionMode.key) private var contributionTaxFirst = true
+
     let session: ReviewSession
     /// 점검 화면 안에 밀어 넣어 열렸을 때 (144-B) — 닫기는 점검 창을 통째로
     /// 닫는다. 현황판에서 지난 점검을 열 때는 nil 이라 제 창으로 뜬다.
@@ -95,7 +101,7 @@ struct ReviewCompleteView: View {
                 .font(.scaled(14, weight: .semibold))
                 .foregroundStyle(Color.ink)
                 .multilineTextAlignment(.center)
-            Text("현황판의 이번 주 점검에서 합쳐진 기록을 다시 열 수 있습니다.")
+            Text("현황판의 지금 할 일 → 이번 주 점검에서 합쳐진 기록을 다시 열 수 있습니다.")
                 .font(.scaled(12))
                 .foregroundStyle(Color.muted)
                 .multilineTextAlignment(.center)
@@ -122,6 +128,7 @@ struct ReviewCompleteView: View {
             VStack(alignment: .leading, spacing: 0) {
                 headline
                 celebrations
+                nextSection
                 moverSection
                 streakSection
                 memberSection
@@ -185,21 +192,156 @@ struct ReviewCompleteView: View {
                         .padding(.top, 2)
                 }
 
-                if driftCount > 0 {
-                    // 이번 주 입력으로 비중이 어긋난 것이 있으면 여기서 한 번 더
-                    // 말한다. 점검을 마치고 나가는 길목이라 놓치기 어렵다
-                    // (docs/08-feedback.md 14번).
-                    Text("비중이 어긋난 종목 \(driftCount)개")
-                        .font(.scaled(12.5, weight: .medium))
-                        .foregroundStyle(Color.loss)
-                        .padding(.top, 4)
-                }
+                // `비중이 어긋난 종목 n개` 는 아래 `다음에 볼 것` 의 누르는 줄이 됐다 (282번) — 예전에는 여기 빨간 글씨로만
+                // 있어, 읽고 나서 자산 탭을 찾아가 보기를 바꿔야 했다.
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20)
         .padding(.top, 24)
         .padding(.bottom, 8)
+    }
+
+    // MARK: - 다음에 볼 것 (282번 · K1)
+
+    /// 줄 하나가 데려가는 곳.
+    private enum NextStop {
+        case drift, contribution, todos
+        /// 회고 — 그 주의 달이 이번 달이면 이번 달, 달이 넘어갔으면 지난달.
+        case retrospective(lastMonth: Bool)
+    }
+
+    /// **이 점검이 그 달의 마지막 기록인가.** 기록은 주(토요일 기준일)마다 하나라, 다음 주 기준일이 다른 달이면 이 주가 마지막이다.
+    /// 그 달의 숫자가 다 모였으니 회고를 볼 때다. 값은 그 달(1 ~ 12).
+    private var closingMonth: Int? {
+        let calendar = Calendar.app
+        let anchor = session.weekAnchor
+        guard let next = calendar.date(byAdding: .day, value: 7, to: anchor) else { return nil }
+        let month = calendar.component(.month, from: anchor)
+        // CI 스크린샷이 이 줄을 찍을 수 있게 — 달의 마지막 주가 아니어도 세운다.
+        if ProcessInfo.processInfo.arguments.contains("-showMonthEndRow") { return month }
+        return calendar.component(.month, from: next) != month ? month : nil
+    }
+
+    /// **다음에 볼 것** (282번, 12-16 사용자: "권장안대로"). 점검을 끝낸 자리에서 이어서 볼 곳을 **누르는 줄**로 둔다 —
+    /// 예전에는 `비중이 어긋난 종목 n개` 가 글자로만 나와 길이 끊겼다. 해당하는 줄만 뜨고, 하나도 없으면 카드도 없다.
+    /// 누르면 점검 창이 닫히고 그 화면이 열린다.
+    @ViewBuilder
+    private var nextSection: some View {
+        let due = NowItems.due(todos: todos, accounts: accounts)
+        let shares = ContributionSeen.isSeen(contributionSeenMonth) ? []
+            : NowItems.shares(members: driftMembers, plan: Plan.primary(driftPlans), taxFirst: contributionTaxFirst)
+        let drift = driftCount
+        let month = closingMonth
+        if drift > 0 || !shares.isEmpty || !due.isEmpty || month != nil {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("다음에 볼 것")
+                    .font(.scaled(14, weight: .bold))
+                    .foregroundStyle(Color.ink)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 26)
+                    .padding(.bottom, 10)
+
+                VStack(spacing: 0) {
+                    // 이번 주 입력으로 비중이 어긋난 것 (14번) — 자산 탭을 `비중 어긋남` 보기로 좁혀 연다.
+                    if drift > 0 {
+                        nextRow(icon: "scalemass", title: "비중이 어긋난 종목 \(drift)개", trailing: "자산",
+                                tint: .loss, isFirst: true) { go(.drift) }
+                    }
+                    // 이번 달 적립 (278번) — 이 달에 아직 안 열어 봤을 때.
+                    if !shares.isEmpty {
+                        nextRow(icon: "wonsign.circle",
+                                title: "이번 달 적립 \(Won.abbreviated(NowItems.total(shares), suffix: "원"))",
+                                trailing: "자산", isFirst: drift == 0) { go(.contribution) }
+                    }
+                    // 챙길 것 · 계좌 만기 — 30일 안이거나 지난 것. 가장 가까운 것의 남은 날을 옆에 적는다.
+                    if let first = due.first {
+                        nextRow(icon: "checklist", title: "챙길 것 \(due.count)건", trailing: first.text,
+                                tint: first.isLate ? .loss : .brand, lateTrailing: first.isLate,
+                                isFirst: drift == 0 && shares.isEmpty) { go(.todos) }
+                    }
+                    // 그 달의 마지막 점검 — 달의 숫자가 다 모였다.
+                    if let month {
+                        let isLastMonth = month != Calendar.app.component(.month, from: .now)
+                        nextRow(icon: "clock.arrow.circlepath", title: "\(month)월 회고", trailing: "돌아보기",
+                                isFirst: drift == 0 && shares.isEmpty && due.isEmpty) {
+                            go(.retrospective(lastMonth: isLastMonth))
+                        }
+                    }
+                }
+                .cardSurface()
+            }
+        }
+    }
+
+    /// 누르는 줄 하나. 첫 줄이 아니면 위에 가는 줄을 긋는다 — 줄 사이에만 (217번).
+    private func nextRow(icon: String, title: String, trailing: String, tint: Color = .brand,
+                         lateTrailing: Bool = false, isFirst: Bool,
+                         action: @escaping () -> Void) -> some View {
+        VStack(spacing: 0) {
+            if !isFirst {
+                Rectangle().fill(Color.rule).frame(height: 1)
+                    .padding(.leading, Card.inset + Font.scaledLength(24) + 12)
+            }
+            Button(action: action) {
+                HStack(spacing: 12) {
+                    Image(systemName: icon)
+                        .font(.scaled(15, weight: .regular))
+                        .foregroundStyle(tint)
+                        .frame(width: Font.scaledLength(24))
+                    Text(title)
+                        .font(.figure(13.5, weight: .semibold))
+                        .foregroundStyle(Color.ink)
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text(trailing)
+                        .font(.figure(12))
+                        .foregroundStyle(lateTrailing ? Color.loss : Color.muted)
+                        .fixedSize()
+                    Image(systemName: "chevron.right")
+                        .font(.scaled(11, weight: .semibold))
+                        .foregroundStyle(Color.faint)
+                }
+                .padding(.horizontal, Card.inset)
+                .padding(.vertical, 13)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    /// 줄을 눌렀다 — 갈 곳을 적어 두고 창을 닫는다. **탭은 지금 바꾼다** — 창이 내려가면 그 탭이 드러난다.
+    private func go(_ stop: NextStop) {
+        let route = AppRoute.shared
+        switch stop {
+        case .drift:
+            route.wantsDriftFilter = true
+            route.selectedTab = RootView.Tab.assets
+        case .contribution:
+            route.selectedTab = RootView.Tab.assets
+            if onClose != nil {
+                // 시트는 내려가는 창 위로 못 선다 — 점검 창이 다 내려간 뒤 `RootView` 가 연다.
+                route.afterReview = AppRoute.AfterReview(stop: .contribution, at: .now)
+            } else {
+                // 제 창으로 떠 있었다(CI 스크린샷의 길) — 내려갈 시간을 주고 연다.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(700))
+                    route.wantsContribution = true
+                }
+            }
+        case .todos:
+            route.wantsTodos = true
+            route.selectedTab = RootView.Tab.plan
+        case .retrospective(let lastMonth):
+            if lastMonth {
+                route.retrospectiveFromLastMonth = true
+            } else {
+                route.retrospectiveFromThisMonth = true
+            }
+            route.wantsRetrospective = true
+            route.selectedTab = RootView.Tab.lookBack
+        }
+        close()
     }
 
     /// `계획선 12억 3,400만` — 차이는 위 줄(`계획보다 … 뒤에 있습니다`)이 이미 말하므로 되풀이하지 않는다

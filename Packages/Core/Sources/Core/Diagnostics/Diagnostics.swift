@@ -754,6 +754,30 @@ public enum Diagnostics {
         return kinds.contains { $0 != .isa && !filled.contains($0) } ? .watch : .pass
     }
 
+    /// **연말에 아직 채움 표시가 없는 연금 계좌** (282번 — 현황판 `지금 할 일` 의 `올해 한도` 줄).
+    /// `세제혜택 계좌` 진단이 `주의` 인 때와 **같은 조건**이다 — 판정(`taxStatus`)을 그대로 부른다. 진단이 `지킴` 이면 nil.
+    public struct YearEndLimit: Equatable, Sendable {
+        /// 채움 표시가 없는 IRP · 연금저축 — 채우는 순서대로. ISA 는 다음 해로 넘어갈 수 있어 넣지 않는다.
+        public let kinds: [AccountKind]
+        /// 올해 남은 달(이번 달 포함) — 10월 3 · 11월 2 · 12월 1.
+        public let monthsLeft: Int
+    }
+
+    public static func yearEndLimit(_ input: DiagnosticsInput) -> YearEndLimit? {
+        // 진단 기준에서 `세제혜택 계좌` 를 꺼 뒀으면 여기서도 묻지 않는다 (47번) — 끈 것을 다른 자리에서 다시 부르지 않는다.
+        guard input.enabledKinds.contains(.taxAdvantagedOrder) else { return nil }
+        return yearEndLimit(input.limitAccounts, order: input.contributionOrder,
+                            monthsLeft: max(12 - monthOfYear + 1, 0))
+    }
+
+    static func yearEndLimit(_ tracked: [LimitAccountInput], order: [AccountKind], monthsLeft: Int) -> YearEndLimit? {
+        guard !tracked.isEmpty else { return nil }
+        let kinds = fillOrder(tracked, order: order)
+        let filled = filledKinds(tracked)
+        guard taxStatus(monthsLeft: monthsLeft, kinds: kinds, filled: filled) == .watch else { return nil }
+        return YearEndLimit(kinds: kinds.filter { $0 != .isa && !filled.contains($0) }, monthsLeft: monthsLeft)
+    }
+
     /// 연금 계좌는 "해가 바뀌면 사라진다", ISA 는 넘어갈 수 있다고 — 계좌 종류마다 맞는 말로 (239번).
     /// 앱은 세법을 따라가지 않으므로 ISA 쪽은 "가입한 곳의 조건을 확인" 으로 맺는다.
     /// 연말에는 **아직 채움 표시가 없는 것만** 순서대로 말하고, 표시하는 자리를 알려 준다 (265번).

@@ -95,7 +95,9 @@ enum SampleData {
         dadIRP.annualContributionYear = Calendar.app.component(.year, from: .now)  // 체험 자료는 늘 올해 것 (199번 B2)
         // 만기가 있는 계좌. 1페이지 푸터의 `임박한 만기` 가 이걸 읽는다
         // (docs/08-feedback.md 28번). **날짜도 예시다.**
-        dadIRP.maturesOn = Calendar.app.date(byAdding: .day, value: 96, to: .now)
+        // CI 스크린샷이 현황판 `지금 할 일` 의 만기 줄(30일 안)을 찍을 때는 가까운 날로 (282번, `-sampleMaturitySoon`).
+        let maturesSoon = ProcessInfo.processInfo.arguments.contains("-sampleMaturitySoon")
+        dadIRP.maturesOn = Calendar.app.date(byAdding: .day, value: maturesSoon ? 12 : 96, to: .now)
         holding("채권 혼합형", .bond, .fund, "KR", .accumulating, .monthly, 18_500_000, dadIRP, 0, context)
 
         // 받을 돈 — 종목 자리에 빌려준 사람들이 늘어선다. 비중·목표가 없는

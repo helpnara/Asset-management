@@ -37,8 +37,37 @@ final class AppRoute {
     var retrospectiveFromLastMonth = false
     /// 현황판의 오늘의 운용 원칙을 누르면 계획 탭의 원칙 목록까지 밀어 넣는다 (148번 · 281번).
     var wantsPrinciples = false
-    /// 현황판의 챙길 것 카드 · 챙길 것 알림을 누르면 계획 탭의 챙길 것 목록까지 밀어 넣는다 (172 · 280 · 281번).
+    /// 현황판의 챙길 것 줄 · 챙길 것 알림을 누르면 계획 탭의 챙길 것 목록까지 밀어 넣는다 (172 · 280 · 281번).
     var wantsTodos = false
+    /// 현황판 `지금 할 일` 의 `이번 달 적립` · 점검 완료의 `다음에 볼 것` 을 누르면 자산 탭에서 이번 달 적립 시트까지 연다 (282번).
+    /// CI 스크린샷은 `-startContribution` 으로 바로 연다.
+    var wantsContribution = ProcessInfo.processInfo.arguments.contains("-startContribution")
+    /// 점검 완료의 `비중이 어긋난 종목` 을 누르면 자산 탭을 `비중 어긋남` 보기로 좁혀 연다 (282번).
+    /// 보기는 자산 탭이 제 `@AppStorage` 로 바꾼다 — 밖에서 저장값을 직접 쓰지 않는다.
+    var wantsDriftFilter = false
+    /// 회고 화면을 **이번 달로** 돌려 열라는 표시 (282번) — 점검 완료의 `n월 회고`. 돌아보기 탭이 지난달 · 연간을
+    /// 보던 채였어도 이번 달이 열린다. `retrospectiveFromLastMonth` 의 짝이다.
+    var retrospectiveFromThisMonth = false
+    /// **점검 창이 다 내려간 뒤에 열 것** (282번). 점검 완료의 `다음에 볼 것` 이 **시트를 여는 곳**(이번 달 적립)으로 보낼 때
+    /// 맡겨 둔다 — 내려가는 창 위로는 시트가 못 선다. `RootView` 가 창이 다 내려간 순간 `reviewDidClose()` 로 한 번 열고 비운다.
+    var afterReview: AfterReview?
+
+    struct AfterReview {
+        enum Stop { case contribution }
+        let stop: Stop
+        /// 맡긴 시각 — 오래된 것은 열지 않는다.
+        let at: Date
+    }
+
+    /// 점검 창이 다 내려갔다. 맡아 둔 것이 있으면 연다 — 5초가 넘은 것은 버린다(창이 그 일로 닫힌 것이 아니다).
+    func reviewDidClose() {
+        guard let pending = afterReview else { return }
+        afterReview = nil
+        guard Date.now.timeIntervalSince(pending.at) < 5 else { return }
+        switch pending.stop {
+        case .contribution: wantsContribution = true
+        }
+    }
     /// 순자산 궤적 **크게 보기** 창 (204번). 현황판 · 구성원 궤적의 돋보기가 세우고 `RootView` 가 탭 바깥에서
     /// 띄운다 — 탭 안의 `@State` 로 띄우면 아이패드를 돌릴 때 닫힌다(199번 C4). 크게 볼 일이 많은 것이 가로다.
     var expandedTrajectory: TrajectoryChart.Expanded?

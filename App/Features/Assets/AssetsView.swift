@@ -236,6 +236,25 @@ struct AssetsView: View {
                 route.wantsNewMember = false
                 addMember()
             }
+            // 현황판 `지금 할 일` 의 `이번 달 적립` · 점검 완료의 `다음에 볼 것` 에서 넘어왔다 (282번).
+            .onChange(of: route.wantsContribution, initial: true) { _, wants in
+                guard wants else { return }
+                route.wantsContribution = false
+                Task { @MainActor in
+                    // 한 박자 쉰다 — 탭이 처음 그려지는 길이면 목록이 선 뒤에, 점검 창이 막 내려간 길이면 그 뒤에 연다.
+                    try? await Task.sleep(for: .milliseconds(350))
+                    // 받는 사람 중 맨 위 사람부터 보인다 — 다른 사람은 시트 맨 위 칸에서 바꿔 본다.
+                    contributionMember = NowItems.shares(members: members, plan: Plan.primary(plans),
+                                                         taxFirst: contributionTaxFirst).first?.member
+                        ?? members.first { !$0.isGone }
+                }
+            }
+            // 점검 완료의 `비중이 어긋난 종목` (282번) — 어긋난 종목만 좁혀 보인다. 푸는 길은 목록 맨 위 줄.
+            .onChange(of: route.wantsDriftFilter, initial: true) { _, wants in
+                guard wants else { return }
+                route.wantsDriftFilter = false
+                filterRaw = HoldingFilter.drifting.rawValue
+            }
             .sheet(isPresented: $isOrderingMembers) {
                 MemberOrderView(members: members)
             }
@@ -313,6 +332,26 @@ struct AssetsView: View {
 
     private var list: some View {
         List {
+            // **좁혀 보는 중** (282번). 보기를 바꾸면 오른쪽 위 아이콘이 채워질 뿐이라, 점검 완료의 `비중이 어긋난 종목` 으로
+            // 넘어온 사람은 왜 종목이 몇 개뿐인지 알 길이 없었다. 무엇으로 좁혔는지와 푸는 단추를 목록 맨 위에 둔다.
+            // 검색은 제 칸에 검색어가 보이므로 여기 적지 않는다.
+            if filter != .all {
+                Section {
+                    HStack(spacing: 8) {
+                        Image(systemName: "line.3.horizontal.decrease.circle.fill")
+                            .font(.scaled(13))
+                            .foregroundStyle(Color.brand)
+                        Text("\(filter.label)만 보는 중")
+                            .font(.scaled(12.5))
+                            .foregroundStyle(Color.bodyText)
+                        Spacer(minLength: 8)
+                        Button("전부 보기") { filterRaw = HoldingFilter.all.rawValue }
+                            .font(.scaled(12.5, weight: .semibold))
+                            .buttonStyle(.borderless)
+                    }
+                }
+            }
+
             Section {
                 NavigationLink {
                     FamilyAllocationView()
@@ -849,11 +888,8 @@ struct AssetsView: View {
         // 전월세보증금까지 매주 물어봤다 (docs/08-feedback.md 의 Claude 질문 1).
         // 자산군과 상품 종류도 계좌가 정해 준다 — 전월세보증금 계좌에 새 종목이
         // `주식 · ETF / 개별주` 로 뜨지 않게 (docs/08-feedback.md 50번).
-        let assetClass = account.kind.defaultAssetClass
-        let holding = Holding(context: context, name: "", assetClass: assetClass,
-                              instrumentType: assetClass.defaultInstrumentType,
-                              cadence: account.kind.defaultCadence,
-                              account: account, sortIndex: account.sortedHoldings.count)
+        // 만드는 일은 `Holding.makeNew` 가 한다 — 주간 점검 안의 `종목 추가` 와 같은 것 (282번).
+        let holding = Holding.makeNew(in: account, context: context)
         newIDs.insert(holding.id)
         editingHolding = holding
     }

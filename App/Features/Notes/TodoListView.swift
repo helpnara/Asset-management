@@ -57,7 +57,7 @@ struct TodoListView: View {
                                 .font(.scaled(13))
                                 .foregroundStyle(Color.loss)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(maturityTitle(account))
+                                Text(account.ownedTitle)
                                     .font(.scaled(13.5, weight: .medium))
                                     .foregroundStyle(Color.ink)
                                 Text(maturityDetail(account))
@@ -148,28 +148,15 @@ struct TodoListView: View {
             .flatMap(\.sortedAccounts)
             .filter { !$0.isArchived }
             .filter { account in
-                guard let days = daysUntilMaturity(account) else { return false }
+                // 남은 날 셈과 줄 제목은 `Account` 에 있다 — 현황판 `지금 할 일` 과 같은 것을 쓴다 (282번).
+                guard let days = account.daysUntilMaturity else { return false }
                 return days >= -30 && days <= 90
             }
             .sorted { ($0.maturesOn ?? today) < ($1.maturesOn ?? today) }
     }
 
-    private func daysUntilMaturity(_ account: Account) -> Int? {
-        guard let date = account.maturesOn else { return nil }
-        let calendar = Calendar.app
-        return calendar.dateComponents([.day],
-                                       from: calendar.startOfDay(for: .now),
-                                       to: calendar.startOfDay(for: date)).day
-    }
-
-    private func maturityTitle(_ account: Account) -> String {
-        let owner = account.owner?.name ?? ""
-        let name = account.weightLabel
-        return owner.isEmpty ? name : "\(owner) · \(name)"
-    }
-
     private func maturityDetail(_ account: Account) -> String {
-        guard let date = account.maturesOn, let days = daysUntilMaturity(account) else { return "" }
+        guard let date = account.maturesOn, let days = account.daysUntilMaturity else { return "" }
         let day = DateText.full(date)
         if days < 0 { return "\(day) — 만기가 \(-days)일 지났습니다" }
         if days == 0 { return "\(day) — 오늘이 만기입니다" }

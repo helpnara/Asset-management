@@ -173,7 +173,10 @@ struct RootView: View {
                     // 닫힐 때 장부를 비운다 — 다음에 열면 그때 값으로 새로 잡는다 (199번 A1 후속).
                     if !shown { route.reviewLedger.reset() }
                 }
-            )) {
+            ), onDismiss: {
+                // 창이 **다 내려간 뒤** — 점검 완료의 `다음에 볼 것` 이 맡겨 둔 시트를 이제 연다 (282번).
+                route.reviewDidClose()
+            }) {
                 WeeklyReviewView()
                     .statusBand()
                     // 점검 창은 탭 위 알림 줄을 덮는다 — 저장 실패를 여기서도 보인다 (199번 C3).
@@ -470,10 +473,7 @@ struct RootView: View {
             let input = ReviewScheduling.Input(holdings: holdings, sessions: sessions)
             await ReviewScheduling.refresh(input)
 
-            // 기한 알림은 주간 점검과 따로 건다. 시간대 변경·기기 이전에 대비해
-            // 여기서도 통째로 다시 건다.
-            let todoInput = TodoNotifications.Input(items: todos, accounts: accounts)
-            await TodoNotifications.refresh(todoInput)
+            // 기한 · 만기 알림은 아래 `.task(id: maturityStamp)` 가 건다 (282번) — 앱이 뜰 때와 만기일이 바뀔 때.
 
             // 일기 알림도 같은 이유로 여기서 다시 건다. "오늘 이미 적었나" 가
             // 트리거 모양을 정하므로 앞으로 올 때마다도 본다.
@@ -482,6 +482,26 @@ struct RootView: View {
             // 매달 1일 회고 알림 (86번).
             await RetrospectiveNotifications.refresh()
         }
+        // **기한 · 만기 알림 — 앱이 뜰 때, 그리고 계좌의 만기일이 바뀔 때마다 통째로 다시 건다** (282번).
+        // 예전에는 앱이 새로 뜰 때와 챙길 것을 고칠 때만 걸었다 — 계좌 편집에서 만기일만 고치면 앱을 완전히 껐다
+        // 켤 때까지 알림이 옛 날짜에 남았다(다른 기기에서 고친 만기일도 같았다). 날짜 바퀴를 돌리는 동안에는
+        // `.task(id:)` 가 앞의 것을 취소하므로, 멈춘 자리에서 한 번만 건다.
+        .task(id: maturityStamp) {
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            let todoInput = TodoNotifications.Input(items: todos, accounts: accounts)
+            await TodoNotifications.refresh(todoInput)
+        }
+    }
+
+    /// 만기 알림을 정하는 값들 — 어느 계좌의 만기일이 언제인지, 알림에 적히는 이름이 무엇인지, 보관했는지.
+    /// 달라지면 알림을 다시 건다.
+    private var maturityStamp: String {
+        accounts
+            .filter { !$0.isGone && !$0.isArchived && $0.maturesOn != nil }
+            .map { "\($0.id.uuidString):\(Int($0.maturesOn?.timeIntervalSince1970 ?? 0)):\($0.ownedTitle)" }
+            .sorted()
+            .joined(separator: ",")
     }
 
     /// 탭 번호를 여기저기 리터럴로 적으면 하나 끼워 넣을 때 조용히 어긋난다.
