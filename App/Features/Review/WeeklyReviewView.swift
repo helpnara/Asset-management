@@ -468,6 +468,7 @@ struct WeeklyReviewView: View {
         let allAccounts = members.flatMap(\.sortedAccounts)
         // 커서 줄이 친 글자로 다시 써 넣지 않게 — `revertSuspicious` 와 같은 까닭.
         draft = nil
+        var created = 0
         for group in fill.groups {
             guard let account = fillableAccounts.first(where: { $0.id == group.accountID }) else { continue }
             // 계좌 표시를 기억한다 — 같은 표시가 다른 계좌에 있었으면 그쪽은 지운다(사람이 바꿔 고름).
@@ -502,7 +503,33 @@ struct WeeklyReviewView: View {
                     ledger.captureMarks[holding.id] = .missing
                 }
             }
+            // **짝 없는 줄을 새 종목으로** (285번 · K8 절반). 시트에서 사람이 고른 줄만 — 이름은 캡처 그대로, 분류는 이름으로
+            // 고른다(편집 폼의 미리 채우기와 같은 규칙). 값은 이 계좌를 채울 수 있을 때만 넣고, 검산이 맞지 않았으면
+            // 다녀간 줄로 세지 않아 커서가 들른다. `나중에` 로 나가도 종목은 남는다 — 점검 안 `종목 추가`(282번)와 같다.
+            for index in group.creatingIndices(in: account) {
+                let item = group.result.items[index]
+                let holding = Holding.makeNew(in: account, context: context)
+                holding.name = item.name.trimmingCharacters(in: .whitespaces)
+                holding.applyNameClass()
+                let value = canFill ? (item.valueMinor ?? 0) : 0
+                holding.valueMinor = value
+                let id = holding.id
+                ledger.queuedIDs?.insert(id)
+                ledger.originals[id] = (holding.valueMinor, holding.lastEnteredValueMinor, holding.lastEnteredAt)
+                if passes, item.valueMinor != nil {
+                    ledger.captureMarks[id] = .checked
+                    visited.insert(id)
+                    ledger.visitedAtOpen.insert(id)
+                } else {
+                    ledger.captureMarks[id] = value == 0 ? .missing : .unchecked
+                }
+                let subject = [account.owner?.name ?? "", account.name.isEmpty ? account.kind.label : account.name, holding.name]
+                    .filter { !$0.isEmpty }.joined(separator: " · ")
+                ChangeLogger.structureChanged(subject, "캡처에서 새 종목으로 추가했습니다", in: context)
+                created += 1
+            }
         }
+        if created > 0 { Autosave.shared.save(context) }
         VisitedStore.save(visited, anchor: ReviewWeek.anchor(for: .now))
         focus(queue.first { !visited.contains($0.id) }?.id)
     }
@@ -529,8 +556,11 @@ struct WeeklyReviewView: View {
     private func runCaptureDemo() {
         let accounts = fillableAccounts.filter { account in account.sortedHoldings.filter { isQueued($0) }.count >= 2 }
         guard accounts.count >= 2 else { return }
-        let first = demoItems(accounts[0], dropLast: false)
+        var first = demoItems(accounts[0], dropLast: false)
         let second = demoItems(accounts[1], dropLast: true)
+        // `-captureFillNew` — 앱에 없는 종목 한 줄을 더해 `새 종목으로 만들기` 를 고른 모습을 찍는다 (285번).
+        let addsNew = ProcessInfo.processInfo.arguments.contains("-captureFillNew")
+        if addsNew { first.append(CaptureParser.Item(name: "미국 배당 ETF", valueMinor: 1_230_000)) }
         let firstSum = first.compactMap(\.valueMinor).reduce(0, +)
         let secondSum = second.compactMap(\.valueMinor).reduce(0, +)
         var demo = CaptureFillDraft(groups: [
@@ -540,6 +570,7 @@ struct WeeklyReviewView: View {
                                                            totalMinor: secondSum + 90_000, items: second),
                              accountID: accounts[1].id),
         ], failed: 0)
+        if addsNew { demo.groups[0].creating = [first.count - 1] }
         if ProcessInfo.processInfo.arguments.contains("-captureFillApply") {
             demo.groups[1].fillUnchecked = true
             applyCapture(demo)

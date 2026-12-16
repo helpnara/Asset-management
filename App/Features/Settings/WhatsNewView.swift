@@ -15,7 +15,7 @@ import SwiftUI
 /// 못 본 기기에는 탭 → 매주(판 2) → 해마다(판 3) 순서로.
 enum WhatsNew {
     /// 알릴 내용의 판 번호. 기기에 적힌 값보다 크면 한 번 띄운다.
-    static let edition = 4
+    static let edition = 5
     /// 탭이 바뀐 것을 알린 판. 기기에 적힌 값이 이보다 작으면 탭 안내를 아직 못 봤다.
     static let tabsEdition = 1
     static let seenKey = "whatsNew.seenEdition"
@@ -75,6 +75,14 @@ enum WhatsNew {
             detail: "주간 점검을 끝낼 때마다 그때의 기록 전부를 이 기기 안에 한 벌 남깁니다. 설정 탭의 내보내기에서 그 지점으로 되돌리거나 파일로 꺼냅니다."),
     ]
 
+    /// 판 5 — 처음 쓰는 집의 세 걸음과, 캡처에서 바로 만드는 새 종목 (285번).
+    static let starting: [Row] = [
+        Row(icon: "plus.rectangle.on.rectangle", title: "캡처에서 새 종목 만들기",
+            detail: "주간 점검의 캡처로 채우기에서 앱 종목과 짝이 없는 줄을 눌러 새 종목으로 만들기를 고르면, 그 계좌에 캡처의 이름과 금액으로 종목이 생깁니다. 자산군 · 상품 종류 · 나라는 이름으로 고릅니다."),
+        Row(icon: "list.number", title: "시작하기 — 세 걸음",
+            detail: "처음 쓰는 집의 현황판에 구성원 · 계좌와 종목 · 계획 세 걸음이 한 장으로 섭니다. 첫 점검을 끝내면 사라집니다 — 이미 기록이 있는 집에는 보이지 않습니다."),
+    ]
+
     /// 예전 자리 → 지금 자리. 화면에 보이는 이름 그대로 적는다.
     static let moves: [Move] = [
         Move(before: "시뮬레이션 탭", now: "계획 탭 맨 위의 만약에"),
@@ -121,8 +129,10 @@ struct WhatsNewView: View {
                     flowBlock(isLead: false)
                     yearlyBlock(isLead: false)
                     readingBlock(isLead: false)
+                    startingBlock(isLead: false)
                 } else {
-                    readingBlock(isLead: true)
+                    startingBlock(isLead: true)
+                    readingBlock(isLead: false)
                     yearlyBlock(isLead: false)
                     flowBlock(isLead: false)
                     tabsBlock(isLead: false)
@@ -139,6 +149,15 @@ struct WhatsNewView: View {
         .readableWidth()
         .navigationTitle("새로워진 것")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// 판 5 — 처음 넣는 길과 새로 산 종목을 넣는 길.
+    @ViewBuilder
+    private func startingBlock(isLead: Bool) -> some View {
+        heading("처음도, 새로 산 종목도 쉽게",
+                "새 종목을 자산 탭에 먼저 만들지 않아도 캡처에서 바로 들어오고, 처음 쓰는 집에는 무엇부터 넣을지 세 걸음이 보입니다.",
+                isLead: isLead)
+        rows(WhatsNew.starting)
     }
 
     /// 판 4 — 같은 숫자를 읽는 길과 돌아갈 자리.

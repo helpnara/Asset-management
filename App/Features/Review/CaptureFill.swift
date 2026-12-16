@@ -45,6 +45,20 @@ struct CaptureFillGroup: Identifiable {
     var fillUnchecked = false
     /// 사람이 고른 짝(읽은 종목 순번 → 앱 종목, `.some(nil)` = 짝 없음으로 둠).
     var manual: [Int: UUID?] = [:]
+    /// **새 종목으로 만들 줄** (285번 · K8 절반) — 읽은 종목 순번. 짝 없는 줄에서 사람이 골라야 들어온다.
+    /// 그 주에 새로 산 종목을 자산 탭에 먼저 만들지 않아도 캡처 한 번으로 들어오게.
+    var creating: Set<Int> = []
+
+    /// 만들 줄 — 짝이 없고 이름을 읽은 것만. 계좌를 바꿔 골라 그 줄에 저절로 짝이 생겼으면 만들지 않는다.
+    @MainActor
+    func creatingIndices(in account: Account?) -> [Int] {
+        guard account != nil else { return [] }
+        let paired = pairs(in: account)
+        return creating.sorted().filter { index in
+            result.items.indices.contains(index) && paired[index] == nil
+                && !result.items[index].name.trimmingCharacters(in: .whitespaces).isEmpty
+        }
+    }
 
     /// 이 계좌의 이번 점검 종목 가운데 캡처에 짝이 없는 것 — 직접 적을 줄.
     @MainActor
@@ -199,15 +213,26 @@ struct CaptureFillSheet: View {
         }
     }
 
+    /// 새로 만들 종목 수 (285번).
+    private var newCount: Int {
+        draft.groups.reduce(0) { $0 + $1.creatingIndices(in: account($1.accountID)).count }
+    }
+
+    private var applyTitle: String {
+        if fillCount == 0, newCount == 0 { return "채울 값이 없습니다" }
+        if fillCount == 0 { return "새 종목 \(newCount)개 만들기" }
+        return "점검에 채우기 · \(fillCount)건" + (newCount > 0 ? " · 새 종목 \(newCount)개" : "")
+    }
+
     private var applyBar: some View {
         Button {
             onApply(draft)
             dismiss()
         } label: {
-            Text(fillCount == 0 ? "채울 값이 없습니다" : "점검에 채우기 · \(fillCount)건")
+            Text(applyTitle)
         }
         .buttonStyle(PrimaryCapsule(fullWidth: true))
-        .disabled(fillCount == 0)
+        .disabled(fillCount == 0 && newCount == 0)
         .padding(.horizontal, Card.margin)
         .padding(.vertical, 12)
         .background(Color.ground)
@@ -425,20 +450,38 @@ struct CaptureFillSheet: View {
                     .lineLimit(2)
                 if let account {
                     Menu {
-                        Button("짝 없음") { group.wrappedValue.manual[index] = .some(nil) }
+                        Button("짝 없음") {
+                            group.wrappedValue.manual[index] = .some(nil)
+                            group.wrappedValue.creating.remove(index)
+                        }
+                        // **새 종목으로** (285번 · K8 절반) — 이 계좌에 캡처의 이름 그대로 만든다. 분류는 이름으로 고른다.
+                        if !item.name.trimmingCharacters(in: .whitespaces).isEmpty {
+                            Button {
+                                group.wrappedValue.manual[index] = .some(nil)
+                                group.wrappedValue.creating.insert(index)
+                            } label: {
+                                Label("새 종목으로 만들기", systemImage: "plus")
+                            }
+                        }
                         ForEach(account.sortedHoldings) { candidate in
                             Button(candidate.name.isEmpty ? "이름 없음" : candidate.name) {
                                 group.wrappedValue.manual[index] = .some(candidate.id)
+                                group.wrappedValue.creating.remove(index)
                             }
                         }
                     } label: {
-                        if let holding {
+                        if pair == nil, group.wrappedValue.creating.contains(index) {
+                            Text("새 종목으로 만듭니다 · " + Holding.nameClass(for: item.name, in: account, fallbackCountry: "KR").label)
+                                .font(.scaled(11.5))
+                                .foregroundStyle(Color.brand)
+                                .lineLimit(1)
+                        } else if let holding {
                             Text("→ \(holding.name)" + (queued.contains(holding.id) ? "" : " · 이번 점검에 없음"))
                                 .font(.scaled(11.5))
                                 .foregroundStyle(queued.contains(holding.id) ? Color.brand : Color.faint)
                                 .lineLimit(1)
                         } else {
-                            Text("앱 종목과 짝 없음 · 고르기")
+                            Text("앱 종목과 짝 없음 · 고르거나 새로 만들기")
                                 .font(.scaled(11.5))
                                 .foregroundStyle(Color.caution)
                         }

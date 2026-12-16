@@ -572,6 +572,14 @@ jobs:
           shoot 66-review-done-plain-share.png   -skipOnboarding -seedSampleData -startTab dashboard -showReviewComplete -previewPlainShare
           shoot 67-retrospective-plain-share.png -skipOnboarding -seedSampleData -startTab lookback -startRetrospective -retrospectiveScope year -previewPlainShare
           shoot 68-export-restore-points.png     -skipOnboarding -seedSampleData -startTab settings -startExport -seedRestorePoints -exportScrollTo restorePoints
+          # **2.0 ⑤ 처음** (285번). 69 ~ 72: 시작 카드의 걸음마다 — 빈 저장소(구성원부터) · 구성원만 · 종목까지 · 계획까지(첫 점검만 남음).
+          # 점검 기록이 없는 저장소라야 카드가 뜬다(`-seedStarter` 는 거기까지만 넣는다). 01-empty 는 진짜 빈 저장소의 같은 카드다.
+          shoot 69-start-member.png  -skipOnboarding -seedStarter member -startTab dashboard
+          shoot 70-start-holding.png -skipOnboarding -seedStarter holding -startTab dashboard
+          shoot 71-start-ready.png   -skipOnboarding -seedStarter plan -startTab dashboard
+          # 72 · 73: 캡처의 짝 없는 줄을 새 종목으로 — 시트에서 고른 모습 · 채운 뒤 점검 목록(새 줄이 그 계좌 아래에).
+          SHOOT_WAIT=12 shoot 72-capture-new-holding.png -skipOnboarding -seedSampleData -startTab dashboard -startReview -captureFillDemo -captureFillNew
+          SHOOT_WAIT=10 shoot 73-capture-new-filled.png  -skipOnboarding -seedSampleData -startTab dashboard -startReview -captureFillDemo -captureFillNew -captureFillApply
           # **큰 글자** (접근성, docs/10 §3-6). 글자를 접근성 크기로 키웠을 때 표와
           # 카드가 깨지지 않는지 — 에디터 추천의 조건이고 반려 사유는 아니다.
           shoot 25-dashboard-large-text.png -skipOnboarding -seedSampleData -startTab dashboard -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL

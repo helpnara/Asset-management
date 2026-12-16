@@ -318,6 +318,37 @@ enum SampleData {
         }
     }
 
+    // MARK: - 처음 쓰는 집 (285번 · K20 — CI 스크린샷)
+
+    /// `-seedStarter member|holding|plan` — 시작 카드의 걸음마다 한 장씩 찍으려고, 거기까지만 넣은 저장소를 만든다.
+    /// 점검 기록은 넣지 않는다(기록이 있으면 카드가 안 뜬다). 예시 수치.
+    static var starterStage: String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-seedStarter"), arguments.indices.contains(index + 1) else { return nil }
+        return arguments[index + 1]
+    }
+
+    static func seedStarter(_ stage: String, into context: NSManagedObjectContext) {
+        let me = Member(context: context, name: "나", roleNote: "본인", birthYear: 1988, birthMonth: 4,
+                        taxResidency: .korea, colorIndex: 0, sortIndex: 0)
+        guard stage != "member" else { return }
+        let brokerage = account("종합계좌", "증권사 A", .general, me, 0, context)
+        _ = Holding(context: context, name: "국내 ETF A", assetClass: .equity, instrumentType: .etf,
+                    listingCountryCode: "KR", status: .accumulating, cadence: .weekly,
+                    valueMinor: 12_000_000, account: brokerage, sortIndex: 0)
+        _ = Holding(context: context, name: "해외 ETF A", assetClass: .equity, instrumentType: .etf,
+                    listingCountryCode: "US", status: .accumulating, cadence: .weekly,
+                    valueMinor: 8_000_000, account: brokerage, sortIndex: 1)
+        guard stage != "holding" else { return }
+        let plan = Plan(context: context)
+        plan.title = "노후자금 준비"
+        plan.mixToleranceBP = Plan.investableBasisMarker
+        plan.adoptRetirementYear(fromHeadOf: [me])
+        plan.monthlyContributionMinor = 1_000_000
+        plan.monthlySpendingMinor = 3_000_000
+        plan.touch()
+    }
+
     @discardableResult
     private static func account(_ name: String, _ institution: String, _ kind: AccountKind,
                                 _ owner: Member, _ sortIndex: Int,

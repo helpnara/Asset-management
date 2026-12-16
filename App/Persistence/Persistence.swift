@@ -131,6 +131,12 @@ enum Persistence {
         if ProcessInfo.processInfo.arguments.contains("-seedSampleData") {
             return Store(container: makeTrialContainer(), mode: .inMemory)
         }
+        // 처음 쓰는 집의 걸음마다 한 장 (285번) — 거기까지만 넣은 인메모리 저장소.
+        if let stage = SampleData.starterStage {
+            let container = makeEmptyContainer()
+            SampleData.seedStarter(stage, into: container.viewContext)
+            return Store(container: container, mode: .inMemory)
+        }
         // 못 열었을 때의 안내 화면을 CI 가 찍는다 (5-4). 실행 인자는 Xcode · CI 만 넘긴다.
         if ProcessInfo.processInfo.arguments.contains("-simulateStoreFailure") {
             return failed("실행 인자 -simulateStoreFailure — CI 가 이 화면을 찍으려고 일부러 실패시켰습니다.")

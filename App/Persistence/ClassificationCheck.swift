@@ -28,6 +28,57 @@ extension Holding {
     }
 }
 
+extension Holding {
+    /// 분류 네 칸 — 이름이 말하는 값.
+    struct NameClass: Equatable {
+        var assetClass: AssetClass
+        var instrumentType: InstrumentType
+        var country: String
+        var investmentCountry: String
+
+        /// `ETF · 미국` · `개별주 · 한국` · `채권 · 한국` · `예적금` — 캡처 시트가 새 종목 줄에 적는다.
+        /// 주식은 상품 종류로 적고(자산군 이름이 `주식 · ETF` 라 겹친다), 나라가 없는 자산군은 나라를 뺀다.
+        var label: String {
+            var parts = [assetClass == .equity ? instrumentType.label : assetClass.label]
+            if !NameClassifier.nationless(assetClass) { parts.append(NameClassifier.countryLabel(investmentCountry)) }
+            return parts.joined(separator: " · ")
+        }
+    }
+
+    /// **새 종목의 분류를 이름으로 고른다** (272 · 273번의 미리 채우기 규칙 — 편집 폼과 캡처의 새 종목이 함께 쓴다, 285번).
+    /// 이름에 단서가 없으면 계좌 이름 · 기관(금 계좌)을, 그것도 없으면 계좌 종류의 기본값을 쓴다.
+    /// 그 계좌 종류가 못 담는 자산군은 고르지 않는다.
+    static func nameClass(for name: String, in account: Account?, fallbackCountry: String) -> NameClass {
+        let kind = account?.kind ?? .other
+        let allowed = kind.allowedAssetClasses
+        let hint = NameClassifier.hint(forHolding: name)
+        var assetClass = kind.defaultAssetClass
+        if let suggested = hint?.assetClass {
+            if allowed.contains(suggested) { assetClass = suggested }
+        } else if kind.countsAsInvestable,
+                  case let (suggested, _)? = NameClassifier.assetClass(forAccount: account?.name ?? "",
+                                                                       institution: account?.institution ?? ""),
+                  allowed.contains(suggested) {
+            assetClass = suggested
+        }
+        var type = assetClass.defaultInstrumentType
+        if let suggested = hint?.instrumentType, assetClass.allowedInstrumentTypes.contains(suggested) { type = suggested }
+        let country = hint?.countryCode ?? fallbackCountry
+        // 투자 국가는 이름의 나라 낱말, 없으면 상장 국가를 따른다 (273번).
+        return NameClass(assetClass: assetClass, instrumentType: type, country: country,
+                         investmentCountry: hint?.investmentCountryCode ?? country)
+    }
+
+    /// 지금 이름으로 분류 네 칸을 채운다 — 사람이 폼을 거치지 않고 생긴 종목(캡처)에 쓴다.
+    func applyNameClass() {
+        let named = Holding.nameClass(for: name, in: account, fallbackCountry: listingCountryCode)
+        assetClass = named.assetClass
+        instrumentType = named.instrumentType
+        listingCountryCode = named.country
+        investmentCountry = named.investmentCountry
+    }
+}
+
 enum ClassificationCheck {
     /// 어긋난 곳 하나 — 계좌(종류)이거나 종목(자산군 · 상품 종류 · 국가).
     struct Item: Identifiable {

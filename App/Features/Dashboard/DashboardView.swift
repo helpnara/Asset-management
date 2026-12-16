@@ -13,6 +13,7 @@ struct DashboardView: View {
     @AppStorage(ReviewSettings.minuteKey) private var reviewMinute = ReviewSettings.defaultMinute
     // 주간 점검은 **숫자를 적어 넣는** 화면이라 보기 전용이면 열 이유가 없다.
     @Environment(\.canEdit) private var canEdit
+    @Environment(\.canManageHousehold) private var canManageHousehold
     @Environment(\.self) private var environment
     /// 당겨서 새로고침의 결과 한 줄 (73번).
     @State private var refreshNote: String?
@@ -83,9 +84,12 @@ struct DashboardView: View {
                         if SyncLoadingHint.shouldShow {
                             SyncLoadingHint()
                         } else {
-                            emptyState
+                            // 빈 화면의 단추 하나 대신 세 걸음을 세운다 (285번 · K20).
+                            startCard
                         }
                     } else {
+                        // **처음 쓰는 집** — 기록이 하나도 없는 동안만 맨 위에 (285번). 걸음을 정하는 것은 관리자다.
+                        if startState.isVisible, canManageHousehold { startCard }
                         // **순서는 사용자가 정한다** (83번). 기본은 목·실·감이 맨 위 —
                         // 매일 여는 첫 화면에서 처음 만나는 것이 오늘 한 줄이어야
                         // 매일 쓴다 (마지막 묶음 1).
@@ -1534,34 +1538,28 @@ struct DashboardView: View {
         .padding(.bottom, 10)
     }
 
-    /// 빈 상태는 다음 한 걸음을 **누를 수 있게** 둔다 (설계 2.7).
-    /// "자산 탭으로 가세요"라고 적어만 두면 거기서 멈추는 사람이 생긴다.
-    private var emptyState: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("아직 등록된 자산이 없습니다")
-                .font(.scaled(15, weight: .bold))
-                .foregroundStyle(Color.ink)
-            Text("구성원을 먼저 추가하세요.\n한 명 · 한 종목만 넣어도 합계가 그려집니다.")
-                .font(.scaled(12.5))
-                .foregroundStyle(Color.muted)
-                .lineSpacing(4)
+    // MARK: - 시작하기 (285번 · K20)
 
-            Button {
-                AppRoute.shared.wantsNewMember = true
-                AppRoute.shared.selectedTab = RootView.Tab.assets
-            } label: {
-                Label("구성원 추가하기", systemImage: "person.badge.plus")
-                    .font(.scaled(14, weight: .semibold))
-                    .foregroundStyle(Color.onBrand)
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 8)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(Color.brand)
-            .padding(.top, 8)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
-        .padding(.top, 40)
+    /// 세 걸음이 어디까지 왔나 — 새로 적는 값 없이 있는 것으로 센다(`StartSteps`).
+    private var startState: StartSteps.State {
+        let contribution = plan?.effectiveMonthlyContribution(members: members).minorUnits ?? 0
+        return StartSteps.state(.init(
+            memberCount: members.count,
+            holdingCount: holdings.count,
+            hasContribution: contribution > 0,
+            hasSpending: (plan?.monthlySpendingMinor ?? 0) > 0,
+            hasRecords: !snapshots.isEmpty || sessions.contains(where: \.isComplete)))
+    }
+
+    private var startCard: some View {
+        let names = members.map { $0.name.isEmpty ? "이름 없음" : $0.name }
+        let memberText = names.count > 1 ? "\(names[0]) 외 \(names.count - 1)명" : (names.first ?? "")
+        let contribution = plan?.effectiveMonthlyContribution(members: members) ?? .zero(.krw)
+        let planText = "매월 적립 \(Won.abbreviated(contribution)) · 월 생활비 \(Won.abbreviated(plan?.monthlySpending ?? .zero(.krw)))"
+        return StartCard(state: startState,
+                         memberText: memberText,
+                         holdingText: "계좌 \(accounts.count)개 · 종목 \(holdings.count)개",
+                         planText: planText,
+                         canReview: canEdit)
     }
 }

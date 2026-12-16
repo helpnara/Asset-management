@@ -970,24 +970,10 @@ struct HoldingEditView: View {
     /// 단서가 없으면 계좌 이름 · 기관(금 계좌)을, 그것도 없으면 계좌의 기본값을 쓴다.
     private func prefillFromName() {
         guard isNew, !holding.isGone, let auto = autoClass, AutoClass(of: holding) == auto else { return }
-        let kind = holding.account?.kind ?? .other
-        let allowed = kind.allowedAssetClasses
-        let hint = NameClassifier.hint(forHolding: holding.name)
-        var assetClass = kind.defaultAssetClass
-        if let suggested = hint?.assetClass {
-            if allowed.contains(suggested) { assetClass = suggested }
-        } else if kind.countsAsInvestable,
-                  case let (suggested, _)? = NameClassifier.assetClass(forAccount: holding.account?.name ?? "",
-                                                                       institution: holding.account?.institution ?? ""),
-                  allowed.contains(suggested) {
-            assetClass = suggested
-        }
-        var type = assetClass.defaultInstrumentType
-        if let suggested = hint?.instrumentType, assetClass.allowedInstrumentTypes.contains(suggested) { type = suggested }
-        let country = hint?.countryCode ?? auto.country
-        // 투자 국가는 이름의 나라 낱말, 없으면 상장 국가를 따른다 (273번).
-        let next = AutoClass(assetClass: assetClass, instrumentType: type, country: country,
-                             investmentCountry: hint?.investmentCountryCode ?? country)
+        // 고르는 규칙은 `Holding.nameClass` 한 곳에 있다 — 캡처에서 만드는 새 종목도 같은 것을 쓴다 (285번).
+        let named = Holding.nameClass(for: holding.name, in: holding.account, fallbackCountry: auto.country)
+        let next = AutoClass(assetClass: named.assetClass, instrumentType: named.instrumentType, country: named.country,
+                             investmentCountry: named.investmentCountry)
         guard next != auto else { return }
         holding.assetClass = next.assetClass
         holding.instrumentType = next.instrumentType

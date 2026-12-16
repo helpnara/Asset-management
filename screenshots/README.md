@@ -37,6 +37,8 @@
 | `66-review-done-plain-share.png` | 점검 완료의 **금액 빼고 공유** 그림 — 화면 맨 위에 같은 그림을 그려 찍는다 (`-previewPlainShare`) |
 | `67-retrospective-plain-share.png` | 회고(연간)의 **금액 빼고 공유** 그림 (`-previewPlainShare`) |
 | `68-export-restore-points.png` | `설정 → 내보내기` 의 **저절로 남긴 되돌리기 지점** (`-seedRestorePoints -exportScrollTo restorePoints`) |
+| `69-start-member.png` · `70-start-holding.png` · `71-start-ready.png` | **시작하기 — 세 걸음** (285번): 구성원만 · 종목까지 · 계획까지(`첫 점검 남기기`) — `-seedStarter member|holding|plan` |
+| `72-capture-new-holding.png` · `73-capture-new-filled.png` | 캡처의 짝 없는 줄을 **새 종목으로 만들기** — 시트 · 채운 뒤 점검 목록 (`-captureFillDemo -captureFillNew` (+ `-captureFillApply`)) |
 
 ## `dark/`
 
