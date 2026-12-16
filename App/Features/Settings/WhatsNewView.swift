@@ -15,7 +15,7 @@ import SwiftUI
 /// 못 본 기기에는 탭 → 매주(판 2) → 해마다(판 3) 순서로.
 enum WhatsNew {
     /// 알릴 내용의 판 번호. 기기에 적힌 값보다 크면 한 번 띄운다.
-    static let edition = 3
+    static let edition = 4
     /// 탭이 바뀐 것을 알린 판. 기기에 적힌 값이 이보다 작으면 탭 안내를 아직 못 봤다.
     static let tabsEdition = 1
     static let seenKey = "whatsNew.seenEdition"
@@ -63,6 +63,18 @@ enum WhatsNew {
             detail: "기록을 시작한 달과 해는 첫 기록부터 증감을 냅니다. 전에는 앞선 기록이 없다며 증감을 내지 못했습니다."),
     ]
 
+    /// **읽기 · 안전** (판 4 · 284번) — 화면에 보이는 이름 그대로 적는다.
+    static let reading: [Row] = [
+        Row(icon: "calendar.badge.clock", title: "계획보다 몇 달 앞",
+            detail: "현황판과 점검 완료의 계획 대비 줄 끝에 약 4개월 앞처럼 계획선 위의 자리를 함께 적습니다. 차이가 한 달이 안 되거나 1% 안쪽이면 적지 않습니다."),
+        Row(icon: "hand.tap", title: "만약에 — 한 번 눌러 보기",
+            detail: "월 10만원 더 · 은퇴 2년 늦게 · 수익률 1%p 낮게 · 시장이 30% 빠지면. 누르면 그 손잡이만 옮기고, 다시 누르면 돌아옵니다."),
+        Row(icon: "eye.slash", title: "금액 빼고 공유",
+            detail: "점검 완료 · 회고 · 결산의 그림으로 공유 바로 아래에 있습니다. 금액 대신 비율 · 주수 · 계획 대비만 담습니다."),
+        Row(icon: "arrow.counterclockwise.circle", title: "저절로 남긴 되돌리기 지점",
+            detail: "주간 점검을 끝낼 때마다 그때의 기록 전부를 이 기기 안에 한 벌 남깁니다. 설정 탭의 내보내기에서 그 지점으로 되돌리거나 파일로 꺼냅니다."),
+    ]
+
     /// 예전 자리 → 지금 자리. 화면에 보이는 이름 그대로 적는다.
     static let moves: [Move] = [
         Move(before: "시뮬레이션 탭", now: "계획 탭 맨 위의 만약에"),
@@ -108,8 +120,10 @@ struct WhatsNewView: View {
                     tabsBlock(isLead: true)
                     flowBlock(isLead: false)
                     yearlyBlock(isLead: false)
+                    readingBlock(isLead: false)
                 } else {
-                    yearlyBlock(isLead: true)
+                    readingBlock(isLead: true)
+                    yearlyBlock(isLead: false)
                     flowBlock(isLead: false)
                     tabsBlock(isLead: false)
                 }
@@ -125,6 +139,15 @@ struct WhatsNewView: View {
         .readableWidth()
         .navigationTitle("새로워진 것")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// 판 4 — 같은 숫자를 읽는 길과 돌아갈 자리.
+    @ViewBuilder
+    private func readingBlock(isLead: Bool) -> some View {
+        heading("읽기 쉽게, 잃지 않게",
+                "계획 대비를 달 수로도 읽고, 금액 없이도 보여 주고, 잘못 지워도 돌아갈 자리가 생겼습니다. 새로 적어 넣을 것은 없습니다.",
+                isLead: isLead)
+        rows(WhatsNew.reading)
     }
 
     /// 판 3 — 해마다 돌아오는 일.

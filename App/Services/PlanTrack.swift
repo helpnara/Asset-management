@@ -69,6 +69,34 @@ enum PlanTrack {
         let text: String
         /// 종이에 적는 짧은 꼴 — `계획 대비 +2,300만`
         let compact: String
+        /// **계획선 위의 자리** (284번 · K10) — 앞이면 양수, 뒤면 음수의 달 수. 1% 안쪽이거나 한 달이 안 되거나
+        /// 계획선이 내려가는 구간이면 nil (`PlanLead`).
+        var leadMonths: Int?
+
+        /// `약 4개월 앞` · `약 3개월 뒤`
+        var leadText: String? {
+            guard let leadMonths else { return nil }
+            return PlanLead.text(months: leadMonths) + (leadMonths > 0 ? " 앞" : " 뒤")
+        }
+
+        /// `계획보다 2,300만원 앞서 있습니다 · 약 4개월 앞` — 화면이 적는 한 줄. 달 수는 금액이 아니라 가리지 않는다.
+        var textWithLead: String { Self.joined(text, leadText) }
+
+        static func joined(_ text: String, _ lead: String?) -> String {
+            guard let lead else { return text }
+            return text + " · " + lead
+        }
+
+        /// **금액 없이 적는 꼴** (284번 · K13 — 금액을 뺀 공유 그림). 달 수를 낼 수 있으면 그것으로
+        /// (`계획보다 약 4개월 앞서 있습니다`), 없으면 계획 금액에 견준 비율로(`계획보다 2.3% 앞서 있습니다`).
+        var plainText: String {
+            if isWithinBand { return text }
+            let tail = isAhead ? "앞서 있습니다" : "뒤에 있습니다"
+            if let leadMonths { return "계획보다 \(PlanLead.text(months: leadMonths)) \(tail)" }
+            guard onPlan.minorUnits != 0 else { return isAhead ? "계획보다 앞서 있습니다" : "계획보다 뒤에 있습니다" }
+            let share = Decimal(abs(delta.minorUnits)) / Decimal(abs(onPlan.minorUnits))
+            return "계획보다 \(PercentFormatter.oneDecimal(share))% \(tail)"
+        }
     }
 
     static func gap(_ projection: ProjectionResult?, actual: Money, at date: Date = .now,
@@ -91,7 +119,9 @@ enum PlanTrack {
         return Gap(
             onPlan: onPlan, actual: actual, delta: delta, isAhead: ahead, isWithinBand: false,
             text: ahead ? "계획보다 \(size) 앞서 있습니다" : "계획보다 \(size) 뒤에 있습니다",
-            compact: "계획 대비 \(ahead ? "+" : "−")\(Won.compact(Money(minorUnits: abs(delta.minorUnits), currency: .krw)))"
+            compact: "계획 대비 \(ahead ? "+" : "−")\(Won.compact(Money(minorUnits: abs(delta.minorUnits), currency: .krw)))",
+            // 금액으로 앞인데 달 수가 뒤로 나오는 일은 없다 — 같은 계획 값(`onPlan`)에서 걷는다.
+            leadMonths: projection.leadMonths(actual: actual, at: date, calendar: calendar)
         )
     }
 

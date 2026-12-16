@@ -591,7 +591,10 @@ struct YearEndView: View {
         .buttonStyle(.bordered)
         .tint(Color.ink)
 
-        footnote("그림에는 금액이 그대로 나옵니다 — 가리기가 켜져 있어도요.")
+        // 가족 밖에 보여 줄 때 — 금액 대신 비율 · 주수 · 계획 대비만 (284번 · K13).
+        PlainShareButton { RetrospectiveCard.share(summary, plain: true) }
+
+        footnote(PlainShareButton.footnote)
     }
 
     /// 올해를 닫는 12월에는 `올해의 한 줄`, 해가 넘어간 뒤에는 `2026년의 한 줄`.

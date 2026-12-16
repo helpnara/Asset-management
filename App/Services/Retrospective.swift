@@ -85,6 +85,8 @@ enum Retrospective {
         let totalOnlyWeeks: Int
         let members: [MemberLine]
         let planGapText: String?
+        /// 금액 없이 적은 계획 대비 (284번 · K13 — 금액을 뺀 공유 그림). `계획보다 약 4개월 앞서 있습니다`.
+        let planGapPlainText: String?
         let planGapIsAhead: Bool
         let diaryDays: Int
         let structureChanges: Int
@@ -181,6 +183,7 @@ enum Retrospective {
         }
 
         var gapText: String?
+        var gapPlainText: String?
         var gapAhead = false
         if let last {
             // 부르는 쪽이 이미 굴린 계획선이 있으면 그것을 쓴다 (263번 B1). 현황판은 본문에서 이 요약을 만들어,
@@ -194,7 +197,9 @@ enum Retrospective {
             }
             if let gap = PlanTrack.gap(projection, actual: Money(minorUnits: last.netWorthMinor, currency: .krw),
                                        at: last.weekAnchor) {
-                gapText = gap.text
+                // 금액 옆에 계획선 위의 자리를 함께 (284번 · K10) — 현황판 · 점검 완료와 같은 줄.
+                gapText = gap.textWithLead
+                gapPlainText = gap.plainText
                 gapAhead = gap.isAhead
             }
         }
@@ -218,6 +223,7 @@ enum Retrospective {
             totalOnlyWeeks: inPeriod.filter(\.isTotalOnly).count,
             members: lines,
             planGapText: gapText,
+            planGapPlainText: gapPlainText,
             planGapIsAhead: gapAhead,
             diaryDays: diaryDays,
             structureChanges: periodLogs.filter { $0.kind == .structure }.count,

@@ -302,6 +302,16 @@ struct RootView: View {
                 guard monitor.lastImport?.succeeded == true else { return }
                 scheduleReconcile()
             }
+            // **되돌리기 지점 따라잡기** (284번 · K18). 가장 최근에 끝낸 점검의 지점이 이 기기에 없으면 한 벌 남긴다 —
+            // 점검을 다른 가족 폰에서 끝낸 주, 그리고 이 판으로 올린 첫날이다. 앱이 앞에 온 뒤 한참 쉬었다가 본다
+            // (첫 화면과 동기화가 먼저다). 체험 자료(CI)로는 남기지 않는다.
+            .task(id: scenePhase == .active) {
+                guard scenePhase == .active else { return }
+                if case .inMemory = Persistence.mode { return }
+                try? await Task.sleep(for: .seconds(8))
+                guard !Task.isCancelled else { return }
+                RestorePointStore.catchUp(from: context)
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     sharing.refreshState()

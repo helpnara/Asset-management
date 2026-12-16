@@ -38,6 +38,8 @@ struct ExportView: View {
     @State private var restoreFailed = false
     /// 전체 백업을 만들지 못한 까닭 (5-5). 예전에는 빈 파일이 조용히 나갔다.
     @State private var backupProblem: String?
+    /// 저절로 남긴 되돌리기 지점 (284번 · K18). 화면이 뜰 때와 되돌린 뒤에 다시 읽는다.
+    @State private var points: [RestorePointStore.Point] = []
 
     /// 백업 각주 (152번 1-7). "사본이 이 아이폰 하나뿐" 은 iCloud 가 붙어
     /// 있으면 **틀린 말**이다. 그렇다고 iCloud 가 백업을 대신하지도 않는다 —
@@ -56,6 +58,20 @@ struct ExportView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            list
+                // CI 스크린샷이 아래쪽 구역을 찍게 (284번) — `-exportScrollTo restorePoints`.
+                .task {
+                    let arguments = ProcessInfo.processInfo.arguments
+                    guard let index = arguments.firstIndex(of: "-exportScrollTo"),
+                          arguments.indices.contains(index + 1) else { return }
+                    try? await Task.sleep(for: .milliseconds(400))
+                    proxy.scrollTo(arguments[index + 1], anchor: .top)
+                }
+        }
+    }
+
+    private var list: some View {
         List {
             Section {
                 Button {
@@ -137,6 +153,24 @@ struct ExportView: View {
                 Text(LocalizedStringKey(backupFootnote))
             }
 
+            // **저절로 남긴 되돌리기 지점** (284번 · K18). 백업을 만들어 둔 적이 없어도 돌아갈 자리가 있게.
+            Section {
+                if points.isEmpty {
+                    Text("아직 없습니다. 주간 점검을 끝내면 그때의 기록이 한 벌 남습니다.")
+                        .font(.scaled(12.5))
+                        .foregroundStyle(Color.muted)
+                } else {
+                    ForEach(points) { point in
+                        restorePointRow(point)
+                    }
+                }
+            } header: {
+                Text("저절로 남긴 되돌리기 지점")
+            } footer: {
+                Text(restorePointFootnote)
+            }
+            .id("restorePoints")
+
             // **되돌리기** (docs/08-feedback.md 40번).
             // 내보내기만 있고 되돌리기가 없었다. iCloud 는 삭제까지 동기화하므로
             // 잘못 지운 것을 되찾을 길이 하나도 없었다.
@@ -173,8 +207,12 @@ struct ExportView: View {
                                     set: { if !$0 { pending = nil } }),
                presenting: pending) { document in
             Button("되돌리기", role: .destructive) {
+                // **되돌리기 직전의 상태를 한 벌 남긴다** (284번 · K18) — 잘못 되돌렸을 때 돌아올 자리.
+                // 남기지 못해도 되돌리기는 한다(사람이 고른 일이다) — 못 남긴 까닭은 지점 목록 아래에 적힌다.
+                RestorePointStore.saveBeforeRestore(from: context)
                 restoreFailed = !BackupDocument.restore(document, into: context)
                 pending = nil
+                points = RestorePointStore.list()
             }
             Button("그만두기", role: .cancel) { pending = nil }
         } message: { document in
@@ -207,6 +245,67 @@ struct ExportView: View {
         .readableWidth()
         .navigationTitle("내보내기")
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            // CI 스크린샷이 목록을 찍게 — 체험 자료로 지점 셋을 먼저 만든다.
+            if ProcessInfo.processInfo.arguments.contains("-seedRestorePoints") {
+                RestorePointStore.seedForScreenshots(from: context)
+            }
+            points = RestorePointStore.list()
+        }
+    }
+
+    // MARK: - 되돌리기 지점 (284번)
+
+    private var restorePointFootnote: String {
+        var text = "주간 점검을 끝낼 때마다 그때의 기록 전부를 이 기기 안에 한 벌 남깁니다. 한 주에 하나씩 최근 \(RestorePoints.weeklyLimit)주치를 두고, 되돌리기 직전의 상태도 \(RestorePoints.beforeRestoreLimit)벌까지 남깁니다. 파일 앱에는 보이지 않고 앱을 지우면 함께 사라집니다 — 오래 둘 것은 줄을 눌러 파일로 꺼내 두세요."
+        if !canManageHousehold { text += " 되돌리기는 관리자 기기에서만 할 수 있습니다." }
+        if let failure = RestorePointStore.lastFailure { text += "\n\n마지막 지점을 남기지 못했습니다: \(failure)" }
+        return text
+    }
+
+    /// 지점 한 줄. 누르면 `이 지점으로 되돌리기`(관리자) · `파일로 꺼내기` 가 뜬다.
+    private func restorePointRow(_ point: RestorePointStore.Point) -> some View {
+        Menu {
+            if canManageHousehold {
+                Button(role: .destructive) {
+                    open(point)
+                } label: {
+                    Label("이 지점으로 되돌리기", systemImage: "arrow.counterclockwise")
+                }
+            }
+            ShareLink(item: StoredBackupFile(url: point.url, name: point.exportName),
+                      preview: SharePreview(point.exportName)) {
+                Label("파일로 꺼내기", systemImage: "square.and.arrow.up")
+            }
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(point.title)
+                        .font(.scaled(14))
+                        .foregroundStyle(Color.ink)
+                        .multilineTextAlignment(.leading)
+                    Text(point.detail)
+                        .font(.figure(11.5))
+                        .foregroundStyle(Color.muted)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "ellipsis.circle")
+                    .font(.scaled(15))
+                    .foregroundStyle(Color.muted)
+            }
+            .contentShape(Rectangle())
+        }
+    }
+
+    /// 지점을 읽어 **확인 창까지만** 띄운다 — 손으로 고른 파일과 같은 길이다.
+    private func open(_ point: RestorePointStore.Point) {
+        do {
+            pending = try RestorePointStore.load(point)
+        } catch let problem as BackupDocument.ReadError {
+            restoreProblem = problem.message
+        } catch {
+            restoreProblem = "지점 파일을 읽지 못했습니다."
+        }
     }
 
     // MARK: - 되돌리기
@@ -245,7 +344,7 @@ struct ExportView: View {
         }
         let counts = "구성원 \(document.members.count)명 · 계좌 \(accountCount)개 · 종목 \(holdingCount)개 · 주간 기록 \(document.snapshots.count)주"
         return DateText.full(document.exportedAt) + " 백업\n\n" + counts
-            + "\n\n지금 이 기기에 있는 기록은 전부 지워지고 이 파일의 내용으로 바뀝니다. 되돌릴 수 없습니다."
+            + "\n\n지금 이 기기에 있는 기록은 전부 지워지고 이 파일의 내용으로 바뀝니다. 지금 상태는 되돌리기 직전 지점으로 한 벌 남겨 둡니다."
     }
 
     // MARK: - 1페이지
@@ -370,6 +469,18 @@ struct PDFFile: Transferable {
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .pdf) { try ExportFile.write($0.data, named: $0.name) }
+            .suggestedFileName { $0.name }
+    }
+}
+
+/// 기기 안에 남긴 되돌리기 지점을 꺼낸다 (284번 · K18). 고를 때 읽어 이름 붙은 파일로 건넨다 — 목록을 그릴 때
+/// 지점 열 벌을 전부 읽지 않게.
+struct StoredBackupFile: Transferable {
+    let url: URL
+    let name: String
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .json) { try ExportFile.write(Data(contentsOf: $0.url), named: $0.name) }
             .suggestedFileName { $0.name }
     }
 }

@@ -126,6 +126,12 @@ struct ReviewCompleteView: View {
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                // CI 가 금액을 뺀 공유 그림을 찍는 자리 (284번) — 공유 창은 시뮬레이터 그림으로 남길 수 없다.
+                if PlainShareButton.showsPreview {
+                    ReviewShareCard(content: shareContent, plain: true)
+                        .environment(\.colorScheme, .light)
+                        .padding(16)
+                }
                 headline
                 celebrations
                 nextSection
@@ -139,6 +145,15 @@ struct ReviewCompleteView: View {
         .background(Color.ground)
         .task(id: gapStamp) { planGap = computePlanGap() }
         .task(id: moverStamp) { movers = isFirstEver ? nil : computeMovers() }
+        // **점검을 막 끝냈으면 되돌리기 지점을 한 벌 남긴다** (284번 · K18). 화면이 자리 잡은 뒤에 —
+        // 지난 점검을 다시 열어 본 것(`onClose == nil`)은 끝낸 것이 아니라 남기지 않는다.
+        .task {
+            guard onClose != nil, !session.isGone else { return }
+            let week = session.weekAnchor
+            try? await Task.sleep(for: .milliseconds(1200))
+            guard !Task.isCancelled, !session.isGone else { return }
+            RestorePointStore.saveWeekly(week: week, from: context)
+        }
         .readableWidth(background: .ground)
         .onAppear { if onClose != nil { didArrive = true } }
         .sensoryFeedback(.success, trigger: didArrive)
@@ -180,7 +195,7 @@ struct ReviewCompleteView: View {
                 // 로드맵 M2 도 "점검 완료 화면 포함" 이라고 적어 두었는데
                 // 37번에서는 현황판에만 붙이고 여기를 빠뜨렸다.
                 if let gap = planGap {
-                    Text(gap.text)
+                    Text(gap.textWithLead)
                         .font(.figure(13, weight: .medium))
                         .foregroundStyle(gap.isAhead ? Color.gain : Color.loss)
                         .padding(.top, 6)
@@ -619,9 +634,13 @@ struct ReviewCompleteView: View {
                         .padding(.vertical, 13)
                         .background(Color.brandSoft, in: Capsule())
                 }
-                Text("그림에는 금액이 그대로 나옵니다 — 가리기가 켜져 있어도요.")
+                // 가족 밖에 보여 줄 때 — 금액 대신 비율 · 주수 · 계획 대비만 (284번 · K13).
+                PlainShareButton { ReviewShareCard.share(shareContent, plain: true) }
+                Text(PlainShareButton.footnote)
                     .font(.scaled(11))
                     .foregroundStyle(Color.faint)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(3)
             }
             Button {
                 close()

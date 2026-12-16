@@ -88,6 +88,11 @@ struct RetrospectiveView: View {
                 if let year = yearEndYear {
                     yearEndRow(YearEndClosing.route(for: year, sessions: sessions))
                 }
+                // CI 가 금액을 뺀 공유 그림을 찍는 자리 (284번) — 공유 창은 시뮬레이터 그림으로 남길 수 없다.
+                if PlainShareButton.showsPreview {
+                    RetrospectiveCard(summary: current, forPrint: true, plain: true)
+                        .environment(\.colorScheme, .light)
+                }
                 RetrospectiveCard(summary: current)
                 // 달마다 · 주마다 그림 (276번) — 월봉 · 연봉 대신 넣은 돈 · 자란 돈 막대.
                 RetrospectiveChart(period: period, points: weeklyValues,
@@ -109,7 +114,12 @@ struct RetrospectiveView: View {
                 .tint(Color.ink)
                 .disabled(!current.hasRecords)
 
-                Text("넣은 돈은 계획의 월 적립을 날수로 나눠 어림한 값입니다. 그림에는 금액이 그대로 나옵니다 — 가리기가 켜져 있어도요.")
+                // 가족 밖에 보여 줄 때 — 금액 대신 비율 · 주수 · 계획 대비만 (284번 · K13).
+                if current.hasRecords {
+                    PlainShareButton { RetrospectiveCard.share(summary, plain: true) }
+                }
+
+                Text("넣은 돈은 계획의 월 적립을 날수로 나눠 어림한 값입니다. " + PlainShareButton.footnote)
                     .font(.scaled(11))
                     .foregroundStyle(Color.faint)
                     .lineSpacing(3)
@@ -219,13 +229,16 @@ struct RetrospectiveView: View {
 struct RetrospectiveCard: View {
     let summary: Retrospective.Summary
     var forPrint = false
+    /// **금액을 뺀 그림** (284번 · K13) — 금액 대신 비율 · 주수 · 계획선 위의 자리만 담는다. 종이 색으로 그린다
+    /// (`forPrint` 와 함께 쓴다).
+    var plain = false
 
     /// **그림으로 만들어 공유 시트를 띄운다.** 그림은 가리기를 거치지 않는다 — 공유하려고 만든 것이니
     /// 숫자가 있어야 한다. 회고 화면과 결산의 마지막 장(283번)이 같은 그림을 낸다.
     @MainActor
-    static func share(_ summary: Retrospective.Summary) {
+    static func share(_ summary: Retrospective.Summary, plain: Bool = false) {
         let renderer = ImageRenderer(content:
-            RetrospectiveCard(summary: summary, forPrint: true)
+            RetrospectiveCard(summary: summary, forPrint: true, plain: plain)
                 .frame(width: 420)
                 .padding(20)
                 .background(Color.white)
@@ -254,7 +267,17 @@ struct RetrospectiveCard: View {
                 }
                 if !summary.milestones.isEmpty {
                     Rectangle().fill(rule).frame(height: 1).padding(.vertical, 12)
-                    milestoneRows
+                    if plain {
+                        // 고개의 이름에는 금액이 들어 있다(`5억을 넘었습니다`) — 몇 개인지만 적는다.
+                        HStack(spacing: 6) {
+                            Text("🎉")
+                            Text("넘은 고개 \(summary.milestones.count)개")
+                                .font(.scaled(12, weight: .medium))
+                                .foregroundStyle(ink)
+                        }
+                    } else {
+                        milestoneRows
+                    }
                 }
                 if forPrint { signature }
             } else {
@@ -285,9 +308,49 @@ struct RetrospectiveCard: View {
         forPrint ? KoreanAmountFormatter.compact(value, sign: sign) : Won.compact(value, sign: sign)
     }
 
+    /// 기간을 연 금액에 견준 비율 — `+3.4%` (284번). 연 금액이 0 이하면 견줄 수 없다.
+    static func percent(_ value: Money, of base: Money?) -> String? {
+        guard let base, base.minorUnits > 0 else { return nil }
+        let text = PercentFormatter.oneDecimal(Decimal(value.minorUnits) / Decimal(base.minorUnits))
+        if text.hasPrefix("-") { return "−" + String(text.dropFirst()) + "%" }
+        return (value.minorUnits > 0 ? "+" : "") + text + "%"
+    }
+
+    @ViewBuilder
+    private var plainHeadline: some View {
+        if let change = summary.attribution?.change {
+            if let percent = Self.percent(change, of: summary.baseTotal) {
+                Text(percent)
+                    .font(.figure(30, weight: .semibold))
+                    .foregroundStyle(change.isNegative ? loss : gain)
+            } else {
+                Text(change.isNegative ? "줄었습니다" : "늘었습니다")
+                    .font(.scaled(22, weight: .semibold))
+                    .foregroundStyle(change.isNegative ? loss : gain)
+            }
+            Text(summary.measuredFromFirstRecord && summary.firstRecord != nil
+                 ? "순자산 · 첫 기록 \(DateText.short(summary.firstRecord ?? .now))부터"
+                 : "순자산 · 기간을 열 때보다")
+                .font(.figure(12))
+                .foregroundStyle(muted)
+        } else {
+            Text("첫 기록입니다")
+                .font(.scaled(22, weight: .semibold))
+                .foregroundStyle(ink)
+        }
+        if let text = summary.planGapPlainText {
+            Text(text)
+                .font(.figure(12, weight: .medium))
+                .foregroundStyle(summary.planGapIsAhead ? gain : loss)
+                .padding(.top, 2)
+        }
+    }
+
     private var headline: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if let change = summary.attribution?.change {
+            if plain {
+                plainHeadline
+            } else if let change = summary.attribution?.change {
                 Text((forPrint ? KoreanAmountFormatter.abbreviated(change, suffix: "원", sign: .always)
                                : Won.abbreviated(change, suffix: "원", sign: .always)))
                     .font(.figure(30, weight: .semibold))
@@ -297,7 +360,9 @@ struct RetrospectiveCard: View {
                     .font(.figure(30, weight: .semibold))
                     .foregroundStyle(ink)
             }
-            if let base = summary.baseTotal, let end = summary.endTotal {
+            if plain {
+                EmptyView()
+            } else if let base = summary.baseTotal, let end = summary.endTotal {
                 // 한 달 사이는 억 단위 한 자리로는 같아 보인다 — 만 단위까지 적는다.
                 Text("\(longMoney(base)) → \(longMoney(end))")
                     .font(.figure(12))
@@ -315,7 +380,7 @@ struct RetrospectiveCard: View {
                     .font(.scaled(11))
                     .foregroundStyle(muted)
             }
-            if let text = summary.planGapText {
+            if !plain, let text = summary.planGapText {
                 Text(text)
                     .font(.figure(12, weight: .medium))
                     .foregroundStyle(summary.planGapIsAhead ? gain : loss)
@@ -326,7 +391,16 @@ struct RetrospectiveCard: View {
 
     @ViewBuilder
     private var attributionRows: some View {
-        if let split = summary.attribution {
+        if plain, let split = summary.attribution {
+            // 금액 대신 기간을 연 금액에 견준 비율로 — 셋의 관계(증감 = 넣은 돈 + 자란 돈)는 그대로 읽힌다.
+            HStack(spacing: 0) {
+                stat("증감", Self.percent(split.change, of: summary.baseTotal) ?? "—",
+                     split.change.isNegative ? loss : gain)
+                stat("넣은 돈", Self.percent(split.contributed, of: summary.baseTotal) ?? "—", ink)
+                stat("자란 돈", Self.percent(split.gained, of: summary.baseTotal) ?? "—",
+                     split.gained.isNegative ? loss : gain)
+            }
+        } else if let split = summary.attribution {
             HStack(spacing: 0) {
                 stat("증감", money(split.change, sign: .always), split.change.isNegative ? loss : gain)
                 stat("넣은 돈", money(split.contributed, sign: .always), ink)
@@ -383,12 +457,12 @@ struct RetrospectiveCard: View {
                         .font(.scaled(11))
                         .foregroundStyle(muted)
                     Spacer()
-                    if let change = member.change {
+                    if !plain, let change = member.change {
                         Text(money(change, sign: .always))
                             .font(.figure(12, weight: .medium))
                             .foregroundStyle(change.isNegative ? loss : gain)
                     }
-                    if let end = member.end {
+                    if !plain, let end = member.end {
                         Text(money(end))
                             .font(.figure(12, weight: .medium))
                             .foregroundStyle(ink)

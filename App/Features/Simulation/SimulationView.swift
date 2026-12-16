@@ -107,6 +107,9 @@ struct SimulationView: View {
         var inflationBP: Int
         /// 연 변동성. 0이면 밴드가 한 줄로 붙는다.
         var volatilityBP: Int
+        /// **시장이 한 번 빠진 데서 다시 굴린다** (284번 · K12). 0 이면 지금 금액 그대로. 손잡이는 없고
+        /// `한 번 눌러 보기` 의 단추로만 켠다 — 시나리오에는 담지 않는다(저장 칸이 없다).
+        var marketDropBP = 0
     }
 
     var body: some View {
@@ -134,6 +137,7 @@ struct SimulationView: View {
             VStack(spacing: 14) {
                 headline(plan, current)
                 chartCard(plan, knobs: current, changed: current != Knobs(plan, members: members))
+                presetCard(plan, current)
                 knobCard(plan, current)
                 resetRow(plan, current)
                 spreadCard
@@ -153,6 +157,12 @@ struct SimulationView: View {
             let planned = Knobs(plan, members: members)
             if knobs == nil || memory.planned != planned { knobs = planned }
             memory.planned = planned
+            // CI 스크린샷이 단추를 켠 모습을 찍게 (284번) — `-whatIfPreset drop`(monthly · retire · return · drop).
+            let arguments = ProcessInfo.processInfo.arguments
+            if let index = arguments.firstIndex(of: "-whatIfPreset"), arguments.indices.contains(index + 1),
+               let preset = presets(plan, planned).first(where: { $0.id == arguments[index + 1] }) {
+                knobs = preset.toggled
+            }
         }
         // **계획이 바뀌면 손잡이를 거기에 맞춘다** (155번).
         //
@@ -223,6 +233,88 @@ struct SimulationView: View {
                     .font(.figure(11.5))
                     .foregroundStyle(Color.muted)
             }
+            // 손잡이에는 안 보이는 가정이라 큰 숫자 곁에 적는다 (284번).
+            if knobs.marketDropBP != 0 {
+                Text("지금 투자자산이 \(PercentFormatter.integer(Decimal(knobs.marketDropBP) / 10_000))% 빠진 데서 굴린 값입니다")
+                    .font(.scaled(11.5))
+                    .foregroundStyle(Color.loss)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(cardBackground)
+    }
+
+    // MARK: - 한 번 눌러 보기 (284번 · K12)
+
+    /// 손잡이 하나를 계획 값에서 한 걸음 옮기는 단추. 켜져 있으면 다시 눌러 그 손잡이만 계획 값으로 돌린다.
+    /// 켜짐은 따로 들지 않는다 — 손잡이가 그 자리에 있으면 켜진 것이다(손으로 돌려 맞춰도 켜진다).
+    private struct Preset: Identifiable {
+        let id: String
+        let title: String
+        let isOn: Bool
+        /// 눌렀을 때의 손잡이.
+        let toggled: Knobs
+    }
+
+    private func presets(_ plan: Plan, _ current: Knobs) -> [Preset] {
+        let planned = Knobs(plan, members: members)
+        var list: [Preset] = []
+        func add(_ id: String, _ title: String, _ path: WritableKeyPath<Knobs, Int>, _ target: Int) {
+            let base = planned[keyPath: path]
+            // 옮길 자리가 계획 값과 같으면(수익률이 이미 0%) 단추를 내지 않는다.
+            guard target != base else { return }
+            let isOn = current[keyPath: path] == target
+            var next = current
+            next[keyPath: path] = isOn ? base : target
+            list.append(Preset(id: id, title: title, isOn: isOn, toggled: next))
+        }
+        add("monthly", "월 10만원 더", \.monthlyMinor, planned.monthlyMinor + 100_000)
+        add("retire", "은퇴 2년 늦게", \.retirementYear, min(planned.retirementYear + 2, currentYear + 50))
+        add("return", "수익률 1%p 낮게", \.returnBP, max(planned.returnBP - 100, 0))
+        add("drop", "시장이 30% 빠지면", \.marketDropBP, Knobs.marketDropPresetBP)
+        return list
+    }
+
+    private func presetCard(_ plan: Plan, _ current: Knobs) -> some View {
+        let items = presets(plan, current)
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("한 번 눌러 보기")
+                .font(.scaled(12.5, weight: .medium))
+                .foregroundStyle(Color.bodyText)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: Font.scaledLength(132)), spacing: 8)],
+                      alignment: .leading, spacing: 8) {
+                ForEach(items) { item in
+                    Button {
+                        knobs = item.toggled
+                    } label: {
+                        HStack(spacing: 5) {
+                            if item.isOn {
+                                Image(systemName: "checkmark")
+                                    .font(.scaled(10.5, weight: .bold))
+                            }
+                            Text(item.title)
+                                .font(.scaled(12.5, weight: .medium))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                        }
+                        .foregroundStyle(item.isOn ? Color.onBrand : Color.brand)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .padding(.horizontal, 8)
+                        .background(item.isOn ? Color.brand : Color.brandSoft, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(item.isOn ? .isSelected : [])
+                }
+            }
+            Text(current.marketDropBP != 0
+                 ? "시장 하락은 계획 수익률로 굴리는 투자자산이 지금 한 번 빠진 데서 다시 굴립니다. 채권 · 금 · 예적금 · 부동산은 그대로 두고, 회복은 가정하지 않습니다."
+                 : "누르면 그 손잡이만 계획 값에서 한 걸음 옮깁니다. 다시 누르면 돌아옵니다 — 계획은 바뀌지 않습니다.")
+                .font(.scaled(11))
+                .foregroundStyle(Color.faint)
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
@@ -609,8 +701,14 @@ struct SimulationView: View {
                         Label("지금 조합 저장", systemImage: "bookmark")
                             .font(.scaled(12))
                     }
-                    .disabled(outcome == nil)
+                    // 시장 하락은 시나리오에 담을 칸이 없다 — 켠 채로 저장하면 불러올 때 다른 금액이 나온다 (284번).
+                    .disabled(outcome == nil || knobs.marketDropBP != 0)
                 }
+            }
+            if canEdit, knobs.marketDropBP != 0 {
+                Text("시장 하락을 켠 동안에는 저장하지 않습니다 — 시나리오에는 하락이 담기지 않습니다.")
+                    .font(.scaled(11))
+                    .foregroundStyle(Color.faint)
             }
 
             if scenarios.isEmpty {
@@ -862,7 +960,9 @@ struct SimulationView: View {
         // 시나리오와 같은 한 길(`settingInvestmentReturn`)을 쓴다 — 예전에는
         // 여기서 따로 모든 투자 덩어리를 덮어써서, 계좌에 따로 적은 수익률이
         // 있는 집에서 `계획대로` 와 `이 설정` 이 같은 8% 인데도 달랐다 (63번).
-        var adjusted = input.settingInvestmentReturn(Ratio(basisPoints: knobs.returnBP))
+        // 시장이 빠진 데서 출발한다면 먼저 줄인다 (284번) — 그 뒤는 같은 길이다.
+        var adjusted = input.droppingInvestments(by: Ratio(basisPoints: knobs.marketDropBP))
+            .settingInvestmentReturn(Ratio(basisPoints: knobs.returnBP))
         adjusted.monthlyContribution = Money(minorUnits: knobs.monthlyMinor, currency: .krw)
         adjusted.postRetirementReturn = Ratio(basisPoints: knobs.postReturnBP)
         adjusted.inflation = Ratio(basisPoints: knobs.inflationBP)
@@ -894,6 +994,8 @@ struct SimulationView: View {
 extension SimulationView.Knobs {
     /// 주식 위주 포트폴리오의 대략적인 연 변동성. 밴드의 기본 폭이 된다.
     static let defaultVolatilityBP = 1_500
+    /// `시장이 30% 빠지면` 단추가 켜는 값 (284번).
+    static let marketDropPresetBP = 3_000
 
     /// **계획이 실제로 굴리는 값에서 출발한다.** 구성원별로 나눠 넣는 집은
     /// 계획의 한 덩어리 칸이 옛 값이라, 그걸 읽으면 `계획` 선과 `지금 조건`

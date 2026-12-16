@@ -32,7 +32,7 @@ struct EraseAllView: View {
                         Label("데이터 전부 지우기", systemImage: "trash")
                     }
                 } footer: {
-                    Text("구성원 · 계좌 · 종목 · 지난 기록 · 계획 · 일기까지 전부 지웁니다. iCloud 로 퍼져 가족의 기기에서도 사라지고, 되돌릴 수 없습니다. 가족 초대는 남습니다 — 끊으려면 설정의 가족 에서 하세요.")
+                    Text("구성원 · 계좌 · 종목 · 지난 기록 · 계획 · 일기까지 전부 지웁니다. 이 기기에 저절로 남긴 되돌리기 지점도 함께 지웁니다. iCloud 로 퍼져 가족의 기기에서도 사라지고, 되돌릴 수 없습니다. 가족 초대는 남습니다 — 끊으려면 설정의 가족 에서 하세요.")
                 }
 
                 Section {
@@ -56,6 +56,8 @@ struct EraseAllView: View {
             Button("지우기", role: .destructive) {
                 guard phrase.trimmingCharacters(in: .whitespaces) == Self.keyword else { return }
                 if BackupDocument.wipeAll(in: context) {
+                    // 저절로 남긴 되돌리기 지점도 함께 지운다 (284번) — 전부 지운다고 했으면 전부다.
+                    RestorePointStore.removeAll()
                     dismiss()
                 } else {
                     eraseFailed = true

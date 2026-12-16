@@ -242,9 +242,11 @@ struct DashboardView: View {
             // 사실은 총액이 줄어도 남는다 — 그 한 줄이 토요일마다 앱을 여는
             // 이유가 된다. 로드맵 M2 의 완료 기준이 이 줄이다.
             if let gap = planGap {
-                Text(gap.text)
+                // 금액 옆에 **계획선 위의 자리**를 함께 적는다 (284번 · K10) — `· 약 4개월 앞`.
+                Text(gap.textWithLead)
                     .font(.figure(13, weight: .medium))
                     .foregroundStyle(gap.isAhead ? Color.gain : Color.loss)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 8)
             }
             }

@@ -33,6 +33,10 @@
 | `62-review-done-year-end.png` | 그해의 마지막 점검일 때 `다음에 볼 것` 에 서는 `…년 결산` 줄 (`-showYearEndRow`) |
 | `63-retrospective-year.png` | 회고를 `연간` 으로 뒀을 때 — `…년 결산 넘겨 보기` 줄과 쓰기 시작한 해의 증감 (`-retrospectiveScope year`) |
 | `64-year-end-new-year-large-text.png` | 큰 글씨에서 `새해에 다시 볼 것` |
+| `65-whatif-preset-drop.png` | `만약에` 의 **한 번 눌러 보기** (284번) — `시장이 30% 빠지면` 을 켠 모습 (`-whatIfPreset drop`). 꺼진 모습은 `07` |
+| `66-review-done-plain-share.png` | 점검 완료의 **금액 빼고 공유** 그림 — 화면 맨 위에 같은 그림을 그려 찍는다 (`-previewPlainShare`) |
+| `67-retrospective-plain-share.png` | 회고(연간)의 **금액 빼고 공유** 그림 (`-previewPlainShare`) |
+| `68-export-restore-points.png` | `설정 → 내보내기` 의 **저절로 남긴 되돌리기 지점** (`-seedRestorePoints -exportScrollTo restorePoints`) |
 
 ## `dark/`
 

@@ -563,6 +563,15 @@ jobs:
           shoot 63-retrospective-year.png   -skipOnboarding -seedSampleData -startTab lookback -startRetrospective -retrospectiveScope year
           # 64: 큰 글자에서 `새해에 다시 볼 것` — 줄 넷과 단추 둘이 깨지지 않는지.
           shoot 64-year-end-new-year-large-text.png -skipOnboarding -seedSampleData -startTab dashboard -startYearEnd -yearEndPage newYear -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+          # 2.0 ④ 읽기 · 안전 (284번). 65: `만약에` 의 `한 번 눌러 보기` 에서 `시장이 30% 빠지면` 을 켠 모습
+          # (`-whatIfPreset drop`) — 꺼진 모습은 07 에 찍힌다. 66 · 67: 금액을 뺀 공유 그림 — 공유 창은 시뮬레이터
+          # 그림으로 남길 수 없어 같은 그림을 화면 맨 위에 그린다(`-previewPlainShare`). 68: `설정 → 내보내기` 의
+          # `저절로 남긴 되돌리기 지점` — 체험 자료로 지점 셋을 만들어(`-seedRestorePoints`) 그 구역까지 내린다.
+          # `계획보다 … 앞서 있습니다 · 약 n개월 앞` 은 02(현황판) · 05(점검 완료)에 함께 찍힌다.
+          SHOOT_WAIT=12 shoot 65-whatif-preset-drop.png -skipOnboarding -seedSampleData -startTab whatif -whatIfPreset drop
+          shoot 66-review-done-plain-share.png   -skipOnboarding -seedSampleData -startTab dashboard -showReviewComplete -previewPlainShare
+          shoot 67-retrospective-plain-share.png -skipOnboarding -seedSampleData -startTab lookback -startRetrospective -retrospectiveScope year -previewPlainShare
+          shoot 68-export-restore-points.png     -skipOnboarding -seedSampleData -startTab settings -startExport -seedRestorePoints -exportScrollTo restorePoints
           # **큰 글자** (접근성, docs/10 §3-6). 글자를 접근성 크기로 키웠을 때 표와
           # 카드가 깨지지 않는지 — 에디터 추천의 조건이고 반려 사유는 아니다.
           shoot 25-dashboard-large-text.png -skipOnboarding -seedSampleData -startTab dashboard -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
