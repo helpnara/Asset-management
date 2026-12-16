@@ -78,14 +78,15 @@ struct DashboardView: View {
                     header
 
                     if members.isEmpty {
-                        // 오늘 한 줄은 자산이 없어도 쓴다 (마지막 묶음 1).
-                        DiaryCard()
                         // "아직 없는 것" 과 "아직 안 온 것" 은 다른 화면이다 (53번).
                         if SyncLoadingHint.shouldShow {
+                            // 오늘 한 줄은 자산이 없어도 쓴다 (마지막 묶음 1).
+                            DiaryCard()
                             SyncLoadingHint()
                         } else {
-                            // 빈 화면의 단추 하나 대신 세 걸음을 세운다 (285번 · K20).
+                            // 빈 화면의 단추 하나 대신 세 걸음을 세운다 (285번 · K20) — 처음 여는 화면의 맨 위다.
                             startCard
+                            DiaryCard()
                         }
                     } else {
                         // **처음 쓰는 집** — 기록이 하나도 없는 동안만 맨 위에 (285번). 걸음을 정하는 것은 관리자다.

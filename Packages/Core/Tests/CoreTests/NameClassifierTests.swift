@@ -44,6 +44,28 @@ struct NameClassifierTests {
         #expect(NameClassifier.hint(forHolding: "GLD")?.assetClass == .commodity)
     }
 
+    @Test("이름에 ETF 라고 적혀 있으면 상표 · 티커가 없어도 ETF — 영문 단어 속 글자는 아니다 (285번)")
+    func etfWord() {
+        let dividend = NameClassifier.hint(forHolding: "미국 배당 ETF")
+        #expect(dividend?.instrumentType == .etf)
+        #expect(dividend?.assetClass == nil)
+        #expect(dividend?.countryCode == nil)          // 상장한 나라는 이름으로 알 수 없다
+        #expect(dividend?.investmentCountryCode == "US")
+        #expect(NameClassifier.hint(forHolding: "Vanguard S&P 500 ETF")?.instrumentType == .etf)
+        // 한글에 붙여 써도 — 자산군은 금, 상품 종류는 ETF.
+        let gold = NameClassifier.hint(forHolding: "금ETF")
+        #expect(gold?.assetClass == .commodity)
+        #expect(gold?.instrumentType == .etf)
+        // `Netflix` 안의 `etf` 는 낱말이 아니다.
+        #expect(NameClassifier.hint(forHolding: "Netflix") == nil)
+        // 이미 ETF 로 적힌 종목에는 말하지 않고, 개별주로 적힌 것만 짚는다.
+        #expect(NameClassifier.mismatches(.init(accountName: "위탁", accountKind: .general, holdingName: "가나 ETF",
+                                                assetClass: .equity, instrumentType: .etf, countryCode: "KR")).isEmpty)
+        let found = NameClassifier.mismatches(.init(accountName: "위탁", accountKind: .general, holdingName: "가나 ETF",
+                                                    assetClass: .equity, instrumentType: .stock, countryCode: "KR"))
+        #expect(found.map(\.field) == [.instrumentType])
+    }
+
     @Test("단서가 없으면 아무 말도 하지 않는다")
     func noClue() {
         #expect(NameClassifier.hint(forHolding: "삼성전자") == nil)

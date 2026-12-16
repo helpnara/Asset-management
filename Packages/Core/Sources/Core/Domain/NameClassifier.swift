@@ -146,6 +146,12 @@ public enum NameClassifier {
             hint.countryCode = "KR"
             clues.append(brand.uppercased())
         }
+        // 2-1) 이름에 `ETF` 라고 적힌 것 (285번) — 상표나 티커가 없어도 ETF 다(`Vanguard S&P 500 ETF` · `미국 배당 ETF`).
+        //      낱말이 통째로 같거나 한글에 붙은 영문 조각일 때만. 상장 국가는 이름으로 알 수 없어 그대로 둔다.
+        if hint.instrumentType == nil, text.hasAbbreviation("etf") {
+            hint.instrumentType = .etf
+            clues.append("ETF")
+        }
         // 3) 자산군 낱말.
         if hint.assetClass == nil {
             if case let (word, assetClass)? = assetClassWord(text) {
