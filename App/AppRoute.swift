@@ -53,7 +53,11 @@ final class AppRoute {
     var afterReview: AfterReview?
 
     struct AfterReview {
-        enum Stop { case contribution }
+        enum Stop {
+            case contribution
+            /// 그해의 마지막 점검을 끝낸 자리에서 누른 `결산` (283번).
+            case yearEnd(YearEndRoute)
+        }
         let stop: Stop
         /// 맡긴 시각 — 오래된 것은 열지 않는다.
         let at: Date
@@ -66,8 +70,12 @@ final class AppRoute {
         guard Date.now.timeIntervalSince(pending.at) < 5 else { return }
         switch pending.stop {
         case .contribution: wantsContribution = true
+        case .yearEnd(let target): yearEnd = target
         }
     }
+    /// **한 해 결산** 창 (283번 · K4). 현황판 `지금 할 일` · 점검 완료 · 회고의 결산 줄이 세우고 `RootView` 가 탭 바깥에서
+    /// 띄운다 — 점검 창 · 궤적 크게 보기와 같은 까닭이다(탭 안의 `@State` 로 띄우면 아이패드를 돌릴 때 닫힌다, 199번 C4).
+    var yearEnd: YearEndRoute?
     /// 순자산 궤적 **크게 보기** 창 (204번). 현황판 · 구성원 궤적의 돋보기가 세우고 `RootView` 가 탭 바깥에서
     /// 띄운다 — 탭 안의 `@State` 로 띄우면 아이패드를 돌릴 때 닫힌다(199번 C4). 크게 볼 일이 많은 것이 가로다.
     var expandedTrajectory: TrajectoryChart.Expanded?

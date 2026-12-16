@@ -54,6 +54,8 @@ struct DashboardView: View {
     @AppStorage(DashboardCard.hiddenKey) private var hiddenCardsRaw = ""
     /// **이번 달 적립을 이 달에 열어 봤나** (282번) — 열어 본 순간 `지금 할 일` 의 그 줄이 사라지게 여기서 쥔다.
     @AppStorage(ContributionSeen.key) private var contributionSeenMonth = ""
+    /// 이 기기에서 끝까지 넘겨 본 결산의 해 (283번) — `지금 할 일` 의 결산 줄이 이것으로 꺼진다.
+    @AppStorage(YearEndSeen.key) private var yearEndSeenYear = 0
     /// 세제혜택 고려 (279번) — 자산 탭의 한 줄과 같은 방식으로 나눈 몫을 읽는다.
     @AppStorage(ContributionMode.key) private var contributionTaxFirst = true
     /// 연말에 아직 채움 표시가 없는 연금 계좌 (282번) — 진단과 같은 자리(`runProjections`)에서 한 번 잰다.
@@ -267,14 +269,26 @@ struct DashboardView: View {
         let shares = ContributionSeen.isSeen(contributionSeenMonth) ? []
             : NowItems.shares(members: members, plan: plan, taxFirst: contributionTaxFirst)
         let planYears = PlanTrack.yearsSincePlanReview(plan)
+        let closing = closingYearEnd
         // 머리글의 `n건` — 아직 할 것만 센다. 끝낸 점검 · 적을 수 없는 사람의 점검 줄은 세지 않는다.
         // (참 · 거짓을 모아 세는 꼴로 둔다 — `? 1 : 0` 을 다섯 번 더하면 형 검사가 느려진다.)
-        let pending: [Bool] = [canEdit && !didReviewThisWeek, !shares.isEmpty, yearEndLimit != nil, planYears != nil]
+        let pending: [Bool] = [canEdit && !didReviewThisWeek, !shares.isEmpty, yearEndLimit != nil, planYears != nil,
+                               closing != nil]
         let count = due.count + pending.filter { $0 }.count
 
         sectionHeader("지금 할 일", trailing: count > 0 ? "\(count)건" : "")
         VStack(spacing: 0) {
             weeklyRow
+
+            // **한 해 결산 · 새해 계획** (283번 · K4) — 그해의 마지막 점검을 끝낸 뒤부터 1월 31일까지.
+            // 끝까지 넘겨 보면 이 기기에서는 사라진다. 그 철의 일이라 점검 바로 아래에 둔다.
+            if let closing {
+                nowRule
+                nowRow(icon: "flag.checkered", title: "\(closing.year)년 결산 · 새해 계획",
+                       detail: "한 해를 넘겨 보고 새해 계획을 맞춥니다") {
+                    AppRoute.shared.yearEnd = closing
+                }
+            }
 
             // **이번 달 적립** (278 · 279번) — 달이 바뀌면 뜨고, 한 번 열어 보면 그 달에는 사라진다.
             if !shares.isEmpty {
@@ -338,6 +352,15 @@ struct DashboardView: View {
         }
         // 바탕(`ground`) 위 둥근 카드 한 장 (35 · 217번).
         .cardSurface()
+    }
+
+    /// **지금 닫을 해의 결산** (283번) — 창이 열려 있고(그해 마지막 점검 뒤 ~ 1월 31일), 넘겨 볼 숫자가 있고,
+    /// 이 기기에서 아직 끝까지 안 넘겼을 때. 닫는 때가 아니면(2 ~ 11월 · 그해 마지막 점검 전) 스냅샷은 훑지 않는다.
+    private var closingYearEnd: YearEndRoute? {
+        guard let year = YearEndClosing.closingYear(sessions: sessions),
+              !YearEndSeen.isSeen(yearEndSeenYear, year: year),
+              YearEndClosing.hasFigures(year: year, snapshots: snapshots) else { return nil }
+        return YearEndRoute(year: year, isClosing: true)
     }
 
     /// 챙길 것 · 만기 줄은 `계획` 탭의 챙길 것 목록으로 간다 (172 · 281번) — 만기도 그 목록의 `다가오는 만기` 에 있다.

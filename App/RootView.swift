@@ -193,6 +193,17 @@ struct RootView: View {
                 TrajectoryDetailView(content: content)
                     .tint(Color.brand)
             }
+            // 한 해 결산 (283번) — 점검 창과 같은 까닭으로 탭 바깥에. 한 줄을 적고 계획을 고치는 화면이라
+            // 저장 실패 띠와 키보드 쓸어내리기를 함께 준다.
+            .fullScreenCover(item: Binding(
+                get: { route.yearEnd },
+                set: { route.yearEnd = $0 }
+            )) { target in
+                YearEndView(route: target)
+                    .saveFailureBand()
+                    .tint(Color.brand)
+                    .scrollDismissesKeyboard(.interactively)
+            }
             // 제목은 사람이 누른 알림 동작의 이름 (196번). 예전에는 "이번 주 점검 완료" 라서
             // 보기 전용 폰의 "기록하지 않았습니다" 안내에도 완료라는 제목이 붙었다.
             .alert("총액만 기록",
@@ -236,9 +247,21 @@ struct RootView: View {
                 // 한 박자 쉰다 — 알림을 눌러 들어온 길이면 그사이 점검 창이 먼저 선다.
                 try? await Task.sleep(for: .milliseconds(700))
                 // 다른 창이 떠 있거나 뜰 참이면 이번에는 넘긴다. 본 것으로 적지 않았으니 다음 실행에 뜬다.
-                guard !route.showReview, route.expandedTrajectory == nil,
+                guard !route.showReview, route.expandedTrajectory == nil, route.yearEnd == nil,
                       !showsUpdateAlert, newerBuild == nil else { return }
                 showsWhatsNew = true
+            }
+            // CI 스크린샷이 결산을 바로 찍게 (283번) — `-startYearEnd`. 지금 닫는 해(1월이면 지난해)를, 아니면 마지막
+            // 기록의 해를 다섯 장으로 연다. `-yearEndPast` 는 그 앞 해를 네 장으로(지난 결산을 다시 여는 길).
+            .task {
+                let arguments = ProcessInfo.processInfo.arguments
+                guard arguments.contains("-startYearEnd"), route.yearEnd == nil else { return }
+                let latest = context.all(Snapshot.self).map(\.weekAnchor).max() ?? .now
+                let year = YearEndClosing.closingYear(sessions: sessions)
+                    ?? Calendar.app.component(.year, from: latest)
+                route.yearEnd = arguments.contains("-yearEndPast")
+                    ? YearEndRoute(year: year - 1, isClosing: false)
+                    : YearEndRoute(year: year, isClosing: true)
             }
             // 역할은 앱이 뜰 때와 앞으로 돌아올 때 다시 읽는다. 관리자가 권한을
             // 넓혀 주면 참가자 쪽은 다음에 앞으로 왔을 때 편집이 열린다.
@@ -496,10 +519,13 @@ struct RootView: View {
 
     /// 만기 알림을 정하는 값들 — 어느 계좌의 만기일이 언제인지, 알림에 적히는 이름이 무엇인지, 보관했는지.
     /// 달라지면 알림을 다시 건다.
+    ///
+    /// **종류도 넣는다** (283번). 알림 제목은 `주인 · 종류` 인데(`TodoNotifications`), 이름을 적어 둔 계좌는
+    /// `ownedTitle` 이 그 이름이라 종류만 바꾸면 값이 그대로였다 — 알림이 앱을 새로 켤 때까지 옛 종류로 남았다.
     private var maturityStamp: String {
         accounts
             .filter { !$0.isGone && !$0.isArchived && $0.maturesOn != nil }
-            .map { "\($0.id.uuidString):\(Int($0.maturesOn?.timeIntervalSince1970 ?? 0)):\($0.ownedTitle)" }
+            .map { "\($0.id.uuidString):\(Int($0.maturesOn?.timeIntervalSince1970 ?? 0)):\($0.ownedTitle):\($0.kind.rawValue)" }
             .sorted()
             .joined(separator: ",")
     }

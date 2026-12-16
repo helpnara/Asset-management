@@ -26,7 +26,7 @@ struct RetrospectiveView: View {
     // 더 붙잡아야 토글한 순간 이 화면이 다시 그려진다.
     @AppStorage(AmountPrivacy.key) private var hideAmounts = false
 
-    @State private var scope: Retrospective.Scope = .month
+    @State private var scope: Retrospective.Scope = RetrospectiveView.argumentScope
     /// 월간은 지난달에서, 연간은 올해에서 시작한다 — 회고는 뒤를 본다.
     /// 이번 달에서 시작한다 (141번). 예전에는 지난달이라 열 때마다 8월이었다.
     @State private var monthOffset = 0
@@ -83,6 +83,11 @@ struct RetrospectiveView: View {
                         monthOffset = 0
                         yearOffset = 0
                     }
+                // **그해의 결산을 넘겨 본다** (283번 · K4) — 연간에서는 늘, 월간에서는 12월을 볼 때.
+                // 1월 1일 알림(`지난달 회고가 준비됐습니다`)을 누르면 12월 회고가 열리고 이 줄이 그 위에 있다.
+                if let year = yearEndYear {
+                    yearEndRow(YearEndClosing.route(for: year, sessions: sessions))
+                }
                 RetrospectiveCard(summary: current)
                 // 달마다 · 주마다 그림 (276번) — 월봉 · 연봉 대신 넣은 돈 · 자란 돈 막대.
                 RetrospectiveChart(period: period, points: weeklyValues,
@@ -152,9 +157,73 @@ struct RetrospectiveView: View {
         if scope == .month { monthOffset += delta } else { yearOffset += delta }
     }
 
-    /// 그림으로 만들어 공유 시트를 띄운다. 그림은 **가리기를 거치지 않는다** —
-    /// 공유하려고 만든 것이니 숫자가 있어야 한다.
+    /// CI 스크린샷이 연간을 바로 찍게 — `-retrospectiveScope year` (283번). 사람이 쓸 때는 늘 월간에서 시작한다.
+    private static var argumentScope: Retrospective.Scope {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-retrospectiveScope"),
+              arguments.indices.contains(index + 1), arguments[index + 1] == "year" else { return .month }
+        return .year
+    }
+
+    /// 결산 줄을 세울 해 — 연간은 보는 해, 월간은 12월을 볼 때 그해. 넘겨 볼 숫자(증감)가 있는 해만.
+    private var yearEndYear: Int? {
+        let calendar = Calendar.app
+        if scope == .month, calendar.component(.month, from: period.start) != 12 { return nil }
+        let year = calendar.component(.year, from: period.start)
+        return YearEndClosing.hasFigures(year: year, snapshots: snapshots) ? year : nil
+    }
+
+    /// 누르면 결산이 전체 화면으로 열린다(`RootView`). 그해를 닫는 때면 다섯 장, 아니면 `새해에 다시 볼 것` 없이 네 장.
+    private func yearEndRow(_ target: YearEndRoute) -> some View {
+        Button {
+            route.yearEnd = target
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "flag.checkered")
+                    .font(.scaled(15, weight: .medium))
+                    .foregroundStyle(Color.brand)
+                    .frame(width: Font.scaledLength(24))
+                VStack(alignment: .leading, spacing: 2) {
+                    // 연도는 글자 그대로 — 숫자로 끼우면 `2,026년` 이 된다.
+                    Text(verbatim: "\(target.year)년 결산 넘겨 보기")
+                        .font(.scaled(14, weight: .semibold))
+                        .foregroundStyle(Color.ink)
+                    Text(target.isClosing ? "다섯 장 · 한 해의 숫자부터 새해 계획까지"
+                                          : "네 장 · 한 해의 숫자 · 열두 달 · 우리가 한 일 · 한 줄")
+                        .font(.scaled(11.5))
+                        .foregroundStyle(Color.muted)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.scaled(11, weight: .semibold))
+                    .foregroundStyle(Color.faint)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// 그림으로 만들어 공유 시트를 띄운다 — 결산의 마지막 장도 같은 그림을 쓴다(`RetrospectiveCard.share`).
     private func share() {
+        RetrospectiveCard.share(summary)
+    }
+}
+
+/// 회고 한 장. 화면과 공유 그림이 같은 부품을 쓴다. `forPrint` 면 가리기를
+/// 거치지 않고 종이 색으로 그린다.
+struct RetrospectiveCard: View {
+    let summary: Retrospective.Summary
+    var forPrint = false
+
+    /// **그림으로 만들어 공유 시트를 띄운다.** 그림은 가리기를 거치지 않는다 — 공유하려고 만든 것이니
+    /// 숫자가 있어야 한다. 회고 화면과 결산의 마지막 장(283번)이 같은 그림을 낸다.
+    @MainActor
+    static func share(_ summary: Retrospective.Summary) {
         let renderer = ImageRenderer(content:
             RetrospectiveCard(summary: summary, forPrint: true)
                 .frame(width: 420)
@@ -169,13 +238,6 @@ struct RetrospectiveView: View {
         controller.popoverPresentationController?.sourceView = top.view
         top.present(controller, animated: true)
     }
-}
-
-/// 회고 한 장. 화면과 공유 그림이 같은 부품을 쓴다. `forPrint` 면 가리기를
-/// 거치지 않고 종이 색으로 그린다.
-struct RetrospectiveCard: View {
-    let summary: Retrospective.Summary
-    var forPrint = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -240,8 +302,16 @@ struct RetrospectiveCard: View {
                 Text("\(longMoney(base)) → \(longMoney(end))")
                     .font(.figure(12))
                     .foregroundStyle(muted)
+                // 쓰기 시작한 달 · 해는 첫 기록에서 잰다 (283번) — 1월 1일부터의 숫자로 읽히지 않게 날짜를 적는다.
+                // 현황판의 `올해 · 09.19부터` 와 같은 말이다.
+                if summary.measuredFromFirstRecord, let first = summary.firstRecord {
+                    Text("첫 기록 \(DateText.short(first))부터")
+                        .font(.figure(11))
+                        .foregroundStyle(muted)
+                }
             } else if summary.endTotal != nil {
-                Text("이 기간 앞의 기록이 없어 증감을 낼 수 없습니다")
+                // 앞 기록도 없고 이 기간에 한 번만 적었다 — 견줄 것이 없다.
+                Text("첫 기록입니다 · 다음 점검부터 증감이 보입니다")
                     .font(.scaled(11))
                     .foregroundStyle(muted)
             }
@@ -281,8 +351,7 @@ struct RetrospectiveCard: View {
 
     private var reviewRows: some View {
         VStack(alignment: .leading, spacing: 6) {
-            line("주간 점검", "\(summary.reviewedWeeks) / \(summary.weeksInPeriod)주"
-                 + (summary.totalOnlyWeeks > 0 ? " · 총액만 \(summary.totalOnlyWeeks)주" : ""))
+            line("주간 점검", summary.reviewText)
             line("목 · 실 · 감", "\(summary.diaryDays)일 적음")
             if summary.structureChanges + summary.planChanges > 0 {
                 line("바꾼 것", "계좌·종목 \(summary.structureChanges)건 · 계획 \(summary.planChanges)건")

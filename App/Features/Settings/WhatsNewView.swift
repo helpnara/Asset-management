@@ -10,9 +10,12 @@ import SwiftUI
 ///
 /// **판 2 (282번 — 2.0 ② 흐름).** `지금 할 일` · `다음에 볼 것` · 점검 안 `종목 추가` 를 더했다. 탭 안내(판 1)를 이미 본
 /// 기기에는 새로 생긴 것부터, 아직 못 본 기기(1.0 에서 바로 올라온 사람)에는 탭부터 보여 준다 — 길을 먼저 알아야 한다.
+///
+/// **판 3 (283번 — 2.0 ③ 해의 리듬).** 한 해 결산과 쓰기 시작한 해의 회고를 더했다. 탭을 이미 본 기기에는 결산부터,
+/// 못 본 기기에는 탭 → 매주(판 2) → 해마다(판 3) 순서로.
 enum WhatsNew {
     /// 알릴 내용의 판 번호. 기기에 적힌 값보다 크면 한 번 띄운다.
-    static let edition = 2
+    static let edition = 3
     /// 탭이 바뀐 것을 알린 판. 기기에 적힌 값이 이보다 작으면 탭 안내를 아직 못 봤다.
     static let tabsEdition = 1
     static let seenKey = "whatsNew.seenEdition"
@@ -48,6 +51,16 @@ enum WhatsNew {
             detail: "비중이 어긋난 종목 · 이번 달 적립 · 챙길 것 · 그 달의 회고를 누르면 점검이 닫히고 그 화면이 바로 열립니다."),
         Row(icon: "plus.circle", title: "주간 점검 — 종목 추가",
             detail: "목록 맨 끝의 종목 추가에서 계좌를 고르면, 점검을 나가지 않고 새 종목을 넣습니다."),
+    ]
+
+    /// **해마다** (판 3 · 283번) — 화면에 보이는 이름 그대로 적는다.
+    static let yearly: [Row] = [
+        Row(icon: "flag.checkered", title: "한 해 결산 · 새해 계획",
+            detail: "그해의 마지막 점검을 끝내면 현황판의 지금 할 일에 뜨고, 이듬해 1월 31일까지 있습니다. 한 해의 숫자 · 열두 달 · 우리가 한 일 · 새해에 다시 볼 것 · 올해의 한 줄을 옆으로 넘겨 봅니다."),
+        Row(icon: "clock.arrow.circlepath", title: "돌아보기 — 결산 넘겨 보기",
+            detail: "회고를 연간으로 두면 증감을 낼 수 있는 해마다 결산 넘겨 보기 줄이 있습니다. 지난 해의 결산도 여기서 다시 엽니다."),
+        Row(icon: "calendar", title: "쓰기 시작한 해의 회고",
+            detail: "기록을 시작한 달과 해는 첫 기록부터 증감을 냅니다. 전에는 앞선 기록이 없다며 증감을 내지 못했습니다."),
     ]
 
     /// 예전 자리 → 지금 자리. 화면에 보이는 이름 그대로 적는다.
@@ -94,8 +107,10 @@ struct WhatsNewView: View {
                 if tabsFirst {
                     tabsBlock(isLead: true)
                     flowBlock(isLead: false)
+                    yearlyBlock(isLead: false)
                 } else {
-                    flowBlock(isLead: true)
+                    yearlyBlock(isLead: true)
+                    flowBlock(isLead: false)
                     tabsBlock(isLead: false)
                 }
 
@@ -110,6 +125,15 @@ struct WhatsNewView: View {
         .readableWidth()
         .navigationTitle("새로워진 것")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// 판 3 — 해마다 돌아오는 일.
+    @ViewBuilder
+    private func yearlyBlock(isLead: Bool) -> some View {
+        heading("한 해를 넘겨 봅니다",
+                "매주 점검 · 매달 적립에 이어, 해마다 돌아오는 결산이 생겼습니다. 숫자는 연간 회고와 같은 계산입니다.",
+                isLead: isLead)
+        rows(WhatsNew.yearly)
     }
 
     /// 판 2 — 할 일이 이어지는 자리 셋.

@@ -68,9 +68,13 @@ enum Retrospective {
 
     struct Summary: Hashable, Sendable {
         let period: Period
-        /// 시작 기준 스냅샷의 주차와 값 (기간 앞의 마지막 기록).
+        /// 시작 기준 스냅샷의 주차와 값 — 기간 앞의 마지막 기록. 앞 기록이 없으면 **기간 안의 첫 기록**
+        /// (둘 이상 적혔을 때, 283번 — `PeriodEnds`).
         let baseAnchor: Date?
         let baseTotal: Money?
+        /// **이 기간 앞에 기록이 하나도 없을 때** 기간 안의 첫 기록 날짜 (283번) — 앱을 쓰기 시작한 달 · 해다.
+        /// 그러면 증감은 이 날부터 재고(`첫 기록 09.05부터`), 주간 점검도 이 주부터 센다.
+        let firstRecord: Date?
         /// 기간 안의 마지막 기록.
         let endAnchor: Date?
         let endTotal: Money?
@@ -88,6 +92,15 @@ enum Retrospective {
         let milestones: [String]
 
         var hasRecords: Bool { endTotal != nil }
+        /// 증감을 **기간 안의 첫 기록부터** 쟀나 — 카드가 그 날짜를 적는다.
+        var measuredFromFirstRecord: Bool { firstRecord != nil && baseTotal != nil }
+
+        /// `11 / 12주 · 첫 기록부터 · 총액만 1주` — 회고 카드와 결산 3장이 같은 말을 쓴다.
+        var reviewText: String {
+            "\(reviewedWeeks) / \(weeksInPeriod)주"
+                + (firstRecord != nil ? " · 첫 기록부터" : "")
+                + (totalOnlyWeeks > 0 ? " · 총액만 \(totalOnlyWeeks)주" : "")
+        }
     }
 
     // MARK: - 계산
@@ -107,9 +120,15 @@ enum Retrospective {
         asOf now: Date = .now,
         calendar: Calendar = .app
     ) -> Summary {
-        let sorted = snapshots.sorted { $0.weekAnchor < $1.weekAnchor }
-        let base = sorted.last { $0.weekAnchor < period.start }
-        let last = sorted.last { $0.weekAnchor >= period.start && $0.weekAnchor < period.end }
+        // **앞 기록이 없으면 기간 안의 첫 기록에서 잰다** (283번). 예전에는 기간 앞의 기록만 기준으로 삼아,
+        // 앱을 쓰기 시작한 해(우리 가족의 2026년)는 석 달을 적었어도 연간 회고가 `증감을 낼 수 없습니다` 였다.
+        // 달 막대(`PeriodBars`)와 같은 규칙이라 열두 달의 증감을 더하면 그해의 증감이다.
+        let ends = PeriodEnds.find(in: snapshots, from: period.start, to: period.end) { $0.weekAnchor }
+        let base = ends.base
+        let last = ends.last
+        let firstRecord: Date? = snapshots.contains { $0.weekAnchor < period.start } ? nil
+            : snapshots.filter { $0.weekAnchor >= period.start && $0.weekAnchor < period.end }
+                .map(\.weekAnchor).min()
 
         var attribution: ChangeAttribution?
         if let base, let last, let plan {
@@ -130,13 +149,21 @@ enum Retrospective {
         }
 
         // 기간 안의 토요일 — 오늘까지만. 아직 안 온 주를 빠뜨렸다고 세지 않는다.
+        // **쓰기 시작한 달 · 해는 첫 기록의 주부터** (283번) — 9월에 시작한 해를 `12 / 50주` 라고 하지 않는다.
+        // 기준일은 적은 기기의 토요일 자정이라 날 번호로 견준다(시간대가 달라도 같은 토요일이면 같다, 194번 D3).
         var weeks = 0
         var cursor = ReviewWeek.anchor(for: period.start, calendar: calendar)
         if cursor < period.start { cursor = calendar.date(byAdding: .day, value: 7, to: cursor) ?? cursor }
         let cap = min(period.end, now)
+        let firstKey = firstRecord.map { ReviewWeek.dayKey($0) }
         while cursor < cap {
-            weeks += 1
-            cursor = calendar.date(byAdding: .day, value: 7, to: cursor) ?? cap
+            if let firstKey {
+                if ReviewWeek.dayKey(cursor) >= firstKey { weeks += 1 }
+            } else {
+                weeks += 1
+            }
+            guard let next = calendar.date(byAdding: .day, value: 7, to: cursor) else { break }
+            cursor = next
         }
         let inPeriod = sessions.filter { $0.isComplete && $0.weekAnchor >= period.start && $0.weekAnchor < period.end }
 
@@ -182,6 +209,7 @@ enum Retrospective {
             period: period,
             baseAnchor: base?.weekAnchor,
             baseTotal: base.map { Money(minorUnits: $0.netWorthMinor, currency: .krw) },
+            firstRecord: firstRecord,
             endAnchor: last?.weekAnchor,
             endTotal: last.map { Money(minorUnits: $0.netWorthMinor, currency: .krw) },
             attribution: attribution,

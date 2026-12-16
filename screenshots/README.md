@@ -27,6 +27,12 @@
 | `52-contribution.png` | `이번 달 적립` 시트 — 받는 사람이 둘 이상이면 맨 위에 사람 고르는 칸 (`-startContribution`) |
 | `53-whats-new-tabs-first.png` | `새로워진 것` — 탭 안내를 아직 못 본 기기(1.0 에서 바로 올라온 사람)에게 보이는 차례 |
 | `54-now-contribution-seen.png` | 이번 달 적립을 이 달에 열어 본 뒤의 현황판 — `이번 달 적립` 줄이 없다 |
+| `55-year-end-numbers.png` ~ `59-year-end-note.png` | **한 해 결산** 다섯 장 (283번) — 한 해의 숫자 · 열두 달 · 우리가 한 일 · 새해에 다시 볼 것 · 올해의 한 줄 (`-startYearEnd` · `-yearEndPage …`). 체험 자료는 석 달치라 `첫 기록 …부터` 가 함께 찍힌다 |
+| `60-year-end-past-months.png` | 지난 해의 결산을 다시 연 것(네 장) — 5년치 자료의 작년, 열두 달이 다 찬 `열두 달` (`-seedLargeSample -yearEndPast`) |
+| `61-now-year-end.png` | 현황판 `지금 할 일` 의 `…년 결산 · 새해 계획` 줄 (`-showYearEndRow`) |
+| `62-review-done-year-end.png` | 그해의 마지막 점검일 때 `다음에 볼 것` 에 서는 `…년 결산` 줄 (`-showYearEndRow`) |
+| `63-retrospective-year.png` | 회고를 `연간` 으로 뒀을 때 — `…년 결산 넘겨 보기` 줄과 쓰기 시작한 해의 증감 (`-retrospectiveScope year`) |
+| `64-year-end-new-year-large-text.png` | 큰 글씨에서 `새해에 다시 볼 것` |
 
 ## `dark/`
 

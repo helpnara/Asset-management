@@ -128,7 +128,8 @@ struct RetrospectiveChart: View {
                 .font(.scaled(11))
                 .foregroundStyle(Color.faint)
         } else {
-            empty("두 달 이상 기록이 쌓이면 달마다 넣은 돈 · 자란 돈이 막대로 보입니다.")
+            // 첫 달도 그 달의 첫 기록부터 재므로(283번) 두 주면 막대가 선다.
+            empty("점검이 두 주 이상 쌓이면 달마다 넣은 돈 · 자란 돈이 막대로 보입니다.")
         }
     }
 

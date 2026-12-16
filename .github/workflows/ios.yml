@@ -546,6 +546,23 @@ jobs:
           shoot 52-contribution.png -skipOnboarding -seedSampleData -startTab assets -startContribution
           shoot 53-whats-new-tabs-first.png -skipOnboarding -seedSampleData -startTab dashboard -showWhatsNew -whatsNew.seenEdition 0
           shoot 54-now-contribution-seen.png -skipOnboarding -seedSampleData -startTab dashboard -contributionSeenMonth "$(date +%Y-%-m)"
+          # 2.0 ③ 해의 리듬 (283번) — 한 해 결산 · 새해 계획. 닫는 때(그해 마지막 점검 뒤 ~ 1월 31일)가 아니어도
+          # `-startYearEnd` 로 다섯 장을 열고 `-yearEndPage` 로 장을 고른다(numbers · months · deeds · newYear · note).
+          # 체험 자료는 석 달치라 올해가 "쓰기 시작한 해" 다 — `첫 기록 …부터` 가 함께 찍힌다.
+          shoot 55-year-end-numbers.png  -skipOnboarding -seedSampleData -startTab dashboard -startYearEnd
+          shoot 56-year-end-months.png   -skipOnboarding -seedSampleData -startTab dashboard -startYearEnd -yearEndPage months
+          shoot 57-year-end-deeds.png    -skipOnboarding -seedSampleData -startTab dashboard -startYearEnd -yearEndPage deeds
+          shoot 58-year-end-new-year.png -skipOnboarding -seedSampleData -startTab dashboard -startYearEnd -yearEndPage newYear
+          shoot 59-year-end-note.png     -skipOnboarding -seedSampleData -startTab dashboard -startYearEnd -yearEndPage note
+          # 60: 지난 해의 결산을 다시 연 것 — `새해에 다시 볼 것` 없이 네 장. 5년치 자료의 작년이라 열두 달이 다 찬다.
+          SHOOT_WAIT=12 shoot 60-year-end-past-months.png -skipOnboarding -seedSampleData -seedLargeSample -startTab dashboard -startYearEnd -yearEndPast -yearEndPage months
+          # 들어가는 문 셋. 61: 현황판 `지금 할 일` 의 결산 줄. 62: 점검 완료 `다음에 볼 것` 의 결산 줄(그 달의 회고 자리).
+          # 63: 회고를 연간으로 뒀을 때의 `결산 넘겨 보기` 줄 — 쓰기 시작한 해의 증감(`첫 기록 …부터`)도 여기 찍힌다.
+          shoot 61-now-year-end.png         -skipOnboarding -seedSampleData -startTab dashboard -showYearEndRow
+          shoot 62-review-done-year-end.png -skipOnboarding -seedSampleData -startTab dashboard -showReviewComplete -showYearEndRow
+          shoot 63-retrospective-year.png   -skipOnboarding -seedSampleData -startTab lookback -startRetrospective -retrospectiveScope year
+          # 64: 큰 글자에서 `새해에 다시 볼 것` — 줄 넷과 단추 둘이 깨지지 않는지.
+          shoot 64-year-end-new-year-large-text.png -skipOnboarding -seedSampleData -startTab dashboard -startYearEnd -yearEndPage newYear -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           # **큰 글자** (접근성, docs/10 §3-6). 글자를 접근성 크기로 키웠을 때 표와
           # 카드가 깨지지 않는지 — 에디터 추천의 조건이고 반려 사유는 아니다.
           shoot 25-dashboard-large-text.png -skipOnboarding -seedSampleData -startTab dashboard -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
@@ -576,6 +593,8 @@ jobs:
           shoot dark/08-more.png        -skipOnboarding -seedSampleData -startTab settings
           shoot dark/10-diagnostics.png -skipOnboarding -seedSampleData -startTab lookback -startDiagnostics
           shoot dark/43-lookback.png    -skipOnboarding -seedSampleData -startTab lookback
+          shoot dark/55-year-end-numbers.png  -skipOnboarding -seedSampleData -startTab dashboard -startYearEnd
+          shoot dark/58-year-end-new-year.png -skipOnboarding -seedSampleData -startTab dashboard -startYearEnd -yearEndPage newYear
           xcrun simctl ui "$UDID" appearance light
 
           # ── iPad ──
@@ -623,6 +642,8 @@ jobs:
             shoot ipad/10-diagnostics.png -skipOnboarding -seedSampleData -startTab lookback -startDiagnostics
             shoot ipad/16-one-pager.png   -skipOnboarding -seedSampleData -startTab settings -startOnePager
             shoot ipad/43-lookback.png    -skipOnboarding -seedSampleData -startTab lookback
+            shoot ipad/56-year-end-months.png   -skipOnboarding -seedSampleData -startTab dashboard -startYearEnd -yearEndPage months
+            shoot ipad/58-year-end-new-year.png -skipOnboarding -seedSampleData -startTab dashboard -startYearEnd -yearEndPage newYear
 
             # **가로로 눕힌 아이패드** (161번). 이 방향이라야 좌측 메뉴와
             # 줄의 너비 제한이 보인다 — 세로만 찍으면 둘 다 확인할 수 없다.

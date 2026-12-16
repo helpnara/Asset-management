@@ -26,7 +26,8 @@ public struct MonthBar: Sendable, Hashable, Identifiable {
     public var id: Date { monthStart }
     /// 그 달 마지막 점검의 순자산.
     public let endValue: Money
-    /// 직전 기록(앞 달의 마지막 주)부터의 증감 · 넣은 돈 · 자란 돈. 앞 기록이 없으면(첫 달) nil.
+    /// 직전 기록(앞 달의 마지막 주)부터의 증감 · 넣은 돈 · 자란 돈. 앞 기록이 없는 첫 달은 **그 달의 첫 기록부터**
+    /// 잰다(283번) — 그 달에 한 번만 적었으면 견줄 것이 없어 nil.
     public let attribution: ChangeAttribution?
     /// 그 달 점검 값의 최저 · 최고 — 봉의 꼬리 몫.
     public let low: Money
@@ -53,7 +54,8 @@ public enum PeriodBars {
             let inMonth = sorted.filter { $0.date >= cursor && $0.date < next }
             defer { cursor = next }
             guard let last = inMonth.last else { continue }
-            let base = sorted.last { $0.date < cursor }
+            // 앞 기록이 없는 첫 달은 그 달의 첫 기록에서 잰다 — 회고 요약과 같은 규칙(`PeriodEnds`, 283번).
+            let base = PeriodEnds.find(in: sorted, from: cursor, to: next, date: \.date).base
             var attribution: ChangeAttribution?
             if let base {
                 let days = calendar.dateComponents([.day], from: base.date, to: last.date).day ?? 0

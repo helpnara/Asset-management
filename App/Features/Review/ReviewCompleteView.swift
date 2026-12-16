@@ -209,6 +209,23 @@ struct ReviewCompleteView: View {
         case drift, contribution, todos
         /// 회고 — 그 주의 달이 이번 달이면 이번 달, 달이 넘어갔으면 지난달.
         case retrospective(lastMonth: Bool)
+        /// 그해의 결산 (283번) — 그해의 마지막 점검일 때 `12월 회고` 자리에.
+        case yearEnd(Int)
+    }
+
+    /// **이 점검이 그해의 마지막 기록인가** (283번). 그러면 `12월 회고` 대신 그해의 결산을 올린다 — 한 해의 숫자가 다 모였다.
+    /// 넘겨 볼 숫자가 없으면(그해에 이 한 번만 적었으면) 올리지 않는다.
+    private var closingYear: Int? {
+        let candidate: Int?
+        // CI 스크린샷이 이 줄을 찍을 수 있게 — 그해의 마지막 주가 아니어도 세운다.
+        if ProcessInfo.processInfo.arguments.contains("-showYearEndRow") {
+            candidate = Calendar.app.component(.year, from: session.weekAnchor)
+        } else {
+            candidate = YearEnd.closedYear(byWeek: session.weekAnchor)
+        }
+        // (`guard let candidate` 로 받지 않는다 — 같은 자리에서 선언한 이름은 다시 묶을 수 없다.)
+        guard let year = candidate, YearEndClosing.hasFigures(year: year, snapshots: snapshots) else { return nil }
+        return year
     }
 
     /// **이 점검이 그 달의 마지막 기록인가.** 기록은 주(토요일 기준일)마다 하나라, 다음 주 기준일이 다른 달이면 이 주가 마지막이다.
@@ -233,7 +250,8 @@ struct ReviewCompleteView: View {
             : NowItems.shares(members: driftMembers, plan: Plan.primary(driftPlans), taxFirst: contributionTaxFirst)
         let drift = driftCount
         let month = closingMonth
-        if drift > 0 || !shares.isEmpty || !due.isEmpty || month != nil {
+        let year = closingYear
+        if drift > 0 || !shares.isEmpty || !due.isEmpty || month != nil || year != nil {
             VStack(alignment: .leading, spacing: 0) {
                 Text("다음에 볼 것")
                     .font(.scaled(14, weight: .bold))
@@ -260,8 +278,14 @@ struct ReviewCompleteView: View {
                                 tint: first.isLate ? .loss : .brand, lateTrailing: first.isLate,
                                 isFirst: drift == 0 && shares.isEmpty) { go(.todos) }
                     }
-                    // 그 달의 마지막 점검 — 달의 숫자가 다 모였다.
-                    if let month {
+                    // 그해의 마지막 점검 — 한 해의 숫자가 다 모였다 (283번). 12월 회고는 `돌아보기` 에 그대로 있다.
+                    if let year {
+                        nextRow(icon: "flag.checkered", title: "\(year)년 결산", trailing: "넘겨 보기",
+                                isFirst: drift == 0 && shares.isEmpty && due.isEmpty) {
+                            go(.yearEnd(year))
+                        }
+                    } else if let month {
+                        // 그 달의 마지막 점검 — 달의 숫자가 다 모였다.
                         let isLastMonth = month != Calendar.app.component(.month, from: .now)
                         nextRow(icon: "clock.arrow.circlepath", title: "\(month)월 회고", trailing: "돌아보기",
                                 isFirst: drift == 0 && shares.isEmpty && due.isEmpty) {
@@ -340,6 +364,18 @@ struct ReviewCompleteView: View {
             }
             route.wantsRetrospective = true
             route.selectedTab = RootView.Tab.lookBack
+        case .yearEnd(let year):
+            // 결산은 탭 바깥의 전체 화면이다 — 내려가는 창 위로는 못 선다(`이번 달 적립` 과 같은 길).
+            let target = YearEndClosing.route(for: year, sessions: sessions)
+            if onClose != nil {
+                route.afterReview = AppRoute.AfterReview(stop: .yearEnd(target), at: .now)
+            } else {
+                // 제 창으로 떠 있었다(현황판에서 지난 점검을 연 길 · CI 스크린샷) — 내려갈 시간을 주고 연다.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(700))
+                    route.yearEnd = target
+                }
+            }
         }
         close()
     }

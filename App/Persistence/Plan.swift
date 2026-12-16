@@ -127,17 +127,29 @@ extension Plan {
     /// 화면이 이걸 지켜보다 달라지면 `touch()` 를 부른다. 필드마다 `onChange`
     /// 를 붙이면 스무 개가 되고, 하나 빠뜨려도 티가 안 난다.
     var editFingerprint: String {
-        [startYear, retirementYear, horizonYear, monthlyContributionMinor,
-         contributionGrowthBP, annualReturnBP, inflationBP, postRetirementReturnBP, lowYieldReturnBP,
-         realEstateReturnBP, targetAmountMinor, monthlySpendingMinor,
-         annualHobbyMinor, annualMedicalMinor, targetIsAuto ? 1 : 0,
-         withdrawalRateBP, monthlyIncomeMinor, savingsFloorBP, illiquidCapBP,
-         usTargetBP, mixToleranceBP, driftToleranceBP,
-         usesMemberContributions ? 1 : 0]
-            .map(String.init).joined(separator: "-")
-        + "|\(title)|\(asOfNote)|\(declaration)|\(startedOn?.timeIntervalSince1970 ?? 0)"
-        + "|\(disabledDiagnosesRaw)|\(contributionOrderRaw)"
+        let numbers: [Int] = [
+            startYear, retirementYear, horizonYear, monthlyContributionMinor,
+            contributionGrowthBP, annualReturnBP, inflationBP, postRetirementReturnBP, lowYieldReturnBP,
+            realEstateReturnBP, bondReturnBP, commodityReturnBP, targetAmountMinor, monthlySpendingMinor,
+            annualHobbyMinor, annualMedicalMinor, targetIsAuto ? 1 : 0,
+            withdrawalRateBP, monthlyIncomeMinor, savingsFloorBP, illiquidCapBP,
+            usTargetBP, mixToleranceBP, driftToleranceBP,
+            usesMemberContributions ? 1 : 0
+        ]
+        let texts: [String] = [
+            title, asOfNote, declaration, "\(startedOn?.timeIntervalSince1970 ?? 0)",
+            disabledDiagnosesRaw, contributionOrderRaw
+        ]
+        return (numbers.map { String($0) } + texts).joined(separator: Self.fingerprintSeparator)
     }
+
+    /// 지문의 칸을 가르는 글자 — 사람이 칠 수 없는 제어 문자(US, 0x1F).
+    ///
+    /// 예전에는 숫자를 `-` 로, 글자를 `|` 로 이었다. 그런데 **음수가 칸을 하나 밀었다** (283번에 찾음) —
+    /// 257번이 `mixToleranceBP` 에 표지 `-257` 을 적은 뒤로 `…-5000--257-300` 이 빈 칸 하나를 더 만들어,
+    /// 그 뒤 칸(`비중 허용 오차` · `구성원별 적립` · 글자 칸 전부)의 이름이 하나씩 더 밀려 적혔다.
+    /// 제목에 `|` 를 넣어도 같았다. 값에 무엇이 들어 있든 갈라지지 않는 글자로 잇는다.
+    static let fingerprintSeparator = "\u{1F}"
 
     /// 켜 둔 진단 규칙. 화면과 계산이 같은 값을 읽는다.
     var enabledDiagnoses: Set<DiagnosisKind> {
@@ -164,9 +176,18 @@ extension Plan {
 
     /// 지문의 자리마다 사람이 읽는 이름. **순서가 `editFingerprint` 와 같아야
     /// 한다** — 어긋나면 변경 이력이 엉뚱한 항목 이름을 적는다.
+    ///
+    /// **실제로 어긋나 있었다** (283번). 67번(빌드 57)에서 지문에 `postRetirementReturnBP` 를 넣으며 이름을 안 넣어,
+    /// 석 달 동안 여덟째 칸부터 이름이 하나씩 밀려 적혔다 — `목표 금액` 을 고치면 `월 생활비`. 257번 뒤로는 음수 표지가
+    /// 칸을 하나 더 밀었다(`fingerprintSeparator`). 넷째 칸인 `월 적립` 은 줄곧 맞았다.
+    /// 칸마다 제 이름이 나오는지는 `PlanFieldLabelTests` 가 본다 — 표지가 적힌 계획 · 제목에 `|` 가 든 계획으로도.
+    ///
+    /// 같은 날 `채권` · `금 · 원자재` 기대수익률(D6 에서 생긴 칸)도 넣었다 — 지문에 없어서 그 둘을 고치면
+    /// `마지막 수정` 도 안 찍히고 변경 이력에도 안 남았다.
     static let fieldLabels: [String] = [
-        "시작 연도", "은퇴 연도", "지평선", "월 적립", "적립 증가율",
-        "연 기대수익률", "물가상승률", "저금리 수익률", "부동산 상승률",
+        "시작 연도", "은퇴 연도", "지평선", contributionLabel, "적립 증가율",
+        "연 기대수익률", "물가상승률", "은퇴 후 기대수익률", "저금리 수익률", "부동산 상승률",
+        "채권 수익률", "금 · 원자재 수익률",
         "목표 금액", "월 생활비", "연 취미 · 여행", "연 병원비", "목표 금액 자동 계산",
         "인출률", "월 소득", "저축률 하한",
         "비유동 자산 상한", "미국 목표 비중", "지역 허용 오차", "비중 허용 오차",
@@ -176,18 +197,21 @@ extension Plan {
         "진단 규칙", "세제혜택 순서"
     ]
 
+    /// 계획의 `매월 적립` 이 변경 이력에 적히는 이름. 결산의 `…으로 올리기` 가 같은 이름으로 남기고,
+    /// 그 이름으로 "이번 해에 이미 고쳤나" 를 읽는다 (283번).
+    static let contributionLabel = "월 적립"
+
+    /// 지문을 칸으로 가른다 — 숫자 칸들 뒤에 글자 칸들. 빈 글자 칸도 한 칸이다.
+    static func fingerprintFields(_ text: String) -> [String] {
+        text.components(separatedBy: fingerprintSeparator)
+    }
+
     /// 두 지문을 견줘 **무엇이 달라졌는지** 이름으로 돌려준다
     /// (docs/08-feedback.md 29번). 값 자체는 남기지 않는다 — 이력이 금액
     /// 목록이 되면 남에게 보여줄 수 없는 화면이 된다.
     static func changedLabels(from before: String, to after: String) -> [String] {
-        func fields(_ text: String) -> [String] {
-            let parts = text.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-            guard let numbers = parts.first else { return [] }
-            return numbers.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
-                + parts.dropFirst()
-        }
-        let old = fields(before)
-        let new = fields(after)
+        let old = fingerprintFields(before)
+        let new = fingerprintFields(after)
         guard old.count == new.count else { return [] }
         return zip(old, new).enumerated().compactMap { index, pair in
             guard pair.0 != pair.1, fieldLabels.indices.contains(index) else { return nil }

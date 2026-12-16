@@ -48,14 +48,13 @@ enum ChangeLogger {
             limit: 1
         ).first
         if let recent, Date.now.timeIntervalSince(recent.at) < mergeWindow {
-            var names = recent.summary
-                .replacingOccurrences(of: Self.changedPrefix, with: "")
-                // 옛 판이 적어 둔 줄도 이어 붙일 수 있게 한다 (152번 1-4 이전 꼴).
-                .replacingOccurrences(of: " 을(를) 고쳤습니다", with: "")
-                .components(separatedBy: " · ")
-                .filter { !$0.isEmpty }
-            for label in labels where !names.contains(label) { names.append(label) }
-            recent.summary = Self.changedPrefix + names.joined(separator: " · ")
+            var names = Self.names(of: recent.summary)
+            // 이름을 통째로 견준다 (283번) — 예전에는 ` · ` 로 쪼갠 조각과 견줘서, 이름 안에 ` · ` 가 있는
+            // `연 취미 · 여행` 은 3분 안에 다시 고칠 때마다 같은 줄에 또 적혔다.
+            for label in labels where !Self.lists(label, in: names) {
+                names += (names.isEmpty ? "" : " · ") + label
+            }
+            recent.summary = Self.changedPrefix + names
             recent.at = .now
             return
         }
@@ -68,6 +67,21 @@ enum ChangeLogger {
     /// 고쳤습니다` 는 앞말에 따라 조사가 갈려 `을(를)` 로 적을 수밖에 없었고,
     /// 그 괄호가 기계가 적은 티를 냈다. 항목을 뒤로 빼면 조사가 필요 없다.
     static let changedPrefix = "고친 것 — "
+
+    /// 이력 한 줄에서 항목 이름들만 — `고친 것 — 월 적립 · 연 기대수익률` → `월 적립 · 연 기대수익률`.
+    /// 옛 판이 적어 둔 줄(`… 을(를) 고쳤습니다`, 152번 1-4 이전 꼴)도 같은 꼴로 읽는다.
+    static func names(of summary: String) -> String {
+        summary
+            .replacingOccurrences(of: changedPrefix, with: "")
+            .replacingOccurrences(of: " 을(를) 고쳤습니다", with: "")
+    }
+
+    /// **그 이름이 이 줄에 적혀 있나** — ` · ` 로 이어진 항목 가운데 하나와 통째로 같을 때만.
+    /// `목표 금액` 은 `목표 금액 자동 계산` 에 걸리지 않고, 이름 안에 ` · ` 가 있는 `연 취미 · 여행` 도 찾는다.
+    /// 결산의 `매월 적립을 이번 창에서 고쳤나`(283번)도 이것으로 읽는다.
+    static func lists(_ label: String, in names: String) -> Bool {
+        (" · " + names + " · ").contains(" · " + label + " · ")
+    }
 
     /// 이 시간 안의 계획 변경은 한 번으로 본다.
     private static let mergeWindow: TimeInterval = 180
