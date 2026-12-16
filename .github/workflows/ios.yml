@@ -592,14 +592,22 @@ jobs:
             xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true
             IPAD_READY=1
             perl -e 'alarm 300; exec @ARGV' xcrun simctl boot "$IPAD" || true
-            perl -e 'alarm 300; exec @ARGV' xcrun simctl bootstatus "$IPAD" -b || IPAD_READY=0
+            # **한도는 600초** (282번, CI 417 · 418). 잘 된 실행도 iPad 를 켜서 첫 장을 찍기까지 9 ~ 13분이 걸렸다
+            # (CI 412 ~ 416). 417 은 켜지기를 기다리다, 418 은 설치에서 300초를 넘겨 iPad 장이 두 번 내리 빠졌다.
+            perl -e 'alarm 600; exec @ARGV' xcrun simctl bootstatus "$IPAD" -b || IPAD_READY=0
+            # 설치는 한 번 더 해 본다 — 한도에 걸려 끊긴 설치가 뒤에서 끝나 있으면 두 번째는 곧바로 돌아온다.
+            if [ "$IPAD_READY" = 1 ]; then
+              perl -e 'alarm 600; exec @ARGV' xcrun simctl install "$IPAD" "$APP" \
+                || perl -e 'alarm 300; exec @ARGV' xcrun simctl install "$IPAD" "$APP" \
+                || IPAD_READY=0
+            fi
             # 상태 막대 고정은 꾸밈이다 — iOS 27.2 iPad 에서 이 명령만 멈춰(CI 341) 막지 않고 그대로 찍는다.
-            [ "$IPAD_READY" = 1 ] && { perl -e 'alarm 90; exec @ARGV' xcrun simctl status_bar "$IPAD" override \
+            # 설치 뒤로 옮겼다 — 설치 앞에서는 여섯 번에 네 번 90초를 다 쓰고 못 했다(CI 412 ~ 418, 417 은 여기까지 못 왔다).
+            [ "$IPAD_READY" = 1 ] && { perl -e 'alarm 60; exec @ARGV' xcrun simctl status_bar "$IPAD" override \
               --time "9:41" \
               --dataNetwork wifi --wifiMode active --wifiBars 3 \
               --batteryState charged --batteryLevel 100 \
               || echo "::warning::iPad 상태 막대를 고정하지 못했습니다 — 시계가 9:41 이 아닐 수 있습니다"; }
-            [ "$IPAD_READY" = 1 ] && { perl -e 'alarm 300; exec @ARGV' xcrun simctl install "$IPAD" "$APP" || IPAD_READY=0; }
           fi
           if [ -n "$IPAD" ] && [ "$IPAD_READY" != 1 ]; then
             echo "::warning::iPad 시뮬레이터가 시간 안에 준비되지 않아 iPad 스크린샷을 건너뜁니다 (docs/24)"
@@ -657,7 +665,9 @@ jobs:
         run: |
           UDID="${{ steps.sim.outputs.udid }}"
           BUNDLE=com.helpnara.slowrich
-          for tab in dashboard assets plan whatif lookback; do
+          # **현황판은 맨 끝에 한 번 더 잰다** (282번, CI 417 · 418). 첫 번째는 앞 단계가 시뮬레이터를 다시 켠
+          # 직후에 잰 값이다 — 같은 실행 안의 두 값을 견줘야 느려진 것이 코드인지 기기 상태인지 가를 수 있다.
+          for tab in dashboard assets plan whatif lookback dashboard; do
             xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
             echo "── $tab ──"
             perl -e 'alarm 45; exec @ARGV' \
