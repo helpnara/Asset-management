@@ -197,7 +197,7 @@ CI 가 시뮬레이터에서 화면마다 앱을 새로 띄워 찍는다. 그 �
 - **Core Data + `NSPersistentCloudKitContainer` + `CKShare`.** SwiftData 는 공유를 못 한다 (12 §1 — 가장 비싼 실수).
 - **CloudKit 제약** — 유니크 제약 없음 · 모든 속성 기본값 · 모든 관계 옵셔널 (ADR-0001).
 - **스키마는 저절로 Production 에 안 생긴다.** TestFlight 는 Production 을 쓴다:
-  `Actions → CloudKit 스키마 → apply`(Development) → **CloudKit Console 에서 사람이 Deploy** → 앱 `더보기 → 동기화 → 마지막 내보내기: 성공`.
+  `Actions → CloudKit 스키마 → apply`(Development) → **CloudKit Console 에서 사람이 Deploy** → 앱 `설정 → 동기화 → 마지막 내보내기: 성공`(느린 부자 2.0 전 판은 `더보기`).
   `cloudkit.share` 시스템 타입도 `.ckdb` 에 넣는다(이름에 점 → **따옴표**).
 - **모델을 고치면** 새 판(`<앱> 2.xcdatamodel`)을 쌓고 `.xccurrentversion` 을 돌린다. 옛 판은 지우지 않는다.
 

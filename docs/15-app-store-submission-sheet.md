@@ -3,6 +3,8 @@
 > **2026-10-03 제출 완료** (사용자) — 빌드 119, 수동 출시. 이 시트대로 채웠다. 다음 버전을 낼 때도 이 순서를 쓴다
 > (그때는 4-3 설명 · 4-5 빌드 · "이 버전의 새로운 기능" 만 바뀐다).
 > **2026-10-09 업데이트 `1.0.4` 제출 완료** (사용자) — 빌드 125, 수동 출시. 아래 ★ 칸대로. **10-10 심사 통과 → 같은 날 `이 버전 출시` — 공개.**
+> **2.0 제출 준비 (12-17, 286번)** — 스크린샷 아홉 장 · 설명 2.0 판 · 새로운 기능 · 심사 메모 · 공개하는 날 할 일은 아래 **`★ 2.0 제출 준비`** 절에 있다(1.0.39 절 바로 아래). 2.0 은 1.0.39 가 공개된 뒤 2027-01 에 낸다.
+>
 > **지금 (12-16)** — **1.0.38 = 빌드 199 (276 · 277 회고 그림) 공개.** 다음은 1.0.39 = **빌드 202** (278 · 279 이번 달 적립 + 280 알림 도착 화면 · 12-16 12:17) — **제출 시트는 바로 아래 ★ 절(준비됨), 280 알림 확인 뒤 제출.** 본 브랜치는 12-16 부터 2.0 ① (281번) — **빌드 203 ~ 207 = 2.0 은 TestFlight 에만 있다(203 = ① 12-16 15:14 · 확인 끝 / 204 = ② 12-16 17:45 · 확인 끝 12-16 — 282번 / 205 = ③ 12-16 22:32 · 지금 볼 것 확인 끝 12-16 — 283번 / 206 = ④ 12-17 01:03 · 확인 끝 12-17 — 284번 / 207 = ⑤ 12-17 08:03 · 확인 끝 12-17 — 285번). 1.0.39 로 고를 빌드는 202 다 — 203 ~ 207 을 고르지 않는다.** **(12-15)** — **App Store 1.0.37 = 빌드 195 공개(12-14 — 페이지 번호 1.0.37, 앱 안 판 번호 1.0.36).** **1.0.38 = 빌드 199 (276 · 277) 12-15 심사 제출 — 맨 위 ★ 절.** **(12-14)** — **1.0.36 = 빌드 195 (268 ~ 275, 모델 6판) 12-14 제출 → 공개 · 아이 폰 확인.** 1.0.34 (빌드 190 · 191) · 1.0.35 (빌드 192) 는 제출 → 취소. **(12-12)** — 1.0.31 = 빌드 184 공개(12-09) · 1.0.32 = 빌드 185 (263 · 264) 12-12 심사 제출 → 취소 · 1.0.33 = 빌드 188 (263 ~ 267) 12-12 제출 → 12-13 공개 · 1.0.34 = 빌드 190 (268 · 269 아이콘) 12-13 제출 → 취소 · 1.0.34 = 빌드 191 (268 ~ 270) 12-14 제출 → 취소 · 1.0.35 = 빌드 192 (268 ~ 271) 12-14 제출 → 취소 · **1.0.36 = 빌드 195 (268 ~ 275) 12-14 제출 → 공개 — 맨 위 ★ 절.** **(12-09)** — 1.0.30 = 빌드 182 공개(12-06) · 1.0.31 = 빌드 184 (262) 12-09 공개. **(12-02)** — **1.0.24 = 빌드 171 (234 은행 · 통장 캡처) 11-30 공개** · 그 앞 **1.0.23 = 빌드 170 (233 운용 원칙) 11-30 공개** · 1.0.22 = 빌드 168 (11-24). 다음은 1.0.25. **(11-19)** — **1.0.16 = 빌드 145 공개** · **1.0.17 = 빌드 147 (iOS 27 SDK) 11-20 공개**(맨 위 ★ 절 — 218 인생 이벤트 · 219 작은 편의 넷). 공개된 판은 1.0.15(빌드 141). **지금 (11-14)** — 1.0.15 = 빌드 141 (디자인 1 · 2차) 공개. **지금 (11-09)** — 공개된 판은 **1.0.14**(빌드 139, 11-08 제출 → 11-09 공개 — 맨 위 ★ 절). 그 앞은 1.0.13(빌드 138, 11-01) · 1.0.12(빌드 136, 10-25). 다음은 1.0.15. 1.0.4 뒤로 1.0.5 · 1.0.6 · 1.0.8 · 1.0.9 가 아래 ★ 절 순서로 나갔다(1.0.7 은 1.0.8 에 합침).
 
 ## ★ 앱 미리 보기 영상 (2026-10-12 — **올림**, 사용자)
@@ -43,6 +45,277 @@
 ```
 
 **이 판을 급히 고쳐야 하면** — 본 브랜치는 12-16 부터 2.0 이다. 빌드 202 의 커밋 **`1e9c2c9`**(코드는 `ffb4bd7`)에서 `claude/…` 곁가지를 내어 고치고 그 브랜치로 TestFlight 를 돌린다(판 번호 1.0.39 그대로).
+
+## ★ **2.0** 제출 준비 (286번 · 2.0 ⑥ 마무리) — **준비 중** · 1.0.39 가 공개된 뒤, 2027-01 에 낸다
+
+2.0 ① ~ ⑤ (281 ~ 285번)가 **빌드 207** 에 다 들어 있다. 모델 · 스키마 그대로(6판) — CloudKit 할 일 없다.
+**낼 빌드는 아직 정하지 않았다** — 283번의 `닫는 때의 화면`(8 ~ 12)을 12-26 주 점검 뒤에 보고, 고칠 것이 없으면 207, 있으면 그 뒤 빌드다.
+이 절의 글(설명 · 새로운 기능 · 심사 메모)은 **코드와 `새로워진 것`(앱 안, 판 5)에서 확인한 것만** 적었다. 빌드가 바뀌면 다시 대조한다.
+
+### 순서
+
+| ☐ | 어디서 | 무엇 |
+|---|---|---|
+| ☐ | (먼저) 1.0.39 = 빌드 202 | 제출 → 공개 (맨 위 ★ 절) |
+| ☐ | (먼저) 빌드 205 체크리스트 8 ~ 12 — 283번 | 12-26(토) 주 점검을 끝낸 뒤 |
+| ☐ | (먼저) 낼 빌드 정하기 | 207 그대로, 또는 그 뒤 빌드 |
+| ☐ | App Store 탭 → 왼쪽 `iOS 앱` 옆 **+** → `iOS` | 버전 **`2.0`** |
+| ☐ | **미리 보기 및 스크린샷** | 아래 `스크린샷` 절 — 세 칸 모두 아홉 장으로 **바꾼다**(옛 다섯 장 · 포스터 장면은 지운다) |
+| ☐ | **앱 미리 보기 영상** | 아래 `미리 보기 영상` 절 — 옛 탭(`시뮬레이션` · `더보기`)이 보여서 그대로 둘 수 없다 |
+| ☐ | **프로모션 텍스트** | 아래 상자 |
+| ☐ | **설명** | 아래 상자 (2.0 판) |
+| ☐ | **키워드** | 그대로 |
+| ☐ | **이 버전의 새로운 기능** | 아래 상자 |
+| ☐ | **빌드** → **+** | 정한 빌드 |
+| ☐ | **App 심사 정보 → 메모** | 아래 상자로 **통째로 바꾼다**(탭 이름이 바뀌었다) |
+| ☐ | **버전 출시** | **이 버전을 수동으로 출시** — 공개하는 날 방침 · 지원 사이트의 경로 문구를 함께 고치려고(아래 `공개하는 날`) |
+| ☐ | **심사에 추가 → 심사를 위해 제출** | |
+
+### 스크린샷 — 아홉 장 (12-17 워크플로 `App Store 스크린샷` 으로 찍음)
+
+| 칸 | 폴더 | 파일 (순서대로) |
+|---|---|---|
+| iPhone 6.5" (1284×2778) | `screenshots/appstore/store/iphone-6.5/` | `1-trajectory` → `2-review` → `3-capture` → `4-today` → `5-whatif` → `6-year-end` → `7-family` → `8-diagnostics` → `9-no-server` |
+| iPhone 15.5 · 15.9cm (1206×2622) | `screenshots/appstore/store/iphone-6.3/` | 같은 아홉 |
+| iPad 13" (2064×2752) | `screenshots/appstore/store/ipad/` | 같은 아홉 |
+
+| # | 화면 | 큰 글 | 작은 글 |
+|---|---|---|---|
+| 1 | 현황판 — 순자산 궤적 | 계획선 위인가, 아래인가 | 매주 적은 숫자가 은퇴까지 하나의 궤적이 됩니다 |
+| 2 | 주간 점검 | 매주 토요일, 3분 | 시세를 가져오지 않습니다. 손으로 적는 그 수고가 계획을 몸에 새깁니다 |
+| 3 | 캡처로 채우기 | 캡처로 채우기 | 증권사 화면 캡처를 기기 안에서 읽어 미리 채웁니다. 캡처는 어디로도 보내지 않습니다 |
+| 4 | 현황판 — 지금 할 일 | 오늘 할 일이 첫 화면에 | 주간 점검 · 이번 달 적립 · 챙길 것 — 지금 할 일만 모아 둡니다 |
+| 5 | 계획 탭 — 만약에 | 만약에, 한 번 눌러 보기 | 월 10만원 더 · 은퇴 2년 늦게 · 시장이 30% 빠지면 — 계획은 그대로 두고 봅니다 |
+| 6 | 한 해 결산 — 열두 달 | 한 해를 넘겨 봅니다 | 달마다 넣은 돈과 자란 돈, 새해에 다시 볼 것까지 한 해 결산으로 남깁니다 |
+| 7 | 가족 자산 배분 | 노후는 가족 단위입니다 | 넷이 각자의 궤적과 가족 총합을 같은 화면에서 봅니다 |
+| 8 | 자산 진단 | 규칙이 스스로 감시합니다 | 4% 규칙 · 부동산 비중 · 국가 배분 — 기준은 전부 내가 정합니다 |
+| 9 | 설정 — 동기화 | 서버가 없습니다 | 통신도 광고도 없습니다. 자료는 내 기기와 내 iCloud 에만 있습니다 |
+
+앞의 셋이 검색 결과에 보인다 — "직접 적는 앱" 과 "캡처로 덜 적는다" 를 거기서 말한다. 1.0 의 다섯 장(1 · 2 · 7 · 8 · 9)에 2.0 에서 생긴 넷(3 ~ 6)을 사이에 넣었다.
+6번은 5년치 체험 자료의 지난해라 금액이 다른 장보다 크다(열두 달이 다 찬 그림을 쓰려고). 문장을 바꾸려면 `Tools/store/compose.py` 의 `CAPTIONS`, 장면은 `.github/workflows/appstore-screenshots.yml` 의 `찍기`.
+**빌드가 바뀌면 워크플로를 한 번 더 돌린다**(`Actions → App Store 스크린샷 (6.9" · iPad 13")`).
+
+### 미리 보기 영상 — 정할 것
+
+지금 올라가 있는 영상(10-12)에는 옛 탭 줄이 보인다. 2.0 페이지에 그대로 둘 수 없다 — 둘 중 하나다.
+
+| 안 | 할 일 | |
+|---|---|---|
+| **A. 다시 찍는다** | 낼 빌드가 정해진 뒤 `Actions → App Store 미리 보기 녹화`(아이폰 · 아이패드 한 번씩) → `Tools/preview/edit.mjs` 로 구간을 다시 잡아 편집. 대본(`AppUITests/PreviewRecording.swift`)은 281번에서 새 탭에 맞춰 뒀다 | 권함 — 러너 두 번 + 편집 |
+| B. 영상을 뺀다 | 2.0 페이지의 미리 보기 칸에서 영상과 포스터 장면을 지운다 | 스크린샷 아홉 장만으로 낸다 |
+
+### 프로모션 텍스트 (170자 — 133자)
+
+```
+2.0 — 매주 · 매달 · 해마다 이어집니다. 현황판에 오늘 할 일이 먼저 보이고, 캡처 몇 장으로 점검을 채우고, 연말엔 한 해 결산을 넘겨 봅니다. 자동 연동 없음, 서버 없음, 광고 없음 — 직접 적는 3분이 계획을 몸에 새깁니다.
+```
+
+### 설명 — **2.0 판** (12-06 판에서 고친 곳: 지금 할 일 · 캡처의 새 종목 · 이번 달 적립 · 몇 달 앞 · 한 번 눌러 보기 · 한 해 결산 · 금액 빼고 공유 · 되돌리기 지점 · 시작하기)
+
+```
+느린 부자는 노후 준비를 습관으로 만드는 앱입니다.
+자동으로 잔고를 가져오지 않습니다. 매주 토요일, 직접 적습니다.
+그 숫자가 은퇴 계획선 위인지 아래인지를 하나의 궤적으로 보여 줍니다.
+혼자서도, 가족이 함께도 씁니다. 아이폰과 아이패드에서 씁니다.
+
+■ 매주 토요일, 3분
+정한 요일과 시각에 알림이 옵니다. 종목별로 이번 주 평가액을 적어 넣으면
+지난주 대비 증감이 바로 보입니다. 알림에서 총액만 먼저 적고 넘어갈 수도 있습니다.
+현황판의 '지금 할 일'에는 이번 주 점검 · 이번 달 적립 · 챙길 것 · 계좌 만기처럼
+지금 할 일만 모입니다. 점검을 끝내면 비중이 어긋난 종목 · 그 달의 회고처럼 다음에 볼 것을 바로 엽니다.
+
+■ 캡처로 채우기
+증권사 앱의 보유 종목 화면을 캡처해 여러 장 고르면, 금액을 읽어 점검 목록에
+미리 채웁니다. 계좌별로 묶고 — 한 계좌가 여러 장이어도 이어 읽습니다 — 처음 한 번 맞춘 계좌와 종목은 기억합니다.
+읽은 금액의 합이 계좌 총액과 맞지 않으면 채우지 않고 알려 드립니다.
+수수료 · 소액 예치금 같은 작은 차이는 그 이유를 적고 채웁니다.
+그 주에 새로 산 종목은 캡처의 그 줄에서 바로 새 종목으로 만들 수 있습니다.
+확인하고 저장하는 것은 언제나 내 손입니다.
+글자는 아이폰 · 아이패드에 기본으로 들어 있는 애플의 글자 인식 기능으로 기기 안에서
+읽습니다. 캡처와 읽은 글자는 어디로도 보내지 않으니 정보가 밖으로 새어 나갈 걱정은
+하지 않으셔도 됩니다. 캡처는 읽은 뒤 바로 버리고, 사진 보관함 권한도 묻지 않습니다
+— 내가 고른 사진만 읽습니다. 저장한 금액은 손으로 적은 것과 똑같이 다룹니다.
+
+■ 은퇴까지 이어지는 하나의 선
+적어 넣은 기록(실선)과 계획에 따른 예측(점선)을 같은 축 위에 그립니다.
+계획선 위에 있는지 아래에 있는지, 계획보다 몇 달 앞서 있는지 한눈에 보입니다.
+얼마를 넣어서 얼마가 자랐는지, 넣은 돈과 자란 돈을 나눠 보여 줍니다.
+퇴직금 · 상속처럼 크게 들고 나는 목돈은 그해 궤적에 반영하고, 자녀 입학 · 전세 만기
+같은 인생 이벤트는 궤적 위에 눈금으로 표시합니다. 궤적은 크게 펼쳐 확대해 볼 수 있습니다.
+
+■ 은퇴 이후까지
+은퇴 후 생활비와 연금(국민연금·퇴직연금·개인연금)을 넣으면 인출 구간까지
+이어 그립니다. 자산이 언제 바닥나는지, 혹은 바닥나지 않는지 보여 줍니다.
+국민연금은 가입 기간과 평균 소득으로 대략의 수령액을 추정해 채울 수 있습니다.
+
+■ 만약에
+월 적립액·은퇴 연도·기대수익률·은퇴 후 수익률·물가·변동성을 손잡이로 돌려 봅니다.
+'월 10만원 더', '은퇴 2년 늦게', '시장이 30% 빠지면'은 한 번 눌러 바로 봅니다.
+몬테카를로 1,000경로로 신뢰구간과 목표 도달 확률을 냅니다. 마음에 든 조합은 저장해 둡니다.
+
+■ 이번 달 적립
+매달 넣는 돈을 내가 정한 목표 비중과 세제혜택 계좌 순서에 따라 계좌별 · 종목별로
+나눠 보여 줍니다. 올해 한도를 채운 계좌는 빼고 계산합니다. 기준은 전부 내가 정한 값입니다.
+
+■ 자산 진단
+· 은퇴 필요 자금 (4% 규칙)
+· 부동산 비중 상한
+· 주식 비중 (110 − 나이)
+· 국가 배분 (목표는 직접 정합니다)
+· 세제혜택 계좌 채우는 순서
+· 선저축 비율 (소득 대비 월 투자)
+· 목표 비중 유지
+· 월세 적정성
+기준은 전부 사용자가 바꿉니다. 기본값은 널리 쓰이는 수치일 뿐 정답이 아닙니다.
+
+■ 가족이 함께
+iCloud 가족 공유로 한 가구의 기록을 함께 봅니다. 관리자가 사람마다
+고칠 수 있는 구성원을 정해 주면, 각자 자기 몫을 적습니다.
+
+■ 돌아보기
+월간 · 연간 회고로 얼마를 넣고 얼마가 자랐는지 돌아봅니다. 한 해의 마지막 점검을
+끝내면 한 해 결산이 열립니다 — 한 해의 숫자, 열두 달, 우리가 한 일, 새해에 다시 볼 것,
+올해의 한 줄을 넘겨 봅니다. 챙길 것(기한 알림), 운용 원칙, 변경 이력도 남깁니다.
+매일 목표 · 실적 · 감사를 한 줄씩 적는 일기도 있습니다. 일기는 나만 보고,
+지난 일기를 찾아보거나 엑셀 파일로 꺼낼 수 있습니다.
+계획 전체를 종이 한 장(1페이지 PDF)으로 뽑아 가족과 나눌 수 있습니다.
+점검 완료 · 회고 · 결산은 그림으로 공유하고, 금액을 빼고 비율만 담아 보낼 수도 있습니다.
+
+■ 처음 시작할 때
+현황판의 '시작하기'가 구성원 · 계좌와 종목 · 계획 세 걸음을 차례로 안내합니다.
+넣기 전에 가상의 가족 자료로 먼저 둘러볼 수도 있습니다.
+
+■ 시세를 가져오지 않습니다
+의도된 설계입니다. 손으로 적는 그 수고가 계획 대비 실적을 체감하게 합니다.
+자동으로 갱신되면 지난주와 이번주 사이의 증감에 내가 하지 않은 변화가 섞입니다.
+모든 금액은 원화로 적습니다 — 해외 종목도 원화로 환산해서 넣습니다.
+
+■ 자료는 내 것입니다
+서버가 없습니다. 기기와 본인 iCloud 사이의 동기화 말고는 밖으로 나가는 통신이
+없습니다. 분석 도구도, 광고도 없습니다. 개발자도 자료를 볼 수 없습니다.
+Face ID 잠금과 금액 가리기, CSV 내보내기와 전체 백업을 지원합니다.
+주간 점검을 끝낼 때마다 그때의 기록을 기기 안에 한 벌 남겨(최근 8주), 잘못 지워도 그 지점으로 되돌릴 수 있습니다.
+
+■ 투자 권유가 아닙니다
+모든 계산은 사용자가 입력한 가정에 따른 것이며 미래 수익을 보장하지 않습니다.
+금액은 모두 세전 기준입니다. 이 앱은 금융 상품을 추천하거나 중개하지 않습니다.
+```
+
+### 이 버전의 새로운 기능 (2.0)
+
+```
+2.0 — 매주 · 매달 · 해마다 이어지는 앱으로 다듬었습니다.
+
+■ 탭이 바뀌었습니다
+· 현황판 · 자산 · 계획 · 돌아보기 · 설정. 시뮬레이션은 계획 탭 맨 위의 '만약에'로, 더보기는 '돌아보기'와 '설정'으로 나뉘었습니다
+· 업데이트 뒤 처음 열면 '새로워진 것'이 옮겨 간 자리를 한 장으로 보여 드립니다. 설정 탭에서 다시 볼 수 있습니다
+
+■ 매주
+· 현황판 '지금 할 일' — 이번 주 점검 · 이번 달 적립 · 챙길 것 · 계좌 만기 · 올해 한도가 해당하는 때에만 한 장에 모입니다
+· 점검 완료 '다음에 볼 것' — 비중이 어긋난 종목 · 이번 달 적립 · 챙길 것 · 그 달의 회고로 바로 갑니다
+· 그 주에 새로 산 종목은 점검 목록 맨 끝의 '종목 추가'나, 캡처로 채우기의 '새 종목으로 만들기'로 그 자리에서 넣습니다
+
+■ 해마다
+· 한 해 결산 — 그해의 마지막 점검을 끝내면 한 해의 숫자 · 열두 달 · 우리가 한 일 · 새해에 다시 볼 것 · 올해의 한 줄을 옆으로 넘겨 봅니다. 이듬해 1월 31일까지 현황판에 있고, 돌아보기 탭에서 지난 해의 결산도 다시 엽니다
+· 기록을 시작한 달과 해도 첫 기록부터 증감을 냅니다
+
+■ 읽기 쉽게, 잃지 않게
+· 계획 대비 줄에 '약 4개월 앞'처럼 계획선 위의 자리를 함께 적습니다
+· 만약에 '한 번 눌러 보기' — 월 10만원 더 · 은퇴 2년 늦게 · 수익률 1%p 낮게 · 시장이 30% 빠지면
+· '금액 빼고 공유' — 점검 완료 · 회고 · 결산 그림을 금액 없이 비율과 계획 대비만으로 보냅니다
+· 주간 점검을 끝낼 때마다 그때의 기록을 이 기기 안에 한 벌 남깁니다. 설정 탭의 내보내기에서 그 지점으로 되돌립니다
+
+■ 처음 쓰는 분께
+· 현황판 '시작하기' — 구성원 · 계좌와 종목 · 계획 세 걸음을 차례로 안내합니다
+```
+
+### App 심사 정보 → 메모 (2.0 — 통째로 바꾼다)
+
+```
+HOW TO SEE THE APP FULLY POPULATED (30 seconds)
+
+The UI is Korean only. On first launch, at the BOTTOM of the welcome screen,
+tap the text button with a sparkles icon: "체험 자료로 둘러보기"
+(= "Explore with sample data"). This loads a fictional family of four with
+12 weeks of records, so every screen — dashboard, trajectory chart, asset
+diagnostics, what-if simulation — is filled immediately. The sample data
+lives in memory only and is discarded when you choose "내 자료로 시작" (start
+with my own data); it never touches the user's real storage.
+
+WHAT CHANGED IN 2.0
+
+The tab bar was reorganized. The five tabs across the bottom are now:
+현황판 (Dashboard) · 자산 (Assets) · 계획 (Plan) · 돌아보기 (Look back) ·
+설정 (Settings).
+The former "시뮬레이션" (Simulation) tab is now the "만약에" (What-if) segment
+at the top of the 계획 (Plan) tab. The former "더보기" (More) tab was split
+into 돌아보기 (monthly/yearly review, diagnostics, history) and 설정
+(export, notifications, family sharing, sync, help). No feature was removed.
+After updating, a one-time sheet titled "새로워진 것" (What's new) explains
+the moves; it can be reopened from 설정 (Settings).
+
+NO ACCOUNT, NO NETWORK
+
+There is no account, no login, and no backend. The app makes no network
+requests at all: it does not fetch quotes, exchange rates, or any other data.
+Every figure is typed in by the user, in Korean won.
+
+iCloud is OPTIONAL and is NOT needed to review the app. All data is stored
+locally. If the device happens to be signed in to iCloud, the app also syncs
+to the user's own CloudKit private database, and an optional family-sharing
+feature (설정 (Settings) tab → the "가족" (Family) section) lets a household
+share one record set via CKShare with people the owner invites. Nothing is
+ever public, and there is no messaging. Both are conveniences; with no iCloud
+account the app works fully.
+
+FILL FROM SCREENSHOTS ("캡처로 채우기")
+
+On the weekly check-in screen (현황판 (Dashboard) → the "지금 할 일" card →
+"지금 입력", or "다시 열기" once this week is done), the top-left button
+"캡처로 채우기" opens the system photo picker. The user picks screenshots they
+took of their own brokerage app's holdings screen. The app reads the text ON
+THE DEVICE with Apple's Vision framework (VNRecognizeTextRequest) — no
+network request, nothing uploaded — and pre-fills the amounts into the
+check-in list for the user to review before saving. The images are discarded
+right after reading and are never stored. The system photo picker
+(PhotosPicker) is used, so no Photos library permission is requested.
+설정 (Settings) → "실험" → "캡처 읽기 시험" is a read-only test screen for the
+same feature that saves nothing; its "읽은 글자 복사" button copies the
+recognized text to the clipboard (optionally with digits masked as #) so the
+user can report a misread — nothing is sent anywhere by the app.
+
+NOT FINANCIAL ADVICE
+
+The app does not offer, recommend, rate, or broker any financial product, and
+it has no in-app purchases or ads. Every projection is arithmetic applied to
+assumptions the user entered. The projection screens (dashboard trajectory,
+what-if, one-page report) carry a Korean disclaimer meaning "this is a
+calculation based on the assumptions you entered and does not guarantee
+future returns." The diagnostics screen states in Korean that its rules are
+common rules of thumb, not investment advice, that the app does not track
+tax law, and that all amounts shown are pre-tax. The "이번 달 적립" (this
+month's contribution) screen only splits the user's own monthly amount across
+the holdings the user already entered, by the target weights the user set; it
+recommends no product.
+
+Optional permissions: notifications (a weekly check-in reminder; Saturday by
+default, and the user can change the day and time), Face ID (an optional app
+lock), and add-only Photos access, asked only when the user saves a generated
+image (a review card or the one-page report) from the share sheet. Declining
+any of them blocks nothing.
+```
+
+### 공개하는 날 — 함께 고칠 것 (그 전에 고치면 공개 판 1.0.x 와 어긋난다)
+
+| ☐ | 무엇 | 어디 |
+|---|---|---|
+| ☐ | 방침의 경로 두 줄 — `더보기 → 내보내기` → `설정 → 내보내기` · `더보기 → 앱 설정 → 데이터 전부 지우기` → `설정 → 앱 설정 → 데이터 전부 지우기` | `docs/privacy-policy.md` §6 (올리면 `pages.yml` 이 사이트를 다시 굽는다) |
+| ☐ | 지원 사이트의 문의 안내 — `앱의 더보기 → 도움말` → `앱의 설정 → 도움말` | `Tools/site/build.py` |
+| ☐ | 낸 판의 커밋을 맨 위에 | `Tools/coredata/migration-baselines.txt` |
+| ☐ | 상태 문서 | 08 `지금 상태` · 05 `출시 일정` · 26 §1 · 이 문서 맨 위 |
+| ☐ | 쇼츠 · 홍보 | 쇼츠 세션에 알린다 — `Tools/promo` 영상 틀은 `07-simulation.png` · `08-more.png` 를 이름 그대로 읽는다(그림 내용은 새 탭) |
+| ☐ | 아이 폰 | App Store 에서 2.0 으로 올라간 뒤 `새로워진 것` 이 한 번 뜨는지 |
+
 
 ## ★ 업데이트 제출 — **1.0.38** (276 · 277 회고 그림, **빌드 199** (12-15 22:08 업로드)) — **12-15 심사 제출 · 자동 출시** (사용자: *"빌드 199 체크리스트 확인 완료. 1.0.38 심사 제출 완료"*)
 

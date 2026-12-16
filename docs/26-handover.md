@@ -111,7 +111,7 @@ docs/26-handover.md → CLAUDE.md → docs/08-feedback.md "지금 상태" → do
 
 ### 캡처로 채우기 — 인식 예외가 들어올 때
 
-1. 사용자가 `더보기 → 실험 → 캡처 읽기 시험` 에서 캡처를 고르고, 장 카드의 `읽은 글자 복사` 로 복사한 글을 보낸다 → **세션 임시 폴더에만** 저장.
+1. 사용자가 `설정` 탭 → `실험` → `캡처 읽기 시험`(2.0 전 판은 `더보기`)에서 캡처를 고르고, 장 카드의 `읽은 글자 복사` 로 복사한 글을 보낸다 → **세션 임시 폴더에만** 저장.
 2. `cd Tools/ocr-sim && python3 from_paste.py <파일>` 로 지금 규칙의 결과를 본다(스크립트는 모두 `Tools/ocr-sim` 안에서 돌린다).
 3. `Tools/ocr-sim/parser.py` · `batch.py` 를 먼저 고친다 — **`Core/Capture/CaptureParser.swift` · `CaptureBatch.swift` 를 줄 단위로 옮긴 것**이라 둘을 같이 고친다.
 4. 회귀(같은 폴더에서): `python3 score.py ideal.jsonl`(105/105) · `python3 multipage.py`(15/15) · 앞서 받은 붙여 넣기들.
