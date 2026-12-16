@@ -75,12 +75,12 @@ struct ExportView: View {
 
                 // **뽑기 전에 눈으로 본다.** 한 장에 들어가는지는 렌더를 봐야
                 // 알 수 있고, 원격 세션에서는 CI 스크린샷이 이 화면을 찍는다.
-                NavigationLink(value: MoreView.Destination.onePagerPreview) {
+                NavigationLink(value: SettingsView.Destination.onePagerPreview) {
                     Label("1페이지 미리보기", systemImage: "doc.text.magnifyingglass")
                 }
                 // 문서의 제목 · 기준 시점 · 맨 밑 한 줄. 최종 출력물의 속성이라
-                // 더보기 목록이 아니라 여기 산다 (2026-09-12 사용자, 134번).
-                NavigationLink(value: MoreView.Destination.onePagerSettings) {
+                // 설정 목록이 아니라 여기 산다 (2026-09-12 사용자, 134번).
+                NavigationLink(value: SettingsView.Destination.onePagerSettings) {
                     Label("1페이지 문서 설정", systemImage: "text.document")
                 }
             } header: {
@@ -194,7 +194,7 @@ struct ExportView: View {
             Button("확인", role: .cancel) {}
         } message: {
             // 어느 칸에서 막혔는지 (5-5) — 저장 실패 사유에 엔티티 · 칸 이름이 붙어 온다.
-            Text("기기에 저장하지 못해 되돌리기 전 상태 그대로 두었습니다. 지워진 것은 없습니다.\n\n이유: \(Autosave.shared.lastFailure ?? "알 수 없음")\n\n더보기 → 동기화의 진단 정보를 보내 주세요.")
+            Text("기기에 저장하지 못해 되돌리기 전 상태 그대로 두었습니다. 지워진 것은 없습니다.\n\n이유: \(Autosave.shared.lastFailure ?? "알 수 없음")\n\n설정 → 동기화의 진단 정보를 보내 주세요.")
         }
         .alert("백업을 만들지 못했습니다",
                isPresented: Binding(get: { backupProblem != nil },

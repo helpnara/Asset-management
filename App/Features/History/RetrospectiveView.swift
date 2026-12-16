@@ -9,6 +9,10 @@ import UIKit
 /// 보상이 한 달 단위로도 있어야 계속 쓴다. 연간은 같은 틀의 연말 결산이다.
 /// 계산은 `Retrospective.summarize` 가 하고, 이 화면과 공유용 그림이 같은 값을 쓴다.
 struct RetrospectiveView: View {
+    /// **돌아보기 탭의 첫 화면으로 설 때** (281번) — 위에 네 칸 카드와 `회고` 머리글을 얹고 제목은 탭 이름을 쓴다.
+    /// 끄면 예전처럼 `회고` 한 화면이다.
+    var showsShortcuts = false
+
     @Fetched(sort: \Snapshot.weekAnchor) private var snapshots: [Snapshot]
     @Fetched private var sessions: [ReviewSession]
     @Fetched(sort: \Member.sortIndex) private var members: [Member]
@@ -46,6 +50,15 @@ struct RetrospectiveView: View {
         let current = summary
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                if showsShortcuts {
+                    LookBackShortcuts()
+                    // 바탕 위의 머리글 — 현황판의 구역 머리글과 같은 글씨.
+                    Text("회고")
+                        .font(.scaled(15, weight: .bold))
+                        .foregroundStyle(Color.ink)
+                        .padding(.horizontal, 4)
+                        .padding(.top, 10)
+                }
                 Picker("범위", selection: $scope) {
                     ForEach(Retrospective.Scope.allCases) { Text($0.rawValue).tag($0) }
                 }
@@ -92,7 +105,7 @@ struct RetrospectiveView: View {
         }
         .background(Color.ground)
         .readableWidth()
-        .navigationTitle("회고")
+        .navigationTitle(showsShortcuts ? "돌아보기" : "회고")
         .navigationBarTitleDisplayMode(.inline)
     }
 

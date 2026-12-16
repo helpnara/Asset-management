@@ -73,7 +73,7 @@ struct FamilyShareSection: View {
             // 것이 맞는지는 사람이 고른다. 참가자 기기는 공유 존을 못 지우므로
             // 관리자 기기에서만 내놓는다.
             if plans.count > 1 && !sharing.state.isParticipant {
-                NavigationLink(value: MoreView.Destination.planCleanup) {
+                NavigationLink(value: SettingsView.Destination.planCleanup) {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text("계획이 \(plans.count)개입니다")
@@ -149,7 +149,7 @@ struct FamilyShareSection: View {
             // 참가자마다 고칠 수 있는 구성원을 정하는 곳. 수락한 참가자가 있어야
             // 재료가 있다 — 그 전에는 "참가자 없음" 으로 보인다.
             if canManageHousehold && !sharing.state.isParticipant && sharing.state.isSaved {
-                NavigationLink(value: MoreView.Destination.editGrants) {
+                NavigationLink(value: SettingsView.Destination.editGrants) {
                     HStack {
                         Text("편집 권한")
                         Spacer()
@@ -229,7 +229,7 @@ struct FamilyShareSection: View {
                         Button("백업 받았음 — 옮기기") { sharing.moveUnsharedIntoShare() }
                         Button("취소") {}
                     } message: {
-                        Text("더보기 → 내보내기 → 전체 백업을 먼저 받으세요. 옮기기는 개인 저장소에서 지우고 공유 저장소에 새로 만드는 두 단계라, 실패하면 다른 기기의 기록이 잠시 사라질 수 있습니다. 한 기기에서만 누르세요.")
+                        Text("설정 → 내보내기 → 전체 백업을 먼저 받으세요. 옮기기는 개인 저장소에서 지우고 공유 저장소에 새로 만드는 두 단계라, 실패하면 다른 기기의 기록이 잠시 사라질 수 있습니다. 한 기기에서만 누르세요.")
                     }
                 }
             }

@@ -14,11 +14,11 @@ enum FamilySharingFailure: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noCloudKit:
-            return "iCloud 로 열리지 않아 공유할 수 없습니다. 더보기 → 동기화를 보세요."
+            return "iCloud 로 열리지 않아 공유할 수 없습니다. 설정 → 동기화를 보세요."
         case .noShare:
             return "공유를 만들지 못했습니다."
         case .timedOut:
-            return "공유를 만드는 데 너무 오래 걸립니다. 더보기 → 동기화의 "
+            return "공유를 만드는 데 너무 오래 걸립니다. 설정 → 동기화의 "
                 + "마지막 내보내기가 성공으로 돌아온 뒤 다시 시도하세요."
         }
     }
@@ -391,7 +391,7 @@ final class FamilySharing {
 
     /// **상태를 백그라운드에서 읽는다.**
     ///
-    /// `fetchShares` 도 `share(_:to:)` 와 같은 실행기를 쓴다. 더보기 화면을
+    /// `fetchShares` 도 `share(_:to:)` 와 같은 실행기를 쓴다. 설정 화면을
     /// 여는 것만으로 메인이 멈추면 안 된다.
     func refreshState() {
         guard let container = cloudContainer else {
@@ -554,7 +554,7 @@ final class FamilySharing {
             guard !progress.finished else { return }
             progress.finished = true
             self.lastFailure = "공유 만들기: 90초 안에 끝나지 않았습니다.\n"
-                + "더보기 → 동기화의 마지막 내보내기가 성공인지 먼저 보세요."
+                + "설정 → 동기화의 마지막 내보내기가 성공인지 먼저 보세요."
             box.value(nil, nil, FamilySharingFailure.timedOut)
         }
 

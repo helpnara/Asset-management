@@ -416,11 +416,11 @@ jobs:
           shoot 04-review.png      -skipOnboarding -seedSampleData -startTab dashboard -startReview
           shoot 05-review-done.png -skipOnboarding -seedSampleData -startTab dashboard -showReviewComplete
           shoot 06-plan.png        -skipOnboarding -seedSampleData -startTab plan
-          shoot 07-simulation.png  -skipOnboarding -seedSampleData -startTab simulation
-          shoot 08-more.png        -skipOnboarding -seedSampleData -startTab more
-          shoot 09-history.png     -skipOnboarding -seedSampleData -startTab more -startHistory
-          shoot 10-diagnostics.png -skipOnboarding -seedSampleData -startTab more -startDiagnostics
-          shoot 11-todos.png       -skipOnboarding -seedSampleData -startTab more -startTodos
+          shoot 07-simulation.png  -skipOnboarding -seedSampleData -startTab whatif
+          shoot 08-more.png        -skipOnboarding -seedSampleData -startTab settings
+          shoot 09-history.png     -skipOnboarding -seedSampleData -startTab lookback -startHistory
+          shoot 10-diagnostics.png -skipOnboarding -seedSampleData -startTab lookback -startDiagnostics
+          shoot 11-todos.png       -skipOnboarding -seedSampleData -startTab plan -startTodos
           # 키보드가 올라온 상태. 152번 3-1 부터 `만 · 억 · 완료` 는 iOS 가 얹어
           # 주는 키보드 툴바가 아니라 **화면 안에 우리가 그리는 띠**다 — 키보드
           # 바로 위에 한 줄로 붙어 있는지, `완료` 가 하나인지 보는 컷이다
@@ -432,7 +432,7 @@ jobs:
           # `-typeMoneyDraft` 는 `125` 를 친 채로 누른다 (175번) — 1,250,000 이
           # 나와야 하고, 저장값 × 만이 나오면 그 버그다.
           shoot 29-money-multiply.png -skipOnboarding -seedSampleData -startTab plan -focusMoneyField -tapMoneyMultiply -typeMoneyDraft
-          shoot 13-principles.png  -skipOnboarding -seedSampleData -startTab more -startPrinciples
+          shoot 13-principles.png  -skipOnboarding -seedSampleData -startTab plan -startPrinciples
           # 이번 묶음에서 가장 새롭고 계산이 많은 화면이다 (docs/08-feedback.md 14번).
           shoot 14-account-targets.png -skipOnboarding -seedSampleData -startTab assets -startAccountTargets
           shoot 15-family-allocation.png -skipOnboarding -seedSampleData -startTab assets -startFamilyAllocation
@@ -448,18 +448,18 @@ jobs:
           # 안 찍고 있어서 원칙을 몇 개 실을지, 종목을 몇 줄까지 둘지를 감으로
           # 정할 뻔했다 (docs/08-feedback.md 24번). 미리보기가 종이 끝 선과
           # 채움 비율을 함께 그린다.
-          shoot 16-one-pager.png   -skipOnboarding -seedSampleData -startTab more -startOnePager
+          shoot 16-one-pager.png   -skipOnboarding -seedSampleData -startTab settings -startOnePager
           # 되돌리기가 생겼다 (docs/08-feedback.md 40번). 되돌릴 수 없는 일이라
           # 경고 문구가 제대로 서는지 그림으로 본다.
-          shoot 17-export.png      -skipOnboarding -seedSampleData -startTab more -startExport
-          shoot 18-change-log.png  -skipOnboarding -seedSampleData -startTab more -startChangeLog
+          shoot 17-export.png      -skipOnboarding -seedSampleData -startTab settings -startExport
+          shoot 18-change-log.png  -skipOnboarding -seedSampleData -startTab lookback -startChangeLog
           # 월간 회고 (docs/08-feedback.md 86번). 가상 자료가 12주치라 지난달이 채워진다.
-          shoot 23-retrospective.png -skipOnboarding -seedSampleData -startTab more -startRetrospective
+          shoot 23-retrospective.png -skipOnboarding -seedSampleData -startTab lookback -startRetrospective
           # 도움말 · 용어집 (G1). 글이 전부라 잘리는 줄이 없는지 본다.
-          shoot 24-help.png -skipOnboarding -seedSampleData -startTab more -startHelp
+          shoot 24-help.png -skipOnboarding -seedSampleData -startTab settings -startHelp
           # **알림 한 화면** (152번 2-2). 주간 점검 · 목 · 실 · 감 · 월간 회고가
           # 한 화면에 구역으로 섰는지 본다 — 셋이 두 화면에 흩어져 있던 것을 모았다.
-          shoot 27-notifications.png -skipOnboarding -seedSampleData -startTab more -startNotifications
+          shoot 27-notifications.png -skipOnboarding -seedSampleData -startTab settings -startNotifications
           # **구성원 편집 폼** (151번). 은퇴 목표가 연도 스테퍼로 서는지,
           # 색 견본이 한 줄에 들어가는지 그림으로 본다.
           shoot 28-member-edit.png -skipOnboarding -seedSampleData -startTab assets -startMemberEdit
@@ -488,15 +488,24 @@ jobs:
           # 주간 점이 낱낱이 보이는지, x 눈금이 `2026.11` 꼴 달 눈금인지, 목표선이 빠져 세로 축이 지금 값에 맞는지, `전체 보기` 단추.
           shoot 37-trajectory-zoomed.png -skipOnboarding -seedSampleData -startTab dashboard -startTrajectoryDetail -trajectory.zoomMonths 6
           # **캡처 읽기 시험** (docs/25 J3) — 고르기 전 화면. 사진 선택 창은 시뮬레이터에서 찍지 않는다.
-          shoot 38-capture-test.png -skipOnboarding -seedSampleData -startTab more -startCaptureTest
+          shoot 38-capture-test.png -skipOnboarding -seedSampleData -startTab settings -startCaptureTest
           # **캡처로 채우기** (222번) — 읽기(정밀 인식)는 러너에서 안 돌아 체험 자료로 읽은 결과를 지어 넣는다.
           # 39: 확인 시트(검산 통과 계좌 · 확인 필요 계좌 · 캡처에 없는 종목). 40: 바로 채운 점검 목록의 띠지(`캡처` · `캡처 · 확인` · `캡처에 없음`).
           shoot 39-capture-fill.png -skipOnboarding -seedSampleData -startTab dashboard -startReview -captureFillDemo
           shoot 40-capture-filled.png -skipOnboarding -seedSampleData -startTab dashboard -startReview -captureFillDemo -captureFillApply
           # **알림을 누르면 가는 곳** (280번) — 알림을 실제로 누르는 것은 시뮬레이터 명령으로 못 해서 같은 처리를 실행 인자로 태운다.
-          # 41: 챙길 것 알림 → `더보기 → 챙길 것` 목록(주간 점검 창이 아니어야 한다). 42: 만기 알림 → 자산 탭. 둘 다 현황판에서 출발한다.
+          # 41: 챙길 것 알림 → `계획 → 챙길 것` 목록(주간 점검 창이 아니어야 한다 · 281번에서 더보기 → 계획). 42: 만기 알림 → 자산 탭. 둘 다 현황판에서 출발한다.
           shoot 41-notification-todo.png -skipOnboarding -seedSampleData -startTab dashboard -tapNotification todo-ci
           shoot 42-notification-maturity.png -skipOnboarding -seedSampleData -startTab dashboard -tapNotification maturity-ci
+          # **2.0 ① 탭 변경** (281번). 파일 이름 `07-simulation` · `08-more` 는 그대로 둔다 — 홍보 영상 원본(Tools/promo)이
+          # 그 이름을 읽는다. 내용은 `계획 → 만약에` · `설정` 이다. 아래는 새로 생긴 화면이다.
+          # 43: 돌아보기 탭(첫 화면 = 회고, 맨 위 네 칸 카드). 44: 돌아보기 → 목 · 실 · 감(새로 단 문).
+          # 45: 업데이트 뒤 첫 실행에 한 번 뜨는 `새로워진 것` 시트. 46 · 47: 큰 글자에서 네 칸 카드와 `계획 | 만약에` 단추.
+          shoot 43-lookback.png -skipOnboarding -seedSampleData -startTab lookback
+          shoot 44-lookback-diary.png -skipOnboarding -seedSampleData -startTab lookback -startDiary
+          shoot 45-whats-new.png -skipOnboarding -seedSampleData -startTab dashboard -showWhatsNew
+          shoot 46-lookback-large-text.png -skipOnboarding -seedSampleData -startTab lookback -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+          shoot 47-plan-large-text.png -skipOnboarding -seedSampleData -startTab plan -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           # **큰 글자** (접근성, docs/10 §3-6). 글자를 접근성 크기로 키웠을 때 표와
           # 카드가 깨지지 않는지 — 에디터 추천의 조건이고 반려 사유는 아니다.
           shoot 25-dashboard-large-text.png -skipOnboarding -seedSampleData -startTab dashboard -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
@@ -509,7 +518,7 @@ jobs:
           shoot 20-viewer-assets.png    -skipOnboarding -seedSampleData -startTab assets    -rolePreview viewer
           # **스크롤 아래 구역은 따로 찍어야 보인다.** 2b 에서 더보기에
           # "가족" 을 붙였는데 08-more 는 화면 맨 위만 담아서 심판이 못 봤다.
-          shoot 22-family-share.png -skipOnboarding -seedSampleData -startTab more -scrollTo family
+          shoot 22-family-share.png -skipOnboarding -seedSampleData -startTab settings -scrollTo family
           shoot 21-viewer-plan.png      -skipOnboarding -seedSampleData -startTab plan      -rolePreview viewer
 
           # ── 다크 모드 ──
@@ -523,9 +532,10 @@ jobs:
           shoot dark/03-assets.png      -skipOnboarding -seedSampleData -startTab assets
           shoot dark/04-review.png      -skipOnboarding -seedSampleData -startTab dashboard -startReview
           shoot dark/06-plan.png        -skipOnboarding -seedSampleData -startTab plan
-          shoot dark/07-simulation.png  -skipOnboarding -seedSampleData -startTab simulation
-          shoot dark/08-more.png        -skipOnboarding -seedSampleData -startTab more
-          shoot dark/10-diagnostics.png -skipOnboarding -seedSampleData -startTab more -startDiagnostics
+          shoot dark/07-simulation.png  -skipOnboarding -seedSampleData -startTab whatif
+          shoot dark/08-more.png        -skipOnboarding -seedSampleData -startTab settings
+          shoot dark/10-diagnostics.png -skipOnboarding -seedSampleData -startTab lookback -startDiagnostics
+          shoot dark/43-lookback.png    -skipOnboarding -seedSampleData -startTab lookback
           xcrun simctl ui "$UDID" appearance light
 
           # ── iPad ──
@@ -560,10 +570,11 @@ jobs:
             shoot ipad/02-dashboard.png   -skipOnboarding -seedSampleData -startTab dashboard
             shoot ipad/03-assets.png      -skipOnboarding -seedSampleData -startTab assets
             shoot ipad/06-plan.png        -skipOnboarding -seedSampleData -startTab plan
-            shoot ipad/07-simulation.png  -skipOnboarding -seedSampleData -startTab simulation
-            shoot ipad/08-more.png        -skipOnboarding -seedSampleData -startTab more
-            shoot ipad/10-diagnostics.png -skipOnboarding -seedSampleData -startTab more -startDiagnostics
-            shoot ipad/16-one-pager.png   -skipOnboarding -seedSampleData -startTab more -startOnePager
+            shoot ipad/07-simulation.png  -skipOnboarding -seedSampleData -startTab whatif
+            shoot ipad/08-more.png        -skipOnboarding -seedSampleData -startTab settings
+            shoot ipad/10-diagnostics.png -skipOnboarding -seedSampleData -startTab lookback -startDiagnostics
+            shoot ipad/16-one-pager.png   -skipOnboarding -seedSampleData -startTab settings -startOnePager
+            shoot ipad/43-lookback.png    -skipOnboarding -seedSampleData -startTab lookback
 
             # **가로로 눕힌 아이패드** (161번). 이 방향이라야 좌측 메뉴와
             # 줄의 너비 제한이 보인다 — 세로만 찍으면 둘 다 확인할 수 없다.

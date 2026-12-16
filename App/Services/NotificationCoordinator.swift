@@ -61,9 +61,9 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
            let kind = TodoNotifications.kind(ofIdentifier: identifier) {
             switch kind {
             case .todo:
-                // 더보기의 챙길 것 목록 — 현황판 `챙길 것` 카드와 같은 길(172번).
+                // 계획 탭의 챙길 것 목록 — 현황판 `챙길 것` 카드와 같은 길(172번 · 281번).
                 AppRoute.shared.wantsTodos = true
-                AppRoute.shared.selectedTab = RootView.Tab.more
+                AppRoute.shared.selectedTab = RootView.Tab.plan
             case .maturity:
                 // "자산 탭에서 계좌를 열면 날짜가 보입니다" — 본문 그대로 자산 탭.
                 AppRoute.shared.selectedTab = RootView.Tab.assets
@@ -76,11 +76,11 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
             AppRoute.shared.selectedTab = RootView.Tab.dashboard
             return
         }
-        // 월간 회고 알림 → 더보기의 회고 화면 (86번).
+        // 월간 회고 알림 → 돌아보기 탭의 첫 화면(회고) (86번 · 281번).
         if category == RetrospectiveNotifications.category {
             AppRoute.shared.retrospectiveFromLastMonth = true
             AppRoute.shared.wantsRetrospective = true
-            AppRoute.shared.selectedTab = RootView.Tab.more
+            AppRoute.shared.selectedTab = RootView.Tab.lookBack
             return
         }
         switch action {

@@ -27,7 +27,13 @@ struct SimulationView: View {
     @Fetched(sort: \Member.sortIndex) private var members: [Member]
 
     @Fetched(sort: \Scenario.createdAt) private var scenarios: [Scenario]
-    @State private var knobs: Knobs?
+    /// **손잡이는 `PlanTabView` 가 들고 있는다** (281번). 이 화면은 `만약에` 를 고른 동안에만 있어서,
+    /// 여기에 `@State` 로 두면 `계획` 을 다녀올 때마다 돌려 보던 값이 사라진다.
+    let memory: WhatIfMemory
+    private var knobs: Knobs? {
+        get { memory.knobs }
+        nonmutating set { memory.knobs = newValue }
+    }
     @State private var isNamingScenario = false
     @State private var scenarioName = ""
 
@@ -99,21 +105,19 @@ struct SimulationView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let plan = Plan.primary(plans) {
-                    content(plan)
-                } else {
-                    MissingPlanView()
-                }
+        // 탐색 틀과 맨 위 단추는 `PlanTabView` 가 쥔다 (281번). 여기는 그 안의 `만약에` 쪽 본문이다 —
+        // 예전에는 `시뮬레이션` 이라는 탭이었다.
+        Group {
+            if let plan = Plan.primary(plans) {
+                content(plan)
+            } else {
+                MissingPlanView()
             }
-            .readableWidth()
-            // 머리글의 작은 아이콘은 손잡이까지 내려가면 안 보인다 (166번).
-            .reportsProgress("반영 중", when: isCalculating)
-            .background(Color.ground)
-            .navigationTitle("시뮬레이션")
-            .navigationBarTitleDisplayMode(.inline)
         }
+        .readableWidth()
+        // 머리글의 작은 아이콘은 손잡이까지 내려가면 안 보인다 (166번).
+        .reportsProgress("반영 중", when: isCalculating)
+        .background(Color.ground)
     }
 
     @ViewBuilder
@@ -138,18 +142,25 @@ struct SimulationView: View {
             // 잔고가 바뀌어도(주간 점검 직후) 다시 돈다 — 그래서 baseline 도 키에 넣는다.
             await recalculate(baseline: baseline, knobs: current)
         }
-        .onAppear { if knobs == nil { knobs = Knobs(plan, members: members) } }
+        .onAppear {
+            // 처음 열었거나, **떠나 있는 동안 계획이 바뀌었으면** 손잡이를 계획에 맞춘다 (155 · 281번).
+            // 이 화면은 `만약에` 를 고른 동안에만 있어서 아래 `onChange` 가 그 사이의 변화를 못 본다.
+            let planned = Knobs(plan, members: members)
+            if knobs == nil || memory.planned != planned { knobs = planned }
+            memory.planned = planned
+        }
         // **계획이 바뀌면 손잡이를 거기에 맞춘다** (155번).
         //
-        // 예전에는 화면을 처음 만들 때 한 번만 가져왔다. 탭은 살아 있으므로
-        // 계획 탭에서 월 적립이나 기대수익률을 고치고 넘어오면 **손잡이는 옛
-        // 값을 들고 있었다** — 바꿔 보려고 온 사람이 무엇에서 출발했는지 모르는
-        // 채로 돌리게 된다.
+        // 예전에는 화면을 처음 만들 때 한 번만 가져왔다. 그래서 계획에서 월 적립이나
+        // 기대수익률을 고치고 넘어오면 **손잡이는 옛 값을 들고 있었다** — 바꿔 보려고
+        // 온 사람이 무엇에서 출발했는지 모르는 채로 돌리게 된다.
         //
         // 계획이 **달라진 그 순간에만** 맞춘다. 계획이 그대로면 아무 일도
-        // 없으므로, 돌려 보던 값을 뺏지 않는다.
+        // 없으므로, 돌려 보던 값을 뺏지 않는다. 이 화면이 떠 있는 동안의 변화(다른 기기 ·
+        // 주간 점검)는 여기서, 떠나 있던 동안의 변화는 위 `onAppear` 가 잡는다(281번).
         .onChange(of: Knobs(plan, members: members)) { _, planned in
             knobs = planned
+            memory.planned = planned
         }
     }
 
@@ -193,7 +204,7 @@ struct SimulationView: View {
                     .foregroundStyle(outcome.delta.minorUnits > 0 ? Color.gain : Color.loss)
             } else if let outcome, outcome.expected.isZero {
                 // 자료가 없으면 "0원 · 계획 그대로" 만 보였다 (194번 U9).
-                Text("자산 탭에 종목을, 계획 탭에 월 적립을 넣으면 계산됩니다.")
+                Text("자산 탭에 종목을, 위의 계획에 월 적립을 넣으면 계산됩니다.")
                     .font(.scaled(11.5))
                     .foregroundStyle(Color.faint)
             } else {

@@ -21,6 +21,8 @@ struct RootView: View {
     @State private var isEndingTrial = false
     /// 새 판 알림창 (143번). 띠는 늘 보이고, 창은 새 빌드마다 한 번.
     @State private var showsUpdateAlert = false
+    /// `새로워진 것` 시트 (281번 · K19) — 업데이트한 뒤 첫 실행에 한 번.
+    @State private var showsWhatsNew = false
     /// 화면이 가로로 누웠나 (161번). 아이패드는 **세로도 "넓은" 등급**이라
     /// 너비 등급만으로는 가로/세로를 가를 수 없다 — 실제 크기를 재서 가른다.
     @State private var isLandscape = false
@@ -103,7 +105,7 @@ struct RootView: View {
     ///
     /// 첫 실행이 가져오기 전에 만든 빈 계획은 값이 전부 기본값이라 지워도
     /// 잃는 것이 없다. 고친 적 있는 계획끼리는 여기서 안 건드린다 — 그건
-    /// `더보기 → 가족 → 계획 정리` 에서 사람이 고른다. 참가자 기기는 공유
+    /// `설정 → 가족 → 계획 정리` 에서 사람이 고른다. 참가자 기기는 공유
     /// 존의 계획을 못 지우므로 관리자 기기에서만 한다.
     private func pruneUntouchedPlans() {
         guard !trial.isActive, role == .owner else { return }
@@ -221,6 +223,20 @@ struct RootView: View {
             }
             .familyRole(role, participantID: sharing.state.participantID)
             .safeAreaInset(edge: .top, spacing: 0) { notices }
+            // **새로워진 것** (281번 · K19). 탭이 바뀐 판을 처음 연 날 옮겨진 자리를 한 번 보여 준다.
+            // 닫으면(단추든 쓸어내리든) 본 것으로 적는다 — 다시 보는 길은 `설정 → 도움말` 에 있다.
+            .sheet(isPresented: $showsWhatsNew, onDismiss: { WhatsNew.markSeen() }) {
+                WhatsNewSheet()
+            }
+            .task {
+                guard WhatsNew.shouldPresent else { return }
+                // 한 박자 쉰다 — 알림을 눌러 들어온 길이면 그사이 점검 창이 먼저 선다.
+                try? await Task.sleep(for: .milliseconds(700))
+                // 다른 창이 떠 있거나 뜰 참이면 이번에는 넘긴다. 본 것으로 적지 않았으니 다음 실행에 뜬다.
+                guard !route.showReview, route.expandedTrajectory == nil,
+                      !showsUpdateAlert, newerBuild == nil else { return }
+                showsWhatsNew = true
+            }
             // 역할은 앱이 뜰 때와 앞으로 돌아올 때 다시 읽는다. 관리자가 권한을
             // 넓혀 주면 참가자 쪽은 다음에 앞으로 왔을 때 편집이 열린다.
             .task {
@@ -310,7 +326,7 @@ struct RootView: View {
             // 고친 것이 사라진다 — 받아오는 중 · 새 판보다 먼저 알아야 한다.
             // 다음 저장이 성공하면 스스로 사라진다.
             noticeBar(icon: "exclamationmark.triangle",
-                      text: "저장하지 못했습니다 · 더보기 → 동기화에서 사유를 확인하세요",
+                      text: "저장하지 못했습니다 · 설정 → 동기화에서 사유를 확인하세요",
                       spinning: false)
         } else if isImporting {
             noticeBar(icon: "icloud.and.arrow.down",
@@ -323,7 +339,7 @@ struct RootView: View {
             updateBar(newer)
         } else if isShareLost {
             noticeBar(icon: "person.2.slash",
-                      text: "가족 공유가 끊긴 것 같습니다 · 더보기 → 가족에서 확인하세요",
+                      text: "가족 공유가 끊긴 것 같습니다 · 설정 → 가족에서 확인하세요",
                       spinning: false)
         }
     }
@@ -422,22 +438,24 @@ struct RootView: View {
                 .tabItem { Label("자산", systemImage: "list.bullet") }
                 .tag(Tab.assets)
 
-            PlanView()
+            // **탭 줄은 지금 · 가진 것 · 앞으로 · 지나온 것 · 앱 꾸리기** (281번 · 2.0 ①).
+            // 시뮬레이션은 계획 안의 `만약에` 로 들어갔고, 더보기는 돌아보기와 설정으로 갈렸다.
+            PlanTabView()
                 .statusBand()
                 .onAppear { LaunchTiming.mark("계획 첫 그림") }
                 .tabItem { Label("계획", systemImage: "calendar") }
                 .tag(Tab.plan)
 
-            SimulationView()
+            LookBackView()
                 .statusBand()
-                .onAppear { LaunchTiming.mark("시뮬레이션 첫 그림") }
-                .tabItem { Label("시뮬레이션", systemImage: "slider.horizontal.3") }
-                .tag(Tab.simulation)
+                .onAppear { LaunchTiming.mark("돌아보기 첫 그림") }
+                .tabItem { Label("돌아보기", systemImage: "clock.arrow.circlepath") }
+                .tag(Tab.lookBack)
 
-            MoreView()
+            SettingsView()
                 .statusBand()
-                .tabItem { Label("더보기", systemImage: "ellipsis") }
-                .tag(Tab.more)
+                .tabItem { Label("설정", systemImage: "gearshape") }
+                .tag(Tab.settings)
         }
         .tint(Color.brand)
         // 숫자 키패드에는 return 키가 없다. `완료` 버튼(MoneyField)에 더해
@@ -470,9 +488,10 @@ struct RootView: View {
     enum Tab {
         static let dashboard = 0
         static let assets = 1
+        /// 계획 · 만약에 (`AppRoute.planMode` 가 어느 쪽인지 든다).
         static let plan = 2
-        static let simulation = 3
-        static let more = 4
+        static let lookBack = 3
+        static let settings = 4
     }
 
     /// CI 스크린샷이 화면마다 한 장씩 찍을 수 있도록 시작 탭을 실행 인자로 받는다.
@@ -483,9 +502,11 @@ struct RootView: View {
               arguments.indices.contains(index + 1) else { return Tab.dashboard }
         switch arguments[index + 1] {
         case "assets": return Tab.assets
-        case "plan": return Tab.plan
-        case "simulation": return Tab.simulation
-        case "more": return Tab.more
+        // `whatif` 는 계획 탭의 `만약에` 쪽에서 연다 (`PlanMode.initial`). `simulation` 은 그 옛 이름이다.
+        case "plan", "whatif", "simulation": return Tab.plan
+        case "lookback": return Tab.lookBack
+        // `more` 는 설정의 옛 이름이다 (281번).
+        case "settings", "more": return Tab.settings
         default: return Tab.dashboard
         }
     }

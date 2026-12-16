@@ -116,7 +116,7 @@ enum TodoNotifications {
             for (fireDate, suffix, title) in fires {
                 let content = UNMutableNotificationContent()
                 content.title = title
-                content.body = "더보기 → 챙길 것에서 확인하세요."
+                content.body = "계획 → 챙길 것에서 확인하세요."
                 content.sound = .default
 
                 // 트리거는 날짜 숫자를 기기 달력으로 읽는다 — 그 달력으로 뽑는다 (194번 D2).

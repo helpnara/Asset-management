@@ -38,73 +38,70 @@ struct PlanView: View {
     @State private var stampFrom: String?
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let plan = Plan.primary(plans) {
-                    form(plan)
-                } else {
-                    MissingPlanView()
-                }
+        // 탐색 틀(`NavigationStack`)과 제목은 `PlanTabView` 가 쥔다 (281번). 여기는 그 안의 `계획` 쪽 본문이다.
+        Group {
+            if let plan = Plan.primary(plans) {
+                form(plan)
+            } else {
+                MissingPlanView()
             }
-            // 넓은 화면에서 라벨과 금액이 화면 양 끝으로 벌어지지 않게 (161번).
-            .readableWidth()
-            // **대표의 은퇴 목표가 계획의 은퇴 연도다** (168번). 대표가 바뀌거나
-            // 대표의 생년 · 은퇴 나이가 바뀌면(구성원 폼 · 다른 기기) 계획이
-            // 따라온다. 참가자 기기는 계획을 못 고치므로 관리자만.
-            .task(id: headStamp) {
-                guard canManageHousehold, let plan = Plan.primary(plans) else { return }
-                plan.adoptRetirementYear(fromHeadOf: members)
+        }
+        // 넓은 화면에서 라벨과 금액이 화면 양 끝으로 벌어지지 않게 (161번).
+        .readableWidth()
+        // **대표의 은퇴 목표가 계획의 은퇴 연도다** (168번). 대표가 바뀌거나
+        // 대표의 생년 · 은퇴 나이가 바뀌면(구성원 폼 · 다른 기기) 계획이
+        // 따라온다. 참가자 기기는 계획을 못 고치므로 관리자만.
+        .task(id: headStamp) {
+            guard canManageHousehold, let plan = Plan.primary(plans) else { return }
+            plan.adoptRetirementYear(fromHeadOf: members)
+        }
+        .confirmsDelete(pendingIncomeDelete, title: "이 수입을 삭제할까요?",
+                        message: { _ in "은퇴 후 궤적에서 이 수입이 빠집니다. 되돌릴 수 없습니다." }) {
+            context.delete($0)
+        }
+        .confirmsDelete(pendingEventDelete, title: "이 목돈 이벤트를 삭제할까요?",
+                        message: { _ in "궤적에서 이 목돈이 빠집니다. 되돌릴 수 없습니다." }) {
+            context.delete($0)
+        }
+        .sheet(item: $editingHead) { MemberEditView(member: $0) }
+        .sheet(isPresented: $isOrderingMembers) { MemberOrderView(members: members) }
+        // 계획의 어떤 값이든 달라지면 수정 시각을 찍는다. 화면을 열기만
+        // 해서는 안 찍힌다 — 지문이 실제로 달라져야 한다.
+        .onChange(of: Plan.primary(plans)?.editFingerprint) { previous, _ in
+            guard let previous, let plan = Plan.primary(plans) else { return }   // 첫 진입은 변경이 아니다
+            // **이 기기에서 고친 것만 도장을 찍는다** (165번 ③). 다른 기기의
+            // 변경이 iCloud 로 들어와도 지문은 바뀌는데, 그건 이 기기가 고친
+            // 것이 아니다 — 그런데도 `마지막 수정` 을 찍고 이력에 "고쳤습니다"
+            // 를 남기고 있었다. 이력의 "누가" 가 틀리고, 되올리기가 한 번 더
+            // 생긴다. 방금 손으로 고친 값은 아직 저장 전이라 `hasChanges` 가
+            // 참이고, 밖에서 들어온 값은 저장소에서 온 것이라 거짓이다.
+            guard plan.hasChanges else { return }
+            // **손을 멈춘 뒤 한 번** (163번). 묶음의 처음 지문만 기억해 두면
+            // 끝에서 무엇을 고쳤는지 전부 나온다. 이력은 어차피 3분 창으로
+            // 합쳐지므로 결과는 같고, 누를 때마다 하던 조회와 쓰기만 사라진다.
+            if stampFrom == nil { stampFrom = previous }
+            stamp?.cancel()
+            stamp = Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(1_500))
+                guard !Task.isCancelled, let from = stampFrom else { return }
+                stampFrom = nil
+                plan.touch()
+                // 무엇을 고쳤는지도 남긴다 (docs/08-feedback.md 29번).
+                // **값은 안 남긴다** — 이력이 금액 목록이 되면 안 된다.
+                ChangeLogger.planChanged(labels: Plan.changedLabels(from: from, to: plan.editFingerprint),
+                                         in: context)
             }
-            .confirmsDelete(pendingIncomeDelete, title: "이 수입을 삭제할까요?",
-                            message: { _ in "은퇴 후 궤적에서 이 수입이 빠집니다. 되돌릴 수 없습니다." }) {
-                context.delete($0)
-            }
-            .confirmsDelete(pendingEventDelete, title: "이 목돈 이벤트를 삭제할까요?",
-                            message: { _ in "궤적에서 이 목돈이 빠집니다. 되돌릴 수 없습니다." }) {
-                context.delete($0)
-            }
-            .sheet(item: $editingHead) { MemberEditView(member: $0) }
-            .sheet(isPresented: $isOrderingMembers) { MemberOrderView(members: members) }
-            // 계획의 어떤 값이든 달라지면 수정 시각을 찍는다. 화면을 열기만
-            // 해서는 안 찍힌다 — 지문이 실제로 달라져야 한다.
-            .onChange(of: Plan.primary(plans)?.editFingerprint) { previous, _ in
-                guard let previous, let plan = Plan.primary(plans) else { return }   // 첫 진입은 변경이 아니다
-                // **이 기기에서 고친 것만 도장을 찍는다** (165번 ③). 다른 기기의
-                // 변경이 iCloud 로 들어와도 지문은 바뀌는데, 그건 이 기기가 고친
-                // 것이 아니다 — 그런데도 `마지막 수정` 을 찍고 이력에 "고쳤습니다"
-                // 를 남기고 있었다. 이력의 "누가" 가 틀리고, 되올리기가 한 번 더
-                // 생긴다. 방금 손으로 고친 값은 아직 저장 전이라 `hasChanges` 가
-                // 참이고, 밖에서 들어온 값은 저장소에서 온 것이라 거짓이다.
-                guard plan.hasChanges else { return }
-                // **손을 멈춘 뒤 한 번** (163번). 묶음의 처음 지문만 기억해 두면
-                // 끝에서 무엇을 고쳤는지 전부 나온다. 이력은 어차피 3분 창으로
-                // 합쳐지므로 결과는 같고, 누를 때마다 하던 조회와 쓰기만 사라진다.
-                if stampFrom == nil { stampFrom = previous }
-                stamp?.cancel()
-                stamp = Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(1_500))
-                    guard !Task.isCancelled, let from = stampFrom else { return }
-                    stampFrom = nil
-                    plan.touch()
-                    // 무엇을 고쳤는지도 남긴다 (docs/08-feedback.md 29번).
-                    // **값은 안 남긴다** — 이력이 금액 목록이 되면 안 된다.
-                    ChangeLogger.planChanged(labels: Plan.changedLabels(from: from, to: plan.editFingerprint),
-                                             in: context)
-                }
-            }
-            .navigationTitle("계획")
-            .navigationBarTitleDisplayMode(.inline)
-            // 금액 칸의 `만 · 억 · 완료` 띠 (152번 3-1).
-            .moneyKeyboardBar()
-            // 계산 중임을 스크롤과 무관하게 보인다 (166번). 맨 위 요약의
-            // `반영 중` 은 수익률 구역까지 내려가면 안 보였다.
-            .reportsProgress("반영 중", when: isProjecting)
-            .sheet(item: $editingEvent, onDismiss: { newIDs.removeAll() }) {
-                CashEventEditView(event: $0, isNew: !$0.isGone && newIDs.contains($0.id)).saveFailureBand()
-            }
-            .sheet(item: $editingIncome, onDismiss: { newIDs.removeAll() }) {
-                IncomeStreamEditView(stream: $0, isNew: !$0.isGone && newIDs.contains($0.id)).saveFailureBand()
-            }
+        }
+        // 금액 칸의 `만 · 억 · 완료` 띠 (152번 3-1).
+        .moneyKeyboardBar()
+        // 계산 중임을 스크롤과 무관하게 보인다 (166번). 맨 위 요약의
+        // `반영 중` 은 수익률 구역까지 내려가면 안 보였다.
+        .reportsProgress("반영 중", when: isProjecting)
+        .sheet(item: $editingEvent, onDismiss: { newIDs.removeAll() }) {
+            CashEventEditView(event: $0, isNew: !$0.isGone && newIDs.contains($0.id)).saveFailureBand()
+        }
+        .sheet(item: $editingIncome, onDismiss: { newIDs.removeAll() }) {
+            IncomeStreamEditView(stream: $0, isNew: !$0.isGone && newIDs.contains($0.id)).saveFailureBand()
         }
     }
 
@@ -133,6 +130,9 @@ struct PlanView: View {
             Section("이대로 가면") {
                 summary(plan)
             }
+
+            // **내가 정한 것** (281번) — 더보기에 있던 운용 원칙 · 인생 이벤트 · 챙길 것. 숫자 바로 아래에 둔다.
+            DecidedSection()
 
             Section {
                 // **은퇴 목표는 가족 대표의 구성원 폼에서 고친다** (168번, 사용자 결정).
@@ -220,7 +220,7 @@ struct PlanView: View {
                 if plan.autoTargetAmount == nil {
                     Text("아래 은퇴 이후 에 월 생활비를 넣으면 목표 금액이 계산됩니다. 넣기 전까지는 목표선을 그리지 않습니다.")
                 } else {
-                    Text("은퇴 뒤 한 해에 쓸 돈을 인출률로 나눈 값입니다. 쓸 돈은 아래 은퇴 이후 에서 넣고, 인출률은 더보기 → 자산 진단 → 진단 기준에서 정합니다. 세금을 빼기 전 금액입니다.")
+                    Text("은퇴 뒤 한 해에 쓸 돈을 인출률로 나눈 값입니다. 쓸 돈은 아래 은퇴 이후 에서 넣고, 인출률은 돌아보기 → 자산 진단 → 진단 기준에서 정합니다. 세금을 빼기 전 금액입니다.")
                 }
             }
 
@@ -297,7 +297,7 @@ struct PlanView: View {
             } header: {
                 Text("기록")
             } footer: {
-                Text("수정할 때마다 자동으로 기록됩니다. 1페이지에 들어가는 제목·기준 시점·맨 밑 한 줄은 더보기 → 내보내기 → 1페이지 문서 설정에서 고칩니다.")
+                Text("수정할 때마다 자동으로 기록됩니다. 1페이지에 들어가는 제목·기준 시점·맨 밑 한 줄은 설정 → 내보내기 → 1페이지 문서 설정에서 고칩니다.")
             }
         }
         // **굴리는 것은 화면 그리기 밖에서** (153번). 손잡이를 돌릴 때마다

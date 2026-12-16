@@ -4,7 +4,7 @@ import UserNotifications
 /// **매달 1일 아침, 지난달 회고를 열어 보라고 부른다** (docs/08-feedback.md 86번).
 ///
 /// 주간 점검 알림과 따로 건다. 기본은 켜짐 — 주간 알림을 허용한 사람에게만
-/// 간다(권한이 없으면 아무것도 안 건다). 더보기 → 주간 점검 알림에서 끈다.
+/// 간다(권한이 없으면 아무것도 안 건다). 설정 → 알림에서 끈다.
 enum RetrospectiveNotifications {
     static let enabledKey = "retro.monthlyReminder"
     static let identifier = "retro-monthly"

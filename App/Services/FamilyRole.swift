@@ -33,7 +33,7 @@ enum FamilyRole: String, CaseIterable, Sendable, Identifiable {
     /// **참가자마다 고칠 수 있는 구성원을 관리자가 정한다** (docs/09 4단계 ·
     /// 합격 기준 7번). `CKShare` 의 권한은 존 전체에 걸린다 — "변경 가능" 이면
     /// 남의 계좌도 서버는 받아 준다. 그래서 구성원 단위는 앱이 잠근다:
-    /// 관리자가 더보기 → 가족 → 편집 권한에서 참가자마다 구성원을 체크하면
+    /// 관리자가 설정 → 가족 → 편집 권한에서 참가자마다 구성원을 체크하면
     /// `Member.editorIDs` 에 그 참가자의 ID 가 적히고, 참가자 기기는 제 ID 가
     /// 적힌 구성원만 고친다. 엄마는 엄마·아들 것, 아들은 아들 것 — 그런 식으로.
     func mayEdit(editorIDs: String, participantID: String?) -> Bool {

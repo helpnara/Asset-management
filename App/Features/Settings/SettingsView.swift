@@ -4,15 +4,12 @@ import CoreData
 import SwiftUI
 import UserNotifications
 
-struct MoreView: View {
-    // 금액 가리기는 UserDefaults 를 직접 읽는다. 여기서 @AppStorage 로 한 번
-    // 더 붙잡아야 토글한 순간 이 화면이 다시 그려진다.
-    @AppStorage(AmountPrivacy.key) private var hideAmounts = false
-
-    @Fetched private var sessions: [ReviewSession]
-    @Fetched private var holdings: [Holding]
-
-    @State private var route = AppRoute.shared
+/// **설정 탭** (docs/08-feedback.md 281번 · 2.0 ①) — 예전의 `더보기`.
+///
+/// `더보기` 는 "나머지 전부" 였다. 2.0 에서 볼 것(회고 · 진단 · 이력 · 지난 기록)은 `돌아보기` 탭으로,
+/// 정한 것(운용 원칙 · 인생 이벤트 · 챙길 것)은 `계획` 탭으로 나가고, 여기에는 **앱을 꾸리는 일**만 남았다 —
+/// 내보내기 · 알림 · 앱 설정 · 가족 · 동기화 · 실험 · 도움말. 순서는 더보기 때 그대로다.
+struct SettingsView: View {
     /// 알림 권한이 꺼져 있나 (99번, F3). 꺼져 있으면 토요일 알림이 조용히 안 온다.
     @State private var notificationsDenied = false
     /// 아직 한 번도 안 물었다 — 체험으로 들어온 사람이 그렇다 (194번 U3).
@@ -25,32 +22,26 @@ struct MoreView: View {
     @Environment(\.managedObjectContext) private var context
     /// 보기 전용 참가자에게는 지우기 줄을 내놓지 않는다.
     @Environment(\.canEdit) private var canEdit
-    @State private var path: [Destination] = MoreView.initialPath
+    @State private var path: [Destination] = SettingsView.initialPath
 
     enum Destination: Hashable {
-        case history
-        case principles
         case notifications
         case editGrants
         case planCleanup
-        case diagnostics
-        case todos
-        case milestones
         case security
         case export
         case onePagerSettings
         case onePagerPreview
-        case changeLog
         case dashboardCards
         case eraseAll
-        case retrospective
         case help
+        case whatsNew
         case captureTest
     }
 
     /// CI 가 스크롤 아래 구역을 찍을 수 있게 하는 갈고리.
     ///
-    /// **이게 없어서 한 번 놓쳤다.** 2b 에서 더보기에 "가족" 구역을 붙였는데
+    /// **이게 없어서 한 번 놓쳤다.** 2b 에서 더보기(지금의 설정)에 "가족" 구역을 붙였는데
     /// `08-more.png` 는 화면 맨 위만 찍는다. 새로 만든 것이 스크롤 아래에
     /// 있으면 심판이 못 본다 — 이번 차수에서 배운 사각지대가 또 하나였다.
     private static let scrollTarget: String? = {
@@ -63,67 +54,12 @@ struct MoreView: View {
     /// 공유 존으로 옮기는 중인지 — 아래 띠에 올린다 (169번).
     @State private var sharing = FamilySharing.shared
 
-    /// 챙길 것 줄의 꼬리 — `2건 · 가장 가까운 102일 남음` (172번).
-    @Fetched(sort: \TodoItem.sortIndex) private var todos: [TodoItem]
-    private var todoSummary: String? {
-        let open = todos.filter { !$0.isDone }
-        guard !open.isEmpty else { return nil }
-        let nearest = open.compactMap(\.daysRemaining).min()
-        guard let nearest else { return "\(open.count)건" }
-        let when = nearest < 0 ? "\(-nearest)일 지남" : (nearest == 0 ? "오늘" : "\(nearest)일 남음")
-        return "\(open.count)건 · \(when)"
-    }
-
     var body: some View {
         NavigationStack(path: $path) {
             ScrollViewReader { proxy in
             List {
-                // **구역은 동사로 나눈다** (149번). 예전에는 `점검`·`기록`·`자산`
-                // 셋이었는데, `기록` 한 칸에 회고 · 진단 · 원칙 · 카드 순서 ·
-                // 내보내기가 다 들어가 아홉 줄을 읽어야 찾을 수 있었다.
-                // 누를 수 없는 줄(상태)은 전부 맨 위 `한눈에` 로 모은다 —
-                // 메뉴 사이에 끼어 있으면 눌러 보고 나서야 메뉴가 아닌 줄 안다.
-                Section("한눈에") {
-                    LabeledContent("연속 기록", value: "\(streak)주")
-                    LabeledContent("기록한 주", value: "\(sessions.filter(\.isComplete).count)주")
-                    LabeledContent("등록한 종목", value: holdingsSummary)
-                }
-
-                Section("돌아보기") {
-                    NavigationLink(value: Destination.retrospective) {
-                        Label("회고", systemImage: "calendar.badge.checkmark")
-                    }
-                    NavigationLink(value: Destination.diagnostics) {
-                        Label("자산 진단", systemImage: "checklist")
-                    }
-                    NavigationLink(value: Destination.changeLog) {
-                        Label("변경 이력", systemImage: "clock.arrow.circlepath")
-                    }
-                    NavigationLink(value: Destination.history) {
-                        Label("지난 기록", systemImage: "calendar.badge.plus")
-                    }
-                }
-
-                Section("내가 정한 것") {
-                    NavigationLink(value: Destination.principles) {
-                        Label("운용 원칙", systemImage: "list.number")
-                    }
-                    NavigationLink(value: Destination.milestones) {
-                        Label("인생 이벤트", systemImage: "flag")
-                    }
-                    NavigationLink(value: Destination.todos) {
-                        HStack {
-                            Label("챙길 것", systemImage: "checklist")
-                            Spacer()
-                            if let summary = todoSummary {
-                                Text(summary)
-                                    .font(.figure(11))
-                                    .foregroundStyle(Color.muted)
-                            }
-                        }
-                    }
-                }
-
+                // **구역은 동사로 나눈다** (149번). 2.0 에서 `한눈에` · `돌아보기` 는 돌아보기 탭으로,
+                // `내가 정한 것` 은 계획 탭으로 나갔다(281번). 남은 구역의 순서는 그대로다.
                 // 자료를 앱 밖으로 내는 유일한 줄이라 혼자 둔다.
                 Section("내보내기") {
                     NavigationLink(value: Destination.export) {
@@ -209,6 +145,10 @@ struct MoreView: View {
                     NavigationLink(value: Destination.help) {
                         Label("도움말 · 용어집", systemImage: "questionmark.circle")
                     }
+                    // 업데이트한 날 한 번 뜨는 안내를 다시 보는 문 (281번 · K19).
+                    NavigationLink(value: Destination.whatsNew) {
+                        Label("새로워진 것", systemImage: "sparkles")
+                    }
                     // 문의 메일 (G2). 주소를 정하기 전에는 줄이 없다.
                     if let url = SupportContact.mailURL(version: Self.versionText) {
                         Link(destination: url) {
@@ -239,7 +179,7 @@ struct MoreView: View {
                 }
             }
             .onAppear {
-                guard let target = MoreView.scrollTarget else { return }
+                guard let target = SettingsView.scrollTarget else { return }
                 proxy.scrollTo(target, anchor: .top)
             }
             .task {
@@ -250,90 +190,39 @@ struct MoreView: View {
             }
             .readableWidth()
             .syncRefreshable(note: $refreshNote)
-            .navigationTitle("더보기")
+            .navigationTitle("설정")
             .reportsProgress("공유 존으로 옮기는 중", when: sharing.isMoving)
             .navigationBarTitleDisplayMode(.inline)
-            .onChange(of: route.wantsDiagnostics, initial: true) { _, wants in
-                guard wants else { return }
-                route.wantsDiagnostics = false
-                if path.last != .diagnostics { path.append(.diagnostics) }
-            }
-            .onChange(of: route.wantsRetrospective, initial: true) { _, wants in
-                guard wants else { return }
-                route.wantsRetrospective = false
-                if path.last != .retrospective { path.append(.retrospective) }
-            }
-            .onChange(of: route.wantsPrinciples, initial: true) { _, wants in
-                guard wants else { return }
-                route.wantsPrinciples = false
-                if path.last != .principles { path.append(.principles) }
-            }
-            .onChange(of: route.wantsTodos, initial: true) { _, wants in
-                guard wants else { return }
-                route.wantsTodos = false
-                if path.last != .todos { path.append(.todos) }
-            }
             .navigationDestination(for: Destination.self) { destination in
                 switch destination {
-                case .history: PastRecordsView()
                 case .notifications: NotificationSettingsView()
                 case .editGrants: EditGrantsView()
                 case .planCleanup: PlanCleanupView()
-                case .diagnostics: DiagnosticsView()
-                case .todos: TodoListView()
-                case .milestones: MilestoneListView()
-                case .principles: PrincipleListView()
                 case .security: SecuritySettingsView()
                 case .export: ExportView()
                 case .onePagerSettings: OnePagerSettingsView()
                 case .onePagerPreview: OnePagerPreviewView()
-                case .changeLog: ChangeLogView()
                 case .dashboardCards: DashboardCardsView()
                 case .eraseAll: EraseAllView()
-                case .retrospective: RetrospectiveView()
                 case .help: HelpView()
+                case .whatsNew: WhatsNewView()
                 case .captureTest: CaptureTestView()
                 }
             }
         }
     }
 
+    /// CI 스크린샷이 안쪽 화면까지 찍을 수 있도록 실행 인자로 밀어 넣는다. 돌아보기 · 계획으로 나간 화면
+    /// (지난 기록 · 진단 · 변경 이력 · 챙길 것 · 운용 원칙)의 인자는 그 탭이 받는다(281번).
     static var initialPath: [Destination] {
         let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("-startHistory") { return [.history] }
         if arguments.contains("-startCaptureTest") { return [.captureTest] }
-        if arguments.contains("-startDiagnostics") { return [.diagnostics] }
-        if arguments.contains("-startTodos") { return [.todos] }
-        if arguments.contains("-startPrinciples") { return [.principles] }
         // 1페이지는 내보내기 화면 안에 있다. 뒤로 가기가 자연스럽도록 둘 다 쌓는다.
         if arguments.contains("-startOnePager") { return [.export, .onePagerPreview] }
         if arguments.contains("-startExport") { return [.export] }
-        if arguments.contains("-startChangeLog") { return [.changeLog] }
-        if arguments.contains("-startRetrospective") { return [.retrospective] }
         if arguments.contains("-startHelp") { return [.help] }
         if arguments.contains("-startNotifications") { return [.notifications] }
         return []
-    }
-
-    /// 자산 네 줄(등록 · 매주 · 월 1회 · 고정)을 한 줄로 (149번). 0인 주기는
-    /// 적지 않는다 — `고정 0건` 은 알려 주는 것이 없다.
-    private var holdingsSummary: String {
-        let weekly = holdings.filter { $0.cadence == .weekly }.count
-        let monthly = holdings.filter { $0.cadence == .monthly }.count
-        let fixed = holdings.filter { $0.cadence == .fixed }.count
-        var parts: [String] = []
-        if weekly > 0 { parts.append("매주 \(weekly)") }
-        if monthly > 0 { parts.append("월 \(monthly)") }
-        if fixed > 0 { parts.append("고정 \(fixed)") }
-        guard !parts.isEmpty else { return "\(holdings.count)건" }
-        return "\(holdings.count)건 (\(parts.joined(separator: " · ")))"
-    }
-
-    private var streak: Int {
-        ReviewWeek.streak(
-            completedAnchors: sessions.filter(\.isComplete).map(\.weekAnchor),
-            asOf: .now
-        )
     }
 
     static var versionText: String {

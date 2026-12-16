@@ -25,6 +25,8 @@ struct SlowRichApp: App {
 
     init() {
         _ = LaunchTiming.start
+        // 처음 깐 기기에는 `새로워진 것` 을 띄우지 않는다 (281번) — 환영 화면을 지나기 전에 적어 둔다.
+        WhatsNew.skipForNewInstall()
         let store = Persistence.shared
         LaunchTiming.mark("저장소 열기 · 체험 자료 채우기")
         let container = store.container

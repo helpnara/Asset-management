@@ -200,8 +200,8 @@ jobs:
             shoot "$UDID" "$OUT/1-trajectory.png"  -skipOnboarding -seedSampleData -startTab dashboard -dashboard.cardOrder "trajectory,hero,roadmap,attribution,weekly,diary,monthly,lifeEvents,diagnostics,members,totals"
             shoot "$UDID" "$OUT/2-review.png"      -skipOnboarding -seedSampleData -startTab dashboard -startReview
             shoot "$UDID" "$OUT/3-family.png"      -skipOnboarding -seedSampleData -startTab assets -startFamilyAllocation
-            shoot "$UDID" "$OUT/4-diagnostics.png" -skipOnboarding -seedSampleData -startTab more -startDiagnostics
-            shoot "$UDID" "$OUT/5-no-server.png"   -skipOnboarding -seedSampleData -startTab more -scrollTo sync
+            shoot "$UDID" "$OUT/4-diagnostics.png" -skipOnboarding -seedSampleData -startTab lookback -startDiagnostics
+            shoot "$UDID" "$OUT/5-no-server.png"   -skipOnboarding -seedSampleData -startTab settings -scrollTo sync
             xcrun simctl shutdown "$UDID" || true
           done
 

@@ -339,7 +339,7 @@ struct AssetsView: View {
 
             if role == .editor && !members.contains(where: { mayEdit($0) }) {
                 Section {
-                    ReadOnlyNote(text: "변경 권한은 있지만 고칠 수 있는 구성원이 아직 없습니다. 관리자가 더보기 → 가족 → 편집 권한에서 정합니다.")
+                    ReadOnlyNote(text: "변경 권한은 있지만 고칠 수 있는 구성원이 아직 없습니다. 관리자가 설정 → 가족 → 편집 권한에서 정합니다.")
                 }
             }
 

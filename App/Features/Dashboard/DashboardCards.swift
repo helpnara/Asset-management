@@ -81,7 +81,7 @@ enum DashboardCard: String, CaseIterable, Identifiable {
     }
 }
 
-/// 더보기 → 현황판 카드 순서.
+/// 설정 → 현황판 카드 순서.
 struct DashboardCardsView: View {
     @AppStorage(DashboardCard.orderKey) private var orderRaw = ""
     @AppStorage(DashboardCard.hiddenKey) private var hiddenRaw = ""

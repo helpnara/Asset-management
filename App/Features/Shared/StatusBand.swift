@@ -57,7 +57,7 @@ private struct SaveFailureBandHost: ViewModifier {
     func body(content: Content) -> some View {
         content.safeAreaInset(edge: .top, spacing: 0) {
             if autosave.lastFailure != nil {
-                StatusBand(text: "저장하지 못했습니다 · 더보기 → 동기화에서 사유를 확인하세요",
+                StatusBand(text: "저장하지 못했습니다 · 설정 → 동기화에서 사유를 확인하세요",
                            spinning: false, icon: "exclamationmark.triangle")
             }
         }

@@ -6,7 +6,7 @@ struct DashboardView: View {
     // 금액 가리기는 UserDefaults 를 직접 읽는다. 여기서 @AppStorage 로 한 번
     // 더 붙잡아야 토글한 순간 이 화면이 다시 그려진다.
     @AppStorage(AmountPrivacy.key) private var hideAmounts = false
-    // 알림의 요일 · 시각 (195번 후속) — 더보기에서 바꾸면 그 자리에서 다시 그린다. 지켜보지 않으면
+    // 알림의 요일 · 시각 (195번 후속) — 설정에서 바꾸면 그 자리에서 다시 그린다. 지켜보지 않으면
     // 현황판은 탭을 오가도 살아 있어서 "토요일 10.10" 이 그대로 남았다.
     @AppStorage(ReviewSettings.weekdayKey) private var reviewWeekday = ReviewSettings.defaultWeekday
     @AppStorage(ReviewSettings.hourKey) private var reviewHour = ReviewSettings.defaultHour
@@ -34,7 +34,7 @@ struct DashboardView: View {
     @State private var completedToShow: ReviewSession?
     /// 로드맵 정거장을 누르면 그 시점의 분해 시트 (85번).
     @State private var selectedStop: RoadmapStrip.Stop?
-    /// 인생 이벤트 카드에서 누른 줄 — `더보기 → 인생 이벤트` 와 같은 폼을 연다 (218번).
+    /// 인생 이벤트 카드에서 누른 줄 — `계획 → 인생 이벤트` 와 같은 폼을 연다 (218번).
     @State private var editingMilestone: UserMilestone?
     /// **마지막으로 끝난 궤적 계산** (157번). 예전에는 `projection` 이 계산
     /// 프로퍼티라, 본문에서 참조하는 자리마다 30년치를 처음부터 다시 굴렸다 —
@@ -521,7 +521,7 @@ struct DashboardView: View {
 
     // MARK: - 지난달 회고 (docs/08-feedback.md 86번, C4)
 
-    /// 지난달 요약 한 줄. 누르면 더보기의 회고 화면으로. 지난달 기록이 없으면 안 그린다.
+    /// 지난달 요약 한 줄. 누르면 돌아보기 탭의 회고로. 지난달 기록이 없으면 안 그린다.
     @ViewBuilder
     private var monthlyCard: some View {
         let period = Retrospective.Period.containing(.now, scope: .month, offset: -1)
@@ -535,7 +535,7 @@ struct DashboardView: View {
             Button {
                 AppRoute.shared.retrospectiveFromLastMonth = true
                 AppRoute.shared.wantsRetrospective = true
-                AppRoute.shared.selectedTab = RootView.Tab.more
+                AppRoute.shared.selectedTab = RootView.Tab.lookBack
             } label: {
                 HStack(spacing: 10) {
                     Text(monthlyLine(summary))
@@ -783,7 +783,11 @@ struct DashboardView: View {
                         .foregroundStyle(Color.muted)
                 }
                 Spacer(minLength: 0)
-                Button("계획 열기") { AppRoute.shared.selectedTab = RootView.Tab.plan }
+                Button("계획 열기") {
+                    // `만약에` 를 보던 채였어도 계획 쪽으로 연다 (281번) — 가정을 다시 보라는 카드다.
+                    AppRoute.shared.planMode = .plan
+                    AppRoute.shared.selectedTab = RootView.Tab.plan
+                }
                     .buttonStyle(SecondaryCapsule())
             }
             .padding(.horizontal, Card.inset)
@@ -1200,7 +1204,7 @@ struct DashboardView: View {
             sectionHeader("자산 진단")
             Button {
                 AppRoute.shared.wantsDiagnostics = true
-                AppRoute.shared.selectedTab = RootView.Tab.more
+                AppRoute.shared.selectedTab = RootView.Tab.lookBack
             } label: {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 14) {
@@ -1253,7 +1257,7 @@ struct DashboardView: View {
                           trailing: "\(index + 1) / \(principles.count)")
             Button {
                 AppRoute.shared.wantsPrinciples = true
-                AppRoute.shared.selectedTab = RootView.Tab.more
+                AppRoute.shared.selectedTab = RootView.Tab.plan
             } label: {
                     HStack(alignment: .top, spacing: 10) {
                         VStack(alignment: .leading, spacing: 4) {
@@ -1285,7 +1289,7 @@ struct DashboardView: View {
     }
 
     /// **챙길 것** (172번). 30일 안에 날짜가 오는 것과 지난 것만 — 없으면 카드도 없다.
-    /// 누르면 더보기의 목록으로 간다.
+    /// 누르면 계획 탭의 목록으로 간다.
     @ViewBuilder
     private var todosCard: some View {
         let due = todos
@@ -1299,7 +1303,7 @@ struct DashboardView: View {
                             : "30일 안 \(due.count)")
             Button {
                 AppRoute.shared.wantsTodos = true
-                AppRoute.shared.selectedTab = RootView.Tab.more
+                AppRoute.shared.selectedTab = RootView.Tab.plan
             } label: {
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(due.prefix(3)) { item in

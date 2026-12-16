@@ -93,8 +93,8 @@ final class PreviewRecording: XCTestCase {
         mark("dashboard", "end")
         app.terminate()
 
-        // 4. 시뮬레이션 — 손잡이를 돌리면 그래프가 따라온다
-        app = launch(["-startTab", "simulation"])
+        // 4. 만약에(계획 탭 · 예전의 시뮬레이션) — 손잡이를 돌리면 그래프가 따라온다
+        app = launch(["-startTab", "whatif"])
         pause(2.5)
         mark("simulation", "start")
         pause(1.0)
@@ -120,7 +120,7 @@ final class PreviewRecording: XCTestCase {
         app.terminate()
 
         // 5. 자산 진단 — 원칙들이 한 화면에
-        app = launch(["-startTab", "more", "-startDiagnostics"])
+        app = launch(["-startTab", "lookback", "-startDiagnostics"])
         pause(2.0)
         mark("diagnostics", "start")
         pause(1.5)
