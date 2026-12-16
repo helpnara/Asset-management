@@ -315,8 +315,16 @@ jobs:
           /tmp/checkmigration "$APP/SlowRich.momd" "${OLD[@]}"
 
       - name: 시뮬레이터에서 화면별 스크린샷
+        # **이 단계의 스크립트에는 식(달러 · 중괄호 둘)을 쓰지 않는다 — 값은 `env` 로 받는다** (281번).
+        # 식이 든 글은 21,000바이트를 넘으면 GitHub 이 워크플로 파일 자체를 못 읽는다: 작업이 하나도 안 생기고
+        # 실행 이름이 파일 경로(`.github/workflows/ios.yml`)로 뜬 채 바로 실패한다. 한글 주석이 많은 이 스크립트가
+        # 20,721 → 21,202 바이트로 넘어가며 그렇게 됐다. 식이 없는 글에는 그 한도가 걸리지 않는다.
+        env:
+          SIM_UDID: ${{ steps.sim.outputs.udid }}
+          IPAD_UDID: ${{ steps.ipad.outputs.udid }}
+          IPAD_NAME: ${{ steps.ipad.outputs.name }}
         run: |
-          UDID="${{ steps.sim.outputs.udid }}"
+          UDID="$SIM_UDID"
           BUNDLE=com.helpnara.slowrich
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
@@ -544,10 +552,10 @@ jobs:
           # ── iPad ──
           # 같은 .app 이 iPad 시뮬레이터에도 설치된다 (기기 계열 1,2). 넓은
           # 화면에서 늘어지는 자리를 보려는 것이라 주요 화면만 찍는다.
-          IPAD="${{ steps.ipad.outputs.udid }}"
+          IPAD="$IPAD_UDID"
           IPAD_READY=0
           if [ -n "$IPAD" ]; then
-            echo "── iPad: ${{ steps.ipad.outputs.name }} ──"
+            echo "── iPad: $IPAD_NAME ──"
             SHOOT_WAIT=12; SHOOT_ATTEMPTS=4
             # **iPhone 을 내리고 iPad 를 띄운다** (docs/24, 2026-11-19). `xcode-27` 러너에서는 둘을 함께
             # 켜 두면 iPad 의 상태 막대 · 설치에서 10분 넘게 멈췄고 잡이 취소됐다(CI 339 · 340).
@@ -593,7 +601,7 @@ jobs:
           if [ -n "$IPAD" ]; then
             # 다음 단계(5년치 화면 시간)가 iPhone 을 쓴다 — iPad 를 내리고 iPhone 을 다시 띄운다.
             xcrun simctl shutdown "$IPAD" >/dev/null 2>&1 || true
-            UDID="${{ steps.sim.outputs.udid }}"
+            UDID="$SIM_UDID"
             xcrun simctl boot "$UDID" >/dev/null 2>&1 || true
           else
             echo "::warning::iPad 시뮬레이터가 없어 iPad 스크린샷을 건너뜁니다"
