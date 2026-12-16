@@ -493,6 +493,10 @@ jobs:
           # 39: 확인 시트(검산 통과 계좌 · 확인 필요 계좌 · 캡처에 없는 종목). 40: 바로 채운 점검 목록의 띠지(`캡처` · `캡처 · 확인` · `캡처에 없음`).
           shoot 39-capture-fill.png -skipOnboarding -seedSampleData -startTab dashboard -startReview -captureFillDemo
           shoot 40-capture-filled.png -skipOnboarding -seedSampleData -startTab dashboard -startReview -captureFillDemo -captureFillApply
+          # **알림을 누르면 가는 곳** (280번) — 알림을 실제로 누르는 것은 시뮬레이터 명령으로 못 해서 같은 처리를 실행 인자로 태운다.
+          # 41: 챙길 것 알림 → `더보기 → 챙길 것` 목록(주간 점검 창이 아니어야 한다). 42: 만기 알림 → 자산 탭. 둘 다 현황판에서 출발한다.
+          shoot 41-notification-todo.png -skipOnboarding -seedSampleData -startTab dashboard -tapNotification todo-ci
+          shoot 42-notification-maturity.png -skipOnboarding -seedSampleData -startTab dashboard -tapNotification maturity-ci
           # **큰 글자** (접근성, docs/10 §3-6). 글자를 접근성 크기로 키웠을 때 표와
           # 카드가 깨지지 않는지 — 에디터 추천의 조건이고 반려 사유는 아니다.
           shoot 25-dashboard-large-text.png -skipOnboarding -seedSampleData -startTab dashboard -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL

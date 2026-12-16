@@ -30,16 +30,46 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
     ) async {
         let action = response.actionIdentifier
         let category = response.notification.request.content.categoryIdentifier
+        let identifier = response.notification.request.identifier
         let typed = (response as? UNTextInputNotificationResponse)?.userText
         let container = container   // 메인 컨텍스트만 건드린다 — 컨테이너를 async 경계 너머로 넘기지 않는다
         await MainActor.run {
-            Self.handle(action: action, category: category, text: typed, container: container)
+            Self.handle(action: action, category: category, identifier: identifier, text: typed,
+                        container: container)
         }
     }
 
+    /// **CI 스크린샷용** (280번) — `-tapNotification <식별자>` 로 켜면 그 식별자의 알림을 누른 것과
+    /// 같은 처리를 한 번 탄다. 알림을 실제로 누르는 일은 시뮬레이터 명령으로 할 수 없어서,
+    /// "눌렀더니 어느 화면이 열리나" 를 그림으로 확인할 길이 이것뿐이다.
     @MainActor
-    private static func handle(action: String, category: String, text: String?,
+    static func simulateTapIfAsked(container: NSPersistentContainer) {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-tapNotification"),
+              arguments.indices.contains(index + 1) else { return }
+        handle(action: UNNotificationDefaultActionIdentifier, category: "",
+               identifier: arguments[index + 1], text: nil, container: container)
+    }
+
+    @MainActor
+    private static func handle(action: String, category: String, identifier: String, text: String?,
                                container: NSPersistentContainer) {
+        // **챙길 것 · 만기 알림은 본문이 말한 곳으로** (280번). 종류표 없이 나가는 알림이라
+        // 여기서 가르지 않으면 아래 기본 동작이 주간 점검을 열어 버린다 — 일기 알림이 그랬던
+        // 것과 같은 자리다(59번). 알림을 누른 것(기본 동작)일 때만 옮긴다.
+        if action == UNNotificationDefaultActionIdentifier,
+           let kind = TodoNotifications.kind(ofIdentifier: identifier) {
+            switch kind {
+            case .todo:
+                // 더보기의 챙길 것 목록 — 현황판 `챙길 것` 카드와 같은 길(172번).
+                AppRoute.shared.wantsTodos = true
+                AppRoute.shared.selectedTab = RootView.Tab.more
+            case .maturity:
+                // "자산 탭에서 계좌를 열면 날짜가 보입니다" — 본문 그대로 자산 탭.
+                AppRoute.shared.selectedTab = RootView.Tab.assets
+            }
+            return
+        }
         // 일기 알림을 누르면 현황판 — 카드가 맨 위에 있다. 여기서 가르지 않으면
         // 기본 탭 동작이 주간 점검을 열어 버린다.
         if category == DiaryNotifications.Identifier.category {

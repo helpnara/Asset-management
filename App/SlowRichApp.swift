@@ -46,6 +46,8 @@ struct SlowRichApp: App {
         // **같은 숫자를 두 번 굴리지 않는다** (157번). 자료가 바뀔 때까지는
         // 가족 전체 자산을 한 번만 셈한다.
         MainActor.assumeIsolated { ValuationCache.shared.start() }
+        // CI 스크린샷 — 알림을 누른 것과 같은 길을 태운다 (280번). 평소에는 아무 일도 없다.
+        MainActor.assumeIsolated { NotificationCoordinator.simulateTapIfAsked(container: container) }
     }
 
     private var mainContent: some View {

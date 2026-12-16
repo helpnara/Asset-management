@@ -14,6 +14,25 @@ enum TodoNotifications {
     private static let prefix = "todo-"
     private static let maturityPrefix = "maturity-"
 
+    /// 여기서 건 알림의 종류 — 눌렀을 때 갈 곳을 가른다 (280번).
+    enum Kind: Sendable {
+        /// 챙길 것의 기한 (`30일 뒤까지` · `오늘까지`).
+        case todo
+        /// 계좌 만기.
+        case maturity
+    }
+
+    /// 이 식별자가 여기서 건 알림이면 그 종류, 아니면 nil.
+    ///
+    /// **종류표(`categoryIdentifier`) 대신 식별자 머리로 가른다** (280번). 이 알림들은 종류표 없이
+    /// 나가서, 누르면 기본 동작(주간 점검 열기)으로 빠졌다. 식별자는 예전 판이 걸어 둔 알림에도
+    /// 그대로 붙어 있으므로, 고친 판을 한 번도 안 연 채 눌러도 제자리로 간다.
+    static func kind(ofIdentifier identifier: String) -> Kind? {
+        if identifier.hasPrefix(prefix) { return .todo }
+        if identifier.hasPrefix(maturityPrefix) { return .maturity }
+        return nil
+    }
+
     /// 액터 경계를 건너는 입력. `@Model` 은 `Sendable` 이 아니므로 값만 뽑아 넘긴다
     /// (CLAUDE.md 규칙).
     struct Input: Sendable {
