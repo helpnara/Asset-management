@@ -599,6 +599,7 @@ TestFlight 빌드는 **90일** 뒤 만료됩니다. 그 전에 새로 올리면 
 |---|---|
 | `APP_STORE_CONNECT_KEY_P8 이 비어 있습니다` | 7단계 시크릿 누락. 이름 철자를 확인하세요 |
 | `No profiles for 'com.helpnara.slowrich' were found` | 3단계 App ID 등록이 안 됐거나 번들 ID가 다릅니다 |
+| `exportArchive The request timed out` 뒤에 `No profiles for 'com.helpnara.slowrich' were found` (`IPA 내보내기` 단계 · 아카이브는 통과) | 애플 서명 서버가 응답하지 않은 것입니다 — 설정 문제도 인증서 한도도 아닙니다. **같은 실행을 다시 돌리면 됩니다**(`rerun-failed-jobs` — 실행 번호가 같아 빌드 번호도 그대로). 12-16 빌드 202 에서 처음 만났고 두 번째 시도에 올라갔습니다 |
 | `doesn't include the com.apple.developer.icloud-container-identifiers entitlement` | **2단계**를 안 했거나, 3단계에서 App ID 를 **등록한 뒤 편집 화면으로 다시 들어가 Configure 로 연결**하지 않았습니다 |
 | App ID 만드는 화면에 `Configure` 버튼이 없다 | 정상입니다. 등록을 마치고 목록에서 그 App ID 를 다시 열면 나타납니다 |
 | `Provisioning profile doesn't include the aps-environment entitlement` | 3단계에서 **Push Notifications** 를 체크하지 않았습니다 |

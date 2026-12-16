@@ -216,6 +216,7 @@ jobs:
             -authenticationKeyIssuerID ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }} \
             || {
               echo "::error::내보내기 실패. 'Cloud signing permission error' 라면 API 키 액세스가 Admin 이 아닙니다 — docs/06-testflight.md 5단계를 보세요."
+              echo "::error::'The request timed out' 이면 애플 서명 서버가 응답하지 않은 것입니다 — 설정을 건드리지 말고 같은 실행을 다시 돌리세요(Re-run failed jobs)."
               exit 1
             }
           ls -la build/export
