@@ -593,7 +593,7 @@ jobs:
             IPAD_READY=1
             perl -e 'alarm 300; exec @ARGV' xcrun simctl boot "$IPAD" || true
             # **한도는 600초** (282번, CI 417 · 418). 잘 된 실행도 iPad 를 켜서 첫 장을 찍기까지 9 ~ 13분이 걸렸다
-            # (CI 412 ~ 416). 417 은 켜지기를 기다리다, 418 은 설치에서 300초를 넘겨 iPad 장이 두 번 내리 빠졌다.
+            # (CI 410 ~ 416). 417 은 켜지기를 기다리다, 418 은 설치에서 300초를 넘겨 iPad 장이 두 번 내리 빠졌다.
             perl -e 'alarm 600; exec @ARGV' xcrun simctl bootstatus "$IPAD" -b || IPAD_READY=0
             # 설치는 한 번 더 해 본다 — 한도에 걸려 끊긴 설치가 뒤에서 끝나 있으면 두 번째는 곧바로 돌아온다.
             if [ "$IPAD_READY" = 1 ]; then
@@ -602,7 +602,7 @@ jobs:
                 || IPAD_READY=0
             fi
             # 상태 막대 고정은 꾸밈이다 — iOS 27.2 iPad 에서 이 명령만 멈춰(CI 341) 막지 않고 그대로 찍는다.
-            # 설치 뒤로 옮겼다 — 설치 앞에서는 여섯 번에 네 번 90초를 다 쓰고 못 했다(CI 412 ~ 418, 417 은 여기까지 못 왔다).
+            # 설치 뒤로 옮겼다 — 설치 앞에서는 여섯 번에 네 번 90초를 다 쓰고 못 했다(CI 410 ~ 418, 417 은 여기까지 못 왔다).
             [ "$IPAD_READY" = 1 ] && { perl -e 'alarm 60; exec @ARGV' xcrun simctl status_bar "$IPAD" override \
               --time "9:41" \
               --dataNetwork wifi --wifiMode active --wifiBars 3 \
