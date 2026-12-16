@@ -201,7 +201,7 @@ jobs:
             prepare "$UDID"
             OUT="screenshots/appstore/$DEV"
             shoot "$UDID" "$OUT/1-trajectory.png"  -skipOnboarding -seedSampleData -startTab dashboard -dashboard.cardOrder "trajectory,hero,roadmap,attribution,weekly,diary,monthly,lifeEvents,diagnostics,members,totals"
-            shoot "$UDID" "$OUT/2-review.png"      -skipOnboarding -seedSampleData -startTab dashboard -startReview
+            SHOOT_WAIT=12 shoot "$UDID" "$OUT/2-review.png"      -skipOnboarding -seedSampleData -startTab dashboard -startReview
             SHOOT_WAIT=12 shoot "$UDID" "$OUT/3-capture.png"     -skipOnboarding -seedSampleData -startTab dashboard -startReview -captureFillDemo
             shoot "$UDID" "$OUT/4-today.png"       -skipOnboarding -seedSampleData -startTab dashboard
             SHOOT_WAIT=12 shoot "$UDID" "$OUT/5-whatif.png"      -skipOnboarding -seedSampleData -startTab whatif -whatIfPreset monthly
