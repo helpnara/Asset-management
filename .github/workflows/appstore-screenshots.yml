@@ -175,7 +175,8 @@ jobs:
             for attempt in 1 2 3; do
               xcrun simctl terminate "$udid" "$BUNDLE" >/dev/null 2>&1 || true
               xcrun simctl launch "$udid" "$BUNDLE" "$@" >/dev/null
-              sleep 7
+              # 무거운 화면(만약에의 1,000경로 · 5년치 자료)은 `SHOOT_WAIT=12 shoot …` 로 더 기다린다.
+              sleep "${SHOOT_WAIT:-7}"
               xcrun simctl io "$udid" screenshot "$file"
               size=$(stat -f%z "$file")
               # 홈 화면(벽지)은 유난히 크고, 안 그려진 화면은 유난히 작다.
@@ -190,18 +191,24 @@ jobs:
             exit 1
           }
 
-          # 순서는 docs/10 §4 — ① 궤적 ② 주간 점검 ③ 가족 ④ 진단 ⑤ 서버 없음.
+          # 순서 (2.0 · 286번) — ① 궤적 ② 주간 점검 ③ 캡처로 채우기 ④ 지금 할 일 ⑤ 만약에 ⑥ 한 해 결산 ⑦ 가족 ⑧ 진단 ⑨ 서버 없음.
+          # 앞의 셋이 검색 결과에 보인다 — "직접 적는 앱" 과 "캡처로 덜 적는다" 를 거기서 말한다 (1.0 은 다섯 장, docs/10 §4).
           # ① 은 현황판 카드 순서를 실행 인자로 바꿔 궤적을 맨 위에 둔다
           #    (`dashboard.cardOrder` 는 AppStorage 라 -키 값 인자로 덮인다).
+          # ⑥ 은 5년치 체험 자료의 지난해 — 열두 달이 다 찬 그림이다(평소 CI 의 60번과 같은 인자).
           for DEV in iphone ipad; do
             if [ "$DEV" = iphone ]; then UDID="${{ steps.sim.outputs.udid }}"; else UDID="${{ steps.ipad.outputs.udid }}"; fi
             prepare "$UDID"
             OUT="screenshots/appstore/$DEV"
             shoot "$UDID" "$OUT/1-trajectory.png"  -skipOnboarding -seedSampleData -startTab dashboard -dashboard.cardOrder "trajectory,hero,roadmap,attribution,weekly,diary,monthly,lifeEvents,diagnostics,members,totals"
             shoot "$UDID" "$OUT/2-review.png"      -skipOnboarding -seedSampleData -startTab dashboard -startReview
-            shoot "$UDID" "$OUT/3-family.png"      -skipOnboarding -seedSampleData -startTab assets -startFamilyAllocation
-            shoot "$UDID" "$OUT/4-diagnostics.png" -skipOnboarding -seedSampleData -startTab lookback -startDiagnostics
-            shoot "$UDID" "$OUT/5-no-server.png"   -skipOnboarding -seedSampleData -startTab settings -scrollTo sync
+            SHOOT_WAIT=12 shoot "$UDID" "$OUT/3-capture.png"     -skipOnboarding -seedSampleData -startTab dashboard -startReview -captureFillDemo
+            shoot "$UDID" "$OUT/4-today.png"       -skipOnboarding -seedSampleData -startTab dashboard
+            SHOOT_WAIT=12 shoot "$UDID" "$OUT/5-whatif.png"      -skipOnboarding -seedSampleData -startTab whatif -whatIfPreset monthly
+            SHOOT_WAIT=14 shoot "$UDID" "$OUT/6-year-end.png"    -skipOnboarding -seedSampleData -seedLargeSample -startTab dashboard -startYearEnd -yearEndPast -yearEndPage months
+            shoot "$UDID" "$OUT/7-family.png"      -skipOnboarding -seedSampleData -startTab assets -startFamilyAllocation
+            shoot "$UDID" "$OUT/8-diagnostics.png" -skipOnboarding -seedSampleData -startTab lookback -startDiagnostics
+            shoot "$UDID" "$OUT/9-no-server.png"   -skipOnboarding -seedSampleData -startTab settings -scrollTo sync
             xcrun simctl shutdown "$UDID" || true
           done
 
