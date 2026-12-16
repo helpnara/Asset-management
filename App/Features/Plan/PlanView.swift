@@ -31,6 +31,10 @@ struct PlanView: View {
     /// 굴리는 중인가. 숫자를 지우지 않고 흐리게 둔 채 `반영 중` 을 곁들인다 —
     /// 빈칸이 되면 "고장났나" 로 읽힌다.
     @State private var isProjecting = false
+    /// 몇 번째 계산인가. 취소된 계산이 `반영 중` 을 내릴 때, 그 사이 다음 계산이 시작됐는지 이것으로 안다 (281번).
+    @State private var projectionRun = 0
+    /// 마지막으로 끝난 계산의 조건. 같으면 다시 굴리지 않는다 (281번).
+    @State private var projectedInput: ProjectionInput?
     /// 수정 시각 · 변경 이력 도장을 **손을 멈춘 뒤 한 번**만 찍는다 (163번).
     /// 예전에는 손잡이를 한 칸 누를 때마다 이력을 조회하고 썼다.
     @State private var stamp: Task<Void, Never>?
@@ -234,6 +238,8 @@ struct PlanView: View {
                     }
                 } else if canManageHousehold {
                     MoneyField(title: "매월 적립", minorUnits: bind.monthlyContributionMinor)
+                        // CI 가 키보드 컷(12 · 29번)을 찍을 때 이 줄까지 내려온다 (281번).
+                        .id(MoneyCapture.anchor)
                 } else {
                     readOnlyMoney("매월 적립", plan.monthlyContributionMinor)
                 }
@@ -300,6 +306,8 @@ struct PlanView: View {
                 Text("수정할 때마다 자동으로 기록됩니다. 1페이지에 들어가는 제목·기준 시점·맨 밑 한 줄은 설정 → 내보내기 → 1페이지 문서 설정에서 고칩니다.")
             }
         }
+        // CI 갈고리 — `-focusMoneyField` 로 띄우면 `매월 적립` 까지 내려 준다 (281번). 사람이 쓸 때는 아무 일도 없다.
+        .revealsMoneyFieldForCapture()
         // **굴리는 것은 화면 그리기 밖에서** (153번). 손잡이를 돌릴 때마다
         // 궤적 전체를 주 스레드에서 다시 계산하느라, 누른 것과 숫자가 바뀌는
         // 사이가 벌어졌다 — 안 되었나 싶어 또 누르게 되던 것이 이 때문이다.
@@ -319,7 +327,19 @@ struct PlanView: View {
     /// 한 번 굴린다. `.task(id:)` 가 값이 또 달라지면 이 작업을 **취소**하므로,
     /// 맨 앞의 기다림이 곧 연타 접기다 — 손잡이를 다섯 칸 돌려도 계산은 한 번이다.
     private func project(_ input: ProjectionInput) async {
+        // **조건이 그대로면 들고 있던 결과를 그대로 둔다** (281번). `.task` 는 화면이 다시 나타날 때마다 돈다 —
+        // 운용 원칙 · 인생 이벤트 · 챙길 것에 다녀올 때마다(이제 이 화면 위로 올라온다), 탭을 오갈 때마다
+        // 같은 계산을 또 하면서 숫자가 흐려졌다 돌아왔다. 계산은 조건만의 함수라 같으면 답도 같다
+        // (오늘 날짜도 조건 안에 들어 있어 날이 바뀌면 다시 굴린다).
+        if projectedInput == input, projected != nil { return }
+        projectionRun += 1
+        let run = projectionRun
         isProjecting = true
+        // **취소돼도 `반영 중` 을 내린다** (281번). 예전에는 끝까지 간 계산만 내렸다 — 값이 또 바뀌어 취소된 것은
+        // 다음 계산이 내려 주니 괜찮았는데, **화면이 덮여서** 취소되면 다음 계산이 없다. 운용 원칙 · 챙길 것이
+        // 이 화면 위로 올라오게 되면서(현황판 카드 · 알림으로 바로 들어올 때) 띠가 돌아올 때까지 남았다.
+        // 그 사이 다음 계산이 시작됐으면 손대지 않는다 — 그쪽이 내린다.
+        defer { if run == projectionRun { isProjecting = false } }
         try? await Task.sleep(for: .milliseconds(250))
         guard !Task.isCancelled else { return }
         // 값(`Sendable`)만 건넨다. 관리 객체는 이 경계를 넘지 않는다.
@@ -328,7 +348,7 @@ struct PlanView: View {
         }.value
         guard !Task.isCancelled else { return }
         projected = result
-        isProjecting = false
+        projectedInput = input
     }
 
     /// 구성원별 적립. 합계 하나로도 궤적은 똑같이 그려진다 — 나누는 이유는

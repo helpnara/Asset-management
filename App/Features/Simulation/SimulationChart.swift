@@ -172,7 +172,8 @@ struct SimulationChart: View {
     }
 
     private var placeholder: some View {
-        Text("계획 탭에서 월 적립액과 기대수익률을 먼저 넣어 주세요")
+        // 이 화면이 계획 탭 안으로 들어왔다 (281번) — "계획 탭에서" 라고 하면 지금 있는 곳이다. 맨 위 단추를 가리킨다.
+        Text("위의 계획에서 월 적립액과 기대수익률을 먼저 넣어 주세요")
             .font(.scaled(12))
             .foregroundStyle(Color.muted)
             .multilineTextAlignment(.center)

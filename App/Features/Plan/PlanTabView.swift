@@ -34,6 +34,9 @@ final class WhatIfMemory {
     var knobs: SimulationView.Knobs?
     /// 손잡이를 맞춘 때의 계획 값. 떠나 있는 동안 계획이 바뀌었는지 이것과 견줘 안다(155번).
     var planned: SimulationView.Knobs?
+    /// 마지막 계산 결과와 그때의 조건. 돌아온 순간 큰 숫자와 그림이 비지 않게, 조건이 그대로면 다시 굴리지 않게 든다.
+    var outcome: SimulationOutcome?
+    var outcomeKey: SimulationView.RunKey?
 }
 
 /// **계획 탭** — 맨 위 단추 `계획 | 만약에` 와 그 아래 두 화면 (281번).

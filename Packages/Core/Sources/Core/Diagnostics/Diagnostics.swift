@@ -396,7 +396,7 @@ public enum Diagnostics {
             action = "은퇴 시점 예상이 필요액을 \(KoreanAmountFormatter.abbreviated(surplus, suffix: "원")) 넘습니다. 지금 속도를 유지하세요."
         } else if exactRatio(projected.minorUnits, of: required.minorUnits) >= Decimal(9) / 10 {
             status = .watch
-            action = "\(KoreanAmountFormatter.abbreviated(gap, suffix: "원")) 모자랍니다. 시뮬레이션 탭에서 월 적립을 조금 올려 보면 언제 닿는지 보입니다."
+            action = "\(KoreanAmountFormatter.abbreviated(gap, suffix: "원")) 모자랍니다. 계획 탭 맨 위의 만약에를 눌러 월 적립을 조금 올려 보면 언제 닿는지 보입니다."
         } else {
             status = .act
             action = "\(KoreanAmountFormatter.abbreviated(gap, suffix: "원")) 모자랍니다. 적립액을 올리거나, 은퇴 후 생활비를 낮추거나, 은퇴 시점을 늦추는 세 가지 중 하나가 필요합니다."

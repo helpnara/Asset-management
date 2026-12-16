@@ -416,7 +416,9 @@ jobs:
           shoot 04-review.png      -skipOnboarding -seedSampleData -startTab dashboard -startReview
           shoot 05-review-done.png -skipOnboarding -seedSampleData -startTab dashboard -showReviewComplete
           shoot 06-plan.png        -skipOnboarding -seedSampleData -startTab plan
-          shoot 07-simulation.png  -skipOnboarding -seedSampleData -startTab whatif
+          # **`만약에` 로 바로 띄우면 계획 쪽 계산과 1,000번 굴리기가 같이 돈다** (281번). 디버그 빌드라 7초 안에
+          # 못 끝나는 때가 있어 큰 숫자가 `—` 로 찍혔다. 사람은 계획을 본 뒤에 `만약에` 를 누르므로 겹치지 않는다.
+          SHOOT_WAIT=12 shoot 07-simulation.png  -skipOnboarding -seedSampleData -startTab whatif
           shoot 08-more.png        -skipOnboarding -seedSampleData -startTab settings
           shoot 09-history.png     -skipOnboarding -seedSampleData -startTab lookback -startHistory
           shoot 10-diagnostics.png -skipOnboarding -seedSampleData -startTab lookback -startDiagnostics
@@ -425,13 +427,14 @@ jobs:
           # 주는 키보드 툴바가 아니라 **화면 안에 우리가 그리는 띠**다 — 키보드
           # 바로 위에 한 줄로 붙어 있는지, `완료` 가 하나인지 보는 컷이다
           # (빌드 13 에서는 필드 수만큼 네 개가 생겼다).
-          shoot 12-plan-keyboard.png -skipOnboarding -seedSampleData -startTab plan -focusMoneyField
+          # `매월 적립` 은 첫 화면 아래에 있다 — 앱이 그 줄까지 내린 뒤 커서를 준다 (281번). 그만큼 더 기다린다.
+          SHOOT_WAIT=10 shoot 12-plan-keyboard.png -skipOnboarding -seedSampleData -startTab plan -focusMoneyField
           # **`만` 을 누른 뒤** (156번). 커서가 있는 칸은 모델 값을 다시 읽지
           # 않아서, 띠가 값을 바꿔도 칸에는 옛 글자가 남고 그것이 되쓰였다.
           # 누른 뒤의 화면을 찍어야 글자가 실제로 바뀌는 것이 보인다.
           # `-typeMoneyDraft` 는 `125` 를 친 채로 누른다 (175번) — 1,250,000 이
           # 나와야 하고, 저장값 × 만이 나오면 그 버그다.
-          shoot 29-money-multiply.png -skipOnboarding -seedSampleData -startTab plan -focusMoneyField -tapMoneyMultiply -typeMoneyDraft
+          SHOOT_WAIT=10 shoot 29-money-multiply.png -skipOnboarding -seedSampleData -startTab plan -focusMoneyField -tapMoneyMultiply -typeMoneyDraft
           shoot 13-principles.png  -skipOnboarding -seedSampleData -startTab plan -startPrinciples
           # 이번 묶음에서 가장 새롭고 계산이 많은 화면이다 (docs/08-feedback.md 14번).
           shoot 14-account-targets.png -skipOnboarding -seedSampleData -startTab assets -startAccountTargets
@@ -532,7 +535,7 @@ jobs:
           shoot dark/03-assets.png      -skipOnboarding -seedSampleData -startTab assets
           shoot dark/04-review.png      -skipOnboarding -seedSampleData -startTab dashboard -startReview
           shoot dark/06-plan.png        -skipOnboarding -seedSampleData -startTab plan
-          shoot dark/07-simulation.png  -skipOnboarding -seedSampleData -startTab whatif
+          SHOOT_WAIT=12 shoot dark/07-simulation.png  -skipOnboarding -seedSampleData -startTab whatif
           shoot dark/08-more.png        -skipOnboarding -seedSampleData -startTab settings
           shoot dark/10-diagnostics.png -skipOnboarding -seedSampleData -startTab lookback -startDiagnostics
           shoot dark/43-lookback.png    -skipOnboarding -seedSampleData -startTab lookback
@@ -617,7 +620,7 @@ jobs:
         run: |
           UDID="${{ steps.sim.outputs.udid }}"
           BUNDLE=com.helpnara.slowrich
-          for tab in dashboard assets plan simulation; do
+          for tab in dashboard assets plan whatif lookback; do
             xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
             echo "── $tab ──"
             perl -e 'alarm 45; exec @ARGV' \

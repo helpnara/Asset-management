@@ -72,6 +72,10 @@ struct MoneyField: View {
             // CI 가 키보드 올라온 상태를 찍을 수 있게 하는 갈고리.
             // 이게 없으면 `완료` 버튼이 제대로 붙었는지 그림으로 확인할 방법이
             // 없다 — 실제로 빌드 13 에서 네 개가 생긴 것을 사용자가 먼저 봤다.
+            //
+            // **이 줄이 화면에 나타나야 돈다.** 목록은 보이는 줄만 만들므로, 칸이 첫 화면
+            // 아래에 있으면 아예 안 돈다 — 그런 화면은 `revealsMoneyFieldForCapture()` 로
+            // 그 줄까지 내려 준다 (281번, 파일 맨 아래).
             guard MoneyField.shouldAutoFocus else { return }
             // **한 박자 뒤에 준다.** 화면이 뜨는 그 자리에서 바로 포커스를 주면
             // 키보드는 올라오는데 툴바가 그 변화를 못 받는 때가 있다 — 키패드
@@ -241,5 +245,55 @@ struct MoneyField: View {
                 draft = Self.display(next)
             }
         )
+    }
+}
+
+// MARK: - CI 갈고리: 찍을 금액 칸까지 내려 주기 (281번)
+
+/// CI 가 금액 칸을 찍을 때 쓰는 값 둘.
+enum MoneyCapture {
+    /// 찍을 줄에 붙이는 표 — `.id(MoneyCapture.anchor)`.
+    static let anchor = "moneyField.capture"
+    /// `-focusMoneyField` 로 띄웠나. 사람이 쓰는 앱에서는 늘 거짓이다.
+    static let isOn = ProcessInfo.processInfo.arguments.contains("-focusMoneyField")
+}
+
+extension View {
+    /// **CI 갈고리 — `-focusMoneyField` 로 찍을 칸까지 목록을 내려 준다** (281번).
+    ///
+    /// 금액 칸의 자동 포커스는 그 줄이 **화면에 나타날 때** 걸리는데, `Form` 은 보이는 줄만 만든다.
+    /// 계획 탭에 `내가 정한 것` 이 들어오면서 `매월 적립` 이 첫 화면 아래로 밀려, 12 · 29번 컷이
+    /// 키보드 없이 찍혔다. 그 전에도 화면 맨 끝에 걸려 있어 네 번에 한 번꼴로 빠졌다 —
+    /// 줄이 만들어지느냐가 운이었다. 찍을 줄에 `.id(MoneyCapture.anchor)` 를 붙이고 목록에 이것을 단다.
+    ///
+    /// **실행 인자가 없으면 화면 구조를 건드리지 않는다** — 받은 화면을 그대로 돌려준다.
+    func revealsMoneyFieldForCapture() -> some View {
+        MoneyCaptureReveal(content: self)
+    }
+}
+
+struct MoneyCaptureReveal<Content: View>: View {
+    let content: Content
+    /// 내릴 때마다 하나씩 오른다. 스크롤은 `onChange` 에서 한다 — 스크롤 손잡이를 `async` 경계 너머로 넘기지 않으려고.
+    @State private var nudge = 0
+
+    var body: some View {
+        if MoneyCapture.isOn {
+            ScrollViewReader { scroller in
+                content
+                    .onChange(of: nudge) { _, _ in
+                        scroller.scrollTo(MoneyCapture.anchor, anchor: .center)
+                    }
+            }
+            .task {
+                // 목록이 선 뒤에 내린다. 한 번에 안 먹을 때를 대비해 한 번 더 — 이미 그 자리면 아무 일도 없다.
+                for wait in [600, 800] {
+                    try? await Task.sleep(for: .milliseconds(wait))
+                    nudge += 1
+                }
+            }
+        } else {
+            content
+        }
     }
 }

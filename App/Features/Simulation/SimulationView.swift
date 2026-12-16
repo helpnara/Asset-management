@@ -79,7 +79,12 @@ struct SimulationView: View {
 
     @State private var prompt: NumericPrompt?
     @State private var promptText = ""
-    @State private var outcome: SimulationOutcome?
+    /// **마지막 계산 결과도 `PlanTabView` 가 든다** (281번). 여기에 `@State` 로 두면 `계획` 을 다녀올 때마다
+    /// 큰 숫자가 `—` 로, 그림이 빈 채로 잠깐 선다 — 탭이 따로였을 때는 화면이 살아 있어 마지막 값이 그대로 보였다.
+    private var outcome: SimulationOutcome? {
+        get { memory.outcome }
+        nonmutating set { memory.outcome = newValue }
+    }
     /// 셈법 설명을 펼쳤나 (152번 2-7). 화면을 떠나면 다시 접힌다 —
     /// 한 번 읽고 나면 자리를 차지하지 않는 것이 이 접기의 목적이다.
     @State private var showsExplanation = false
@@ -819,6 +824,11 @@ struct SimulationView: View {
     /// `ProjectionInput` · `Knobs` 는 값 타입이라 그대로 넘어간다.
     /// `@Model` 은 여기 들어오지 않는다 (CLAUDE.md 규칙).
     private func recalculate(baseline: ProjectionInput, knobs: Knobs) async {
+        // **조건이 그대로면 들고 있던 결과를 그대로 쓴다** (281번). 이 화면은 `만약에` 를 고를 때마다 새로
+        // 만들어져서, 이 가드가 없으면 `계획` 을 다녀올 때마다 1,000번을 다시 굴리고 `반영 중` 띠가 번쩍인다.
+        let key = RunKey(baseline: baseline, knobs: knobs)
+        if memory.outcomeKey == key, outcome != nil { return }
+
         // 슬라이더를 끄는 동안 매 단계마다 1,000번씩 굴리지는 않는다.
         // 손을 멈추기 전의 계산은 `.task(id:)` 가 취소해 준다.
         try? await Task.sleep(for: .milliseconds(120))
@@ -840,6 +850,7 @@ struct SimulationView: View {
 
         guard !Task.isCancelled else { return }
         outcome = computed
+        memory.outcomeKey = key
     }
 
     /// 은퇴 연도 손잡이는 **은퇴 시점**을 옮긴다. 지평선(`endDate`)은 그만큼 같이
