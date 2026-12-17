@@ -225,7 +225,9 @@ jobs:
           HEIGHT=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$RAW" 2>/dev/null || echo 0)
           BYTES=$(stat -f%z "$RAW")
           echo "녹화 원본: 높이 $HEIGHT · $BYTES 바이트"
-          if [ "${HEIGHT:-0}" -gt 1920 ] || [ "$BYTES" -gt 90000000 ]; then
+          # (12-17) 높이로는 줄이지 않는다 — 러너에 ffprobe 가 없어 어차피 0 으로 읽혔고, 원본 크기(아이폰 1206×2622 ·
+          # 아이패드 2064×2752, 40 ~ 56MB)가 그대로 올라와 포스터 정지 화면을 또렷하게 뽑을 수 있었다. 한도에 걸릴 때만 줄인다.
+          if [ "$BYTES" -gt 90000000 ]; then
             command -v ffmpeg >/dev/null || brew install ffmpeg >/dev/null
             ffmpeg -y -loglevel error -i "$RAW" -vf "scale=-2:'min(1920,ih)'" -fps_mode vfr \
               -c:v libx264 -preset veryfast -crf 22 -pix_fmt yuv420p "$RAW.small.mp4"

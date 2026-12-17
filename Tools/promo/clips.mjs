@@ -22,7 +22,9 @@ export const CLIPS = {
   //   금액은 210~216번째에 바뀐다. 그 사이 4초는 `반영 중` 으로 멈춰 있어 **잘라 낸다**(keep — 0부터 센 그림 번호).
   sim: { src: "raw-run2.mp4", from: 289.5, to: 297.5, speed: 1, keep: [[40, 114], [196, 266]] },
   //   App Store 미리 보기와 같은 구간 — 해외 ETF 두 칸을 친다. 키보드를 기다리는 틈을 1.4배로 줄인다.
-  review: { src: "raw.mp4", from: 166.8, to: 175.5, speed: 1.4 },
+  //   (12-17) 파일 이름만 바꿨다 — 2.0 미리 보기를 다시 녹화하며 `raw.mp4` 가 새 녹화로 바뀌어, 10월 녹화를
+  //   `raw-2026-10.mp4` 로 되살려 두었다. 구간 · 속도는 그대로다.
+  review: { src: "raw-2026-10.mp4", from: 166.8, to: 175.5, speed: 1.4 },
 };
 
 for (const [name, clip] of Object.entries(CLIPS)) {
