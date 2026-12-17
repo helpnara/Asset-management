@@ -143,6 +143,12 @@ extension Plan {
         return (numbers.map { String($0) } + texts).joined(separator: Self.fingerprintSeparator)
     }
 
+    /// **계획선을 다시 굴려야 하는지** 보는 지문 (288번) — 사람이 고치는 값에 적립 금액 이력을 더한 것.
+    ///
+    /// 이력은 `editFingerprint` 에 넣지 않는다. 그 지문이 달라지면 화면이 `마지막 수정` 을 찍고 변경 이력에
+    /// 적는데, 이력은 앱이 적는 칸이라 사람이 고친 것으로 세면 안 된다. 계획선을 들고 있는 화면은 이것을 본다.
+    var lineFingerprint: String { editFingerprint + Self.fingerprintSeparator + contributionStepsRaw }
+
     /// 지문의 칸을 가르는 글자 — 사람이 칠 수 없는 제어 문자(US, 0x1F).
     ///
     /// 예전에는 숫자를 `-` 로, 글자를 `|` 로 이었다. 그런데 **음수가 칸을 하나 밀었다** (283번에 찾음) —
@@ -346,6 +352,31 @@ extension Plan {
                      currency: .krw)
     }
 
+    // MARK: - 적립 금액 이력 (288번, 모델 7판)
+
+    /// 적립 금액을 고친 날들 — 날짜 순. 계획선이 읽는다(`projectionInput(asOf:)`).
+    var contributionSteps: [ContributionStep] { ContributionSteps.parse(contributionStepsRaw) }
+
+    /// **지금 가족 월 적립을 이력에 맞춘다.** 적은 것이 있으면 true.
+    ///
+    /// 금액을 고치는 자리가 여럿이다 — 계획의 `매월 적립`, 구성원마다의 적립 · 회사 매칭, `구성원별로 나눠 넣기` 를
+    /// 켜고 끄기, 결산의 `…으로 올리기`. 자리마다 적게 하면 하나 빠져도 티가 안 난다. 그래서 **합계가 달라진 것을
+    /// 보고** 적는다(`RootView`). 처음 적을 때는 계획을 만든 날로 적는다 — "이 금액은 처음부터" 다.
+    ///
+    /// 손댄 적 없는 계획(첫 실행이 만든 빈 껍데기)에는 안 적는다 — 치울 것을 건드리지 않는다(167번).
+    /// `마지막 수정` 도 안 찍는다 — 사람이 고친 것이 아니다.
+    @discardableResult
+    func recordContribution(members: [Member], now: Date = .now, calendar: Calendar = .app) -> Bool {
+        guard !isGone, !isUntouched else { return false }
+        let next = ContributionSteps.recording(contributionSteps,
+                                               monthly: effectiveMonthlyContribution(members: members),
+                                               on: now, baseline: createdAt, calendar: calendar)
+        let raw = ContributionSteps.encode(next, calendar: calendar)
+        guard raw != contributionStepsRaw else { return false }
+        contributionStepsRaw = raw
+        return true
+    }
+
     /// 가족 월 소득 — 구성원마다 적은 월급 · 기타 수입의 합, 아무도 안 적었으면 계획의 한 칸.
     /// 진단과 궤적(`수익 > 연봉`)이 같은 값을 쓴다.
     func familyMonthlyIncomeMinor(_ members: [Member]) -> Int {
@@ -368,7 +399,10 @@ extension Plan {
     /// 안 나눠 넣고 있으면 계획에 한 덩어리로만 있으므로 **자산 비중대로**
     /// 나눈다 — 그러지 않으면 그 사람 몫이 0이 되어 궤적이 자라지 않는다.
     /// 자산이 없으면 0이다. 없는 돈을 나눠 줄 근거가 없다.
-    func memberMonthlyContributionMinor(_ member: Member, familyTotal: Money) -> Int {
+    ///
+    /// `among` — 가구를 모르는 자료(체험 자료는 구성원이 가구에 안 매달려 있다)에서 함께 나눌 사람들.
+    /// 가구를 알면 가구의 구성원이 먼저다.
+    func memberMonthlyContributionMinor(_ member: Member, familyTotal: Money, among known: [Member]? = nil) -> Int {
         if usesMemberContributions {
             return member.monthlyContributionMinor + member.employerMatchMinor
         }
@@ -376,7 +410,8 @@ extension Plan {
         // **나누는 몫은 순자산이 양수인 사람끼리** (194번 E6). 음수인 사람(주담대만 있는
         // 사람)은 0 을 받는데 분모에는 그 음수가 들어가 있어서, 몫의 합이 100% 를 넘었다
         // (엄마 6억 · 아빠 −1억이면 엄마 120%). 가구의 구성원을 알면 양수끼리 더한다.
-        let family = (member.household?.members as? Set<Member>)?.filter { !$0.isGone }
+        let household = (member.household?.members as? Set<Member>).map { Array($0) }
+        let family = (household ?? known)?.filter { !$0.isGone }
         let positiveTotal = family.map { $0.reduce(0) { $0 + max($1.netTotalMinor, 0) } }
             ?? familyTotal.minorUnits
         guard positiveTotal > 0, mine > 0 else { return 0 }
@@ -467,7 +502,7 @@ extension Plan {
             .filter { isPlanLine || !$0.isAlreadyReflected }
             .map { CashEventInput(date: $0.date, amount: $0.amount, label: $0.label) }
 
-        return ProjectionInput(
+        var input = ProjectionInput(
             startDate: now,
             endDate: horizon,
             buckets: buckets(of: members, total: balance),
@@ -486,6 +521,16 @@ extension Plan {
             incomes: incomes.sorted { $0.sortIndex < $1.sortIndex }.map(\.input),
             postRetirementReturn: postRetirementReturn
         )
+        // **계획선은 적립 금액을 고친 날부터 새 금액을 쓴다** (288번). 예전에는 지금 금액 하나로 출발일부터 다시
+        // 그려서, 적립을 올리면 지나온 계획선까지 올라갔다 — 결산의 `…으로 올리기` 를 누를수록 계획보다 뒤처져 보였다.
+        // 이력이 비었으면(옛 자료 · 관리자가 아직 이 판을 안 열었음) 예전 그대로다. 지금에서 출발하는 궤적은 안 건드린다.
+        if isPlanLine {
+            let schedule = ContributionSteps.schedule(contributionSteps, from: now,
+                                                      fallback: input.monthlyContribution, calendar: calendar)
+            input.monthlyContribution = schedule.initial
+            input.contributionSteps = schedule.later
+        }
+        return input
     }
 
     /// 순자산을 **자라는 속도별로 나눈다.**

@@ -24,7 +24,7 @@ extension Member {
     func monthlyContributionMinor(plan: Plan?, members: [Member]) -> Int {
         guard let plan else { return monthlyContributionMinor + employerMatchMinor }
         let family = Money(minorUnits: members.reduce(0) { $0 + $1.netTotalMinor }, currency: .krw)
-        return plan.memberMonthlyContributionMinor(self, familyTotal: family)
+        return plan.memberMonthlyContributionMinor(self, familyTotal: family, among: members)
     }
 
     /// 계좌마다의 몫과 종목별 금액. **적립중 종목만** 돈을 받는다 — 투자자산이 아닌 계좌(보증금 · 부동산 · 받을 돈)와

@@ -36,6 +36,9 @@ struct RootView: View {
     @Fetched private var accounts: [Account]
     @Fetched(sort: \DiaryEntry.day, order: .reverse) private var diary: [DiaryEntry]
     @Fetched private var households: [Household]
+    // 적립 금액이 달라진 것을 본다 (288번) — `contributionStamp`.
+    @Fetched(sort: \Plan.createdAt) private var plans: [Plan]
+    @Fetched(sort: \Member.sortIndex) private var members: [Member]
 
     /// **역할은 `CKShare` 가 정한다** (docs/09-family-sharing.md 4단계). 초대를
     /// 받아들인 기기는 참가자 권한대로, 나머지는 소유자다. 실행 인자는 CI 가
@@ -541,6 +544,36 @@ struct RootView: View {
             let todoInput = TodoNotifications.Input(items: todos, accounts: accounts)
             await TodoNotifications.refresh(todoInput)
         }
+        // **적립 금액이 달라지면 고친 날을 적는다** (288번). 계획선이 그날부터 새 금액을 쓴다. 손잡이를 누르는 동안에는
+        // `.task(id:)` 가 앞의 것을 취소하므로 멈춘 자리에서 한 번만 적는다.
+        .task(id: contributionStamp) {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            recordContribution()
+        }
+    }
+
+    /// 가족 월 적립과, 적을 수 있는 때인지 — 달라지면 `recordContribution()` 이 다시 본다.
+    private var contributionStamp: String {
+        guard let plan = Plan.primary(plans), !plan.isGone else { return "" }
+        return [
+            plan.id.uuidString,
+            "\(plan.effectiveMonthlyContribution(members: members.filter { !$0.isGone }).minorUnits)",
+            plan.isUntouched ? "untouched" : "touched",
+            plan.contributionStepsRaw.isEmpty ? "empty" : "kept",
+            role == .owner ? "owner" : "other",
+            isImporting ? "importing" : "idle"
+        ].joined(separator: ":")
+    }
+
+    /// **가족 월 적립을 이력에 맞춘다** (288번). 관리자 기기에서만 — 계획은 관리자가 정한다. 체험 자료에는 안 적고,
+    /// iCloud 에서 받는 중에도 안 적는다(구성원 몫이 반만 온 합계를 "고친 금액" 으로 적지 않게).
+    private func recordContribution() {
+        guard !trial.isActive, role == .owner, !isImporting else { return }
+        let context = Persistence.viewContext
+        guard let plan = Plan.primary(context.all(Plan.self)),
+              plan.recordContribution(members: context.all(Member.self).filter { !$0.isGone }) else { return }
+        Autosave.shared.save(context)
     }
 
     /// 만기 알림을 정하는 값들 — 어느 계좌의 만기일이 언제인지, 알림에 적히는 이름이 무엇인지, 보관했는지.
