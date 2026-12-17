@@ -369,6 +369,8 @@ DEFINE SCHEMA
         CD_disabledDiagnosesRaw_ckAsset ASSET,
         CD_contributionOrderRaw STRING,
         CD_contributionOrderRaw_ckAsset ASSET,
+        CD_contributionStepsRaw STRING,
+        CD_contributionStepsRaw_ckAsset ASSET,
         CD_usesMemberContributions INT64,
         CD_horizonYear INT64,
         CD_createdAt TIMESTAMP,

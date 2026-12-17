@@ -124,6 +124,8 @@ struct BackupDocument: Codable, Sendable {
         /// 자산군별 기대수익률 (D6, 빌드 66 부터). 옛 백업에는 없다.
         var bondReturnBP: Int?
         var commodityReturnBP: Int?
+        /// 적립 금액을 고친 날들 (288번, 모델 7판). 옛 백업에는 없다 — 없으면 빈 칸(지금 금액으로 처음부터).
+        var contributionStepsRaw: String?
     }
 
     struct MemberData: Codable, Sendable {
@@ -413,7 +415,8 @@ extension BackupDocument {
                 disabledDiagnosesRaw: plan.disabledDiagnosesRaw,
                 contributionOrderRaw: plan.contributionOrderRaw,
                 bondReturnBP: plan.bondReturnBP,
-                commodityReturnBP: plan.commodityReturnBP
+                commodityReturnBP: plan.commodityReturnBP,
+                contributionStepsRaw: plan.contributionStepsRaw
             )
         }
 
@@ -1007,6 +1010,7 @@ extension BackupDocument {
         plan.contributionOrderRaw = data.contributionOrderRaw ?? ""
         plan.bondReturnBP = data.bondReturnBP ?? 350
         plan.commodityReturnBP = data.commodityReturnBP ?? 300
+        plan.contributionStepsRaw = data.contributionStepsRaw ?? ""
         plan.createdAt = data.createdAt
         plan.updatedAt = data.updatedAt
     }

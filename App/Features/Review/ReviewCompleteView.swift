@@ -415,7 +415,7 @@ struct ReviewCompleteView: View {
 
     /// 계획 · 스냅샷 · 목돈 · 수입 · 구성원이 바뀌면 다시 굴린다.
     private var gapStamp: String {
-        [Plan.primary(driftPlans)?.editFingerprint ?? "",
+        [Plan.primary(driftPlans)?.lineFingerprint ?? "",
          "\(snapshots.count)", "\(cashEvents.count)", "\(incomes.count)", "\(driftMembers.count)",
          "\(session.totalValueMinor)", "\(session.weekAnchor.timeIntervalSince1970)"].joined(separator: "|")
     }

@@ -113,7 +113,7 @@ struct YearEndView: View {
     /// 재료가 달라지면 다시 센다 — 기록 · 계획 값 · 일기 · 이력.
     private var stamp: String {
         ["\(route.year)", "\(snapshots.count)", "\(snapshots.last?.netWorthMinor ?? 0)",
-         "\(sessions.count)", plan?.editFingerprint ?? "", "\(members.count)",
+         "\(sessions.count)", plan?.lineFingerprint ?? "", "\(members.count)",
          "\(cashEvents.count)", "\(incomes.count)", "\(diary.count)", "\(logs.count)"]
             .joined(separator: "|")
     }

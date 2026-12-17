@@ -59,7 +59,7 @@ struct OnePagerPreviewView: View {
 
     /// 계획 · 구성원 · 종목 · 기록이 바뀌면 종이를 다시 만든다.
     private var buildStamp: String {
-        [Plan.primary(plans)?.editFingerprint ?? "",
+        [Plan.primary(plans)?.lineFingerprint ?? "",
          "\(members.count)", "\(holdings.count)", "\(cashEvents.count)", "\(incomes.count)",
          "\(principles.count)", "\(todos.count)", "\(snapshots.count)",
          "\(holdings.reduce(0) { $0 &+ $1.valueMinor })"].joined(separator: "|")
