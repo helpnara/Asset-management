@@ -135,7 +135,9 @@ struct AssetsView: View {
         switch filter {
         case .all: break
         case .pendingThisWeek: items = items.filter { $0.isDue() && !$0.wasEntered(thisWeekOf: .now) }
-        case .drifting: items = items.filter { driftSlice($0) != nil }
+        // **어긋난 것만** (288번). 예전에는 `nil 이 아닌 것` 으로 걸러 비중을 재는 계좌의 종목이 전부 남았다 —
+        // 점검 완료의 `비중이 어긋난 종목 n개` 는 `isDrifting` 으로 세는데 눌러 온 목록은 그보다 많았다.
+        case .drifting: items = items.filter { driftSlice($0)?.status.isDrifting == true }
         }
         switch sort {
         case .manual: break

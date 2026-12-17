@@ -312,7 +312,13 @@ struct DashboardView: View {
             ForEach(due.prefix(3)) { item in
                 nowRule
                 nowRow(icon: item.icon, title: item.title, trailing: item.text, isLate: item.isLate) {
-                    openTodos()
+                    // **만기 줄은 자산 탭으로** (288번) — 만기 알림을 눌렀을 때와 같은 곳이다. 만기일은 계좌에서 고친다.
+                    // 챙길 것 목록의 `다가오는 만기` 는 읽기만 하는 줄이라, 거기로 보내면 할 수 있는 것이 없었다.
+                    if item.isMaturity {
+                        AppRoute.shared.selectedTab = RootView.Tab.assets
+                    } else {
+                        openTodos()
+                    }
                 }
             }
             if due.count > 3 {
@@ -351,9 +357,9 @@ struct DashboardView: View {
                 nowRule
                 nowRow(icon: "calendar.badge.clock", title: "계획 다시 보기",
                        detail: "\(years)년째 안 고쳤습니다 · 기대수익률 · 물가 · 목표 금액") {
-                    // `만약에` 를 보던 채였어도 계획 쪽으로 연다 (281번) — 가정을 다시 보라는 줄이다.
-                    AppRoute.shared.planMode = .plan
-                    AppRoute.shared.selectedTab = RootView.Tab.plan
+                    // `만약에` 를 보던 채였어도, 챙길 것을 열어 둔 채였어도 계획 맨 앞으로 연다 (281 · 288번) —
+                    // 가정을 다시 보라는 줄이다.
+                    AppRoute.shared.openPlan()
                 }
             }
         }
@@ -370,7 +376,7 @@ struct DashboardView: View {
         return YearEndRoute(year: year, isClosing: true)
     }
 
-    /// 챙길 것 · 만기 줄은 `계획` 탭의 챙길 것 목록으로 간다 (172 · 281번) — 만기도 그 목록의 `다가오는 만기` 에 있다.
+    /// 챙길 것 줄과 `챙길 것 외 n건` 은 `계획` 탭의 챙길 것 목록으로 간다 (172 · 281번). 만기 줄은 자산 탭이다 (288번).
     private func openTodos() {
         AppRoute.shared.wantsTodos = true
         AppRoute.shared.selectedTab = RootView.Tab.plan

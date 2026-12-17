@@ -24,6 +24,16 @@ final class AppRoute {
     /// 계획 탭 안에서 지금 보는 쪽 — `계획` 또는 `만약에` (281번). 여기 두는 까닭은 탭 선택과 같다:
     /// 밖에서(현황판 카드 · 알림) `계획` 쪽으로 돌려야 할 때가 있다.
     var planMode = PlanMode.initial
+    /// 현황판의 `계획 다시 보기` · 시작하기의 `계획` · 결산의 계획 줄이 세운다 (288번) — 계획 탭에 올려 둔 화면(챙길 것 등)을
+    /// 내리고 계획 맨 앞을 보여 준다. 탭만 바꾸면 전에 열어 둔 화면이 그대로 보였다.
+    var wantsPlanRoot = false
+
+    /// 계획 탭의 계획 화면 맨 앞으로 — `만약에` 를 보던 채였어도, 안쪽 화면을 열어 둔 채였어도.
+    func openPlan() {
+        planMode = .plan
+        wantsPlanRoot = true
+        selectedTab = RootView.Tab.plan
+    }
     /// 현황판의 [구성원 추가하기] 는 탭만 바꾸는 게 아니라 편집 시트까지 연다.
     /// 탭으로 보내 놓고 다시 + 를 찾게 하면 "다음 한 걸음"이 두 걸음이 된다.
     var wantsNewMember = false

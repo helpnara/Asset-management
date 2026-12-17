@@ -53,6 +53,59 @@ public enum SafeMath {
         return negative ? -whole : whole
     }
 
+    /// `total` 을 `weights` 의 비로 나누되 **몫의 합이 정확히 `total` 이 되게** 한다 — 최대잔여법 (288번).
+    ///
+    /// 몫마다 따로 내림하면 합이 모자란다: 100만원을 6.1 : 2.9 로 나누면 677,700 + 322,200 = 999,900 이고,
+    /// 화면은 만원 아래를 버려 `99만원` 이라고 적었다. 먼저 `unit` 단위로 다 내림하고, 남은 단위를 나머지가 큰
+    /// 순서로 하나씩 준다(같으면 앞선 것). 정수 퍼센트를 100 에 맞추는 `Allocation.integerPercents` 와 같은 방법이다.
+    ///
+    /// - `unit`: 나누는 단위. 만원 단위로 적은 금액은 몫도 만원 단위로 떨어지게 `10_000` 을 준다.
+    ///   `total` 이 단위로 안 나눠떨어지면 끝돈은 가장 큰 몫에 붙는다.
+    /// - 음수 가중치는 0 으로 본다. `total` 이 0 이하이거나 가중치 합이 0 이면 모두 0 이다.
+    /// - 곱은 128비트로 한다 — 금액 × 금액이라 `Int` 를 넘을 수 있다.
+    public static func apportion(_ total: Int, weights: [Int], unit: Int = 1) -> [Int] {
+        let zeros = [Int](repeating: 0, count: weights.count)
+        guard total > 0, unit > 0 else { return zeros }
+        var sum: UInt = 0
+        for weight in weights where weight > 0 {
+            let (next, overflowed) = sum.addingReportingOverflow(UInt(weight))
+            guard !overflowed else { return zeros }
+            sum = next
+        }
+        guard sum > 0 else { return zeros }
+
+        let units = total / unit
+        let tail = total - units * unit
+        var shares = zeros
+        var remainders: [(index: Int, remainder: UInt)] = []
+        remainders.reserveCapacity(weights.count)
+        for index in weights.indices {
+            let weight = UInt(max(weights[index], 0))
+            let product = UInt(units).multipliedFullWidth(by: weight)
+            // 몫은 `units` 를 넘지 않으므로 넘치지 않는다.
+            let (quotient, remainder) = sum.dividingFullWidth(product)
+            shares[index] = Int(quotient)
+            remainders.append((index: index, remainder: remainder))
+        }
+        var left = units - shares.reduce(0, +)
+        remainders.sort { first, second in
+            if first.remainder == second.remainder { return first.index < second.index }
+            return first.remainder > second.remainder
+        }
+        for entry in remainders {
+            guard left > 0 else { break }
+            shares[entry.index] += 1
+            left -= 1
+        }
+        var result = shares.map { $0 * unit }
+        if tail > 0 {
+            var top = 0
+            for index in result.indices where result[index] > result[top] { top = index }
+            result[top] += tail
+        }
+        return result
+    }
+
     /// `value × factor` — **넘치면 한도에서 멈춘다.** `만` · `억` 버튼이 쓴다.
     ///
     /// 한도를 넘겼는지도 함께 돌려준다. 눌러도 아무 일이 안 일어나는 것과

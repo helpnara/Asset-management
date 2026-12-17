@@ -557,9 +557,8 @@ struct YearEndView: View {
         let app = AppRoute.shared
         switch stop {
         case .plan:
-            // `만약에` 를 보던 채였어도 계획 쪽으로 연다 (281번).
-            app.planMode = .plan
-            app.selectedTab = RootView.Tab.plan
+            // `만약에` 를 보던 채였어도, 안쪽 화면을 열어 둔 채였어도 계획 맨 앞으로 (281 · 288번).
+            app.openPlan()
         case .drift:
             // 어긋난 종목이 있을 때만 좁혀 연다 — 없으면 좁힌 목록이 빈다.
             if driftCount > 0 { app.wantsDriftFilter = true }

@@ -87,6 +87,13 @@ struct PlanTabView: View {
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
                                                 to: nil, from: nil, for: nil)
             }
+            // 현황판의 `계획 다시 보기` · 시작하기의 `계획` · 결산의 계획 줄 (288번) — 올려 둔 화면을 내린다.
+            .onChange(of: route.wantsPlanRoot, initial: true) { _, wants in
+                guard wants else { return }
+                route.wantsPlanRoot = false
+                route.planMode = .plan
+                if !path.isEmpty { path.removeAll() }
+            }
             // 현황판의 `오늘의 운용 원칙` 카드 (148번).
             .onChange(of: route.wantsPrinciples, initial: true) { _, wants in
                 guard wants else { return }

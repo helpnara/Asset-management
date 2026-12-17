@@ -48,8 +48,7 @@ struct StartCard: View {
                 rule
                 row(.plan, number: 3, title: "계획",
                     todo: "계획 탭에서 매월 적립과 은퇴 후 월 생활비를 적으면 목표와 계획선이 그려집니다.", done: planText) {
-                    AppRoute.shared.planMode = .plan
-                    AppRoute.shared.selectedTab = RootView.Tab.plan
+                    AppRoute.shared.openPlan()
                 }
                 if state.isReady {
                     rule

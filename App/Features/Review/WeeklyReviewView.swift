@@ -1310,7 +1310,12 @@ struct WeeklyReviewView: View {
         // 적을 것이 없으므로 센다 — 그 사람 때문에 연속이 끊기면 안 된다.
         var enteredMembers: Set<UUID> = []
         for member in members {
-            let asked = queue(for: member)
+            // **내가 못 고치는 구성원은 그 사람의 종목으로 본다** (288번). 이번 점검이 물은 목록(`queue`)에는 내가 고칠 수
+            // 있는 구성원의 종목만 있어서, 제 몫만 고치는 참가자가 끝내면 다른 구성원은 물은 것이 빈 목록이라
+            // 아무것도 안 적었는데도 `이번 주 적음` 이 됐다. 그 사람의 매주 묻는 종목이 실제로 적혔을 때만 센다.
+            let asked = environment.mayEdit(member)
+                ? queue(for: member)
+                : member.sortedAccounts.flatMap(\.sortedHoldings).filter { !$0.isGone && $0.isDue() }
             if asked.allSatisfy({ ($0.lastEnteredAt ?? .distantPast) >= anchor }) {
                 enteredMembers.insert(member.id)
             }

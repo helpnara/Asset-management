@@ -149,6 +149,56 @@ struct ProjectionTests {
         #expect(rising.last!.nominal > flat.last!.nominal)
     }
 
+    // MARK: - 적립 금액을 고친 날 (288번)
+    //
+    // 수익률 0% · 출발 0원으로 둔다 — 끝 잔고가 넣은 돈의 합이라 정수로 딱 떨어진다.
+    // 기댓값은 손으로 세고 파이썬(같은 규칙을 따로 짠 것)으로 대조했다. 출발 2026-01-01 · 월 100만 · 증가율 3%.
+
+    private func stepped(years: Int = 3, growthBP: Int = 300, _ steps: [(String, Int)]) -> Money? {
+        var plan = input(years: years, start: 0, monthly: 1_000_000, returnBP: 0, growthBP: growthBP)
+        plan.contributionSteps = steps.map {
+            ContributionStep(date: date($0.0), monthly: Money($0.1, currency: .krw))
+        }
+        return Projection.run(plan, calendar: calendar).last?.nominal
+    }
+
+    @Test("고친 날이 없으면 예전과 같다 — 열두 달마다 증가율만큼")
+    func contributionStepsEmptyKeepsTheOldLine() {
+        // 12 × 100만 + 12 × 103만 + 12 × 106.09만
+        #expect(stepped([]) == Money(37_090_800, currency: .krw))
+    }
+
+    @Test("고친 날부터 새 금액을 넣고, 그때부터 열두 달 뒤에 오른다")
+    func contributionStepAppliesFromItsDate() {
+        // 7월 1일(딱 걸음 날짜): 6 × 100만 + 12 × 120만 + 12 × 123.6만 + 6 × 127.308만
+        #expect(stepped([("2026-07-01", 1_200_000)]) == Money(42_870_480, currency: .krw))
+        // 7월 15일(달 중간): 이미 넣은 7월분은 옛 금액 — 7 × 100만 + 12 × 120만 + 12 × 123.6만 + 5 × 127.308만
+        #expect(stepped([("2026-07-15", 1_200_000)]) == Money(42_597_400, currency: .krw))
+        // 증가율이 0 이면 6 × 100만 + 30 × 120만
+        #expect(stepped(growthBP: 0, [("2026-07-01", 1_200_000)]) == Money(42_000_000, currency: .krw))
+    }
+
+    @Test("증가율만큼 제때 올린 것을 적어도 선은 그대로다 — 결산의 `…으로 올리기`")
+    func contributionStepsOnScheduleChangeNothing() {
+        #expect(stepped([("2027-01-01", 1_030_000), ("2028-01-01", 1_060_900)])
+            == Money(37_090_800, currency: .krw))
+        // 예전 방식(지금 금액으로 처음부터 다시 그리기)은 같은 일에 선을 올렸다 — 12 × (103 + 106.09 + 109.2727)만.
+        let redrawn = Projection.run(input(years: 3, start: 0, monthly: 1_030_000, returnBP: 0, growthBP: 300),
+                                     calendar: calendar).last?.nominal
+        #expect(redrawn == Money(38_203_524, currency: .krw))
+    }
+
+    @Test("같은 걸음에 둘이면 뒤의 것, 출발일까지의 것은 출발 금액, 끝을 넘은 것은 없는 것")
+    func contributionStepEdges() {
+        // 7월 5일 · 10일 모두 8번째 걸음부터 — 7 × 100만 + 29 × 150만
+        #expect(stepped(growthBP: 0, [("2026-07-05", 1_200_000), ("2026-07-10", 1_500_000)])
+            == Money(50_500_000, currency: .krw))
+        // 출발 전 날짜는 출발 금액을 갈아 끼운다 — 12 × 80만
+        #expect(stepped(years: 1, growthBP: 0, [("2025-06-01", 800_000)]) == Money(9_600_000, currency: .krw))
+        // 끝난 뒤의 날짜는 닿지 않는다 — 12 × 100만
+        #expect(stepped(years: 1, growthBP: 0, [("2030-01-01", 800_000)]) == Money(12_000_000, currency: .krw))
+    }
+
     @Test("실질가치는 명목보다 작다 — 30년 뒤 59억이 지금 얼마인가")
     func realValue() {
         let result = Projection.run(input(years: 10, start: 100_000_000, monthly: 1_000_000,

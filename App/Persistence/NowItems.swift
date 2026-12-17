@@ -79,6 +79,8 @@ enum NowItems {
         let days: Int
         /// `26일 남음` · `오늘까지` · `3일 지남`.
         let text: String
+        /// 계좌 만기인가 — 만기 줄은 자산 탭으로 간다(챙길 것은 챙길 것 목록).
+        var isMaturity = false
         var isLate: Bool { days < 0 }
     }
 
@@ -103,7 +105,7 @@ enum NowItems {
                   let days = account.daysUntilMaturity, days >= -window, days <= window else { return nil }
             return Due(id: "maturity-\(account.id.uuidString)", icon: "calendar.badge.exclamationmark",
                        title: "\(account.ownedTitle) 만기",
-                       days: days, text: daysText(days))
+                       days: days, text: daysText(days), isMaturity: true)
         }
         return (fromTodos + fromAccounts).sorted {
             $0.days != $1.days ? $0.days < $1.days : $0.title < $1.title

@@ -380,6 +380,17 @@ extension Plan {
         let positiveTotal = family.map { $0.reduce(0) { $0 + max($1.netTotalMinor, 0) } }
             ?? familyTotal.minorUnits
         guard positiveTotal > 0, mine > 0 else { return 0 }
+        // **몫의 합이 계획의 `매월 적립` 과 같아야 한다** (288번). 몫마다 만분율로 내림하면 합이 모자라
+        // `이번 달 적립` 이 계획 100만원에 `99만원` 이라고 적혔다. 가구를 알면 최대잔여법으로 한꺼번에 나눈다 —
+        // 만원 단위로 적은 금액은 몫도 만원 단위다. 순서는 id 로 정한다(어느 기기에서나 같은 답).
+        if let family, !family.isEmpty {
+            let ordered = family.sorted { $0.id.uuidString < $1.id.uuidString }
+            if let index = ordered.firstIndex(where: { $0.id == member.id }) {
+                let unit = monthlyContributionMinor % 10_000 == 0 ? 10_000 : 1
+                return SafeMath.apportion(monthlyContributionMinor,
+                                          weights: ordered.map { max($0.netTotalMinor, 0) }, unit: unit)[index]
+            }
+        }
         // 정수로만 센다 (ADR-0003 — 금액에 Double 을 쓰지 않는다).
         // **비중을 먼저** 내도 `mine × 10,000` 이 먼저 넘칠 수 있다 (159번).
         // `SafeMath.share` 가 넘칠 때만 `Decimal` 로 돌아간다.

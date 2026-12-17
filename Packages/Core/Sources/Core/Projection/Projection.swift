@@ -111,6 +111,11 @@ public struct ProjectionInput: Sendable, Hashable {
     public var monthlyRetirementSpending: Money
     /// 은퇴 후 소득. 생활비에서 이만큼을 뺀 나머지를 자산에서 꺼낸다.
     public var incomes: [IncomeStreamInput]
+    /// **출발 뒤에 적립 금액을 고친 날들** (288번). 계획선만 넘긴다 — 지금에서 출발하는 궤적은 비워 둔다.
+    ///
+    /// 그날 이후 첫 적립부터 새 금액을 넣고, **그때부터 열두 달 뒤에** 증가율만큼 올린다(증가율 시계가 다시 돈다).
+    /// 그래서 증가율만큼 제때 올린 것을 적어도 선은 그대로다. 출발일까지의 날짜는 출발 금액을 갈아 끼운다.
+    public var contributionSteps: [ContributionStep] = []
 
     /// **이 입력을 굴려도 되나** (159번). 금액 한 칸이라도 한계를 넘으면
     /// 굴리지 않는다 — `Money` 는 넘치면 즉시 실패하고, 그 실패는 화면이
@@ -123,6 +128,7 @@ public struct ProjectionInput: Sendable, Hashable {
         if let targetAmount { amounts.append(targetAmount.minorUnits) }
         amounts.append(contentsOf: cashEvents.map(\.amount.minorUnits))
         amounts.append(contentsOf: incomes.map(\.monthlyAmount.minorUnits))
+        amounts.append(contentsOf: contributionSteps.map(\.monthly.minorUnits))
         return amounts.allSatisfy(MoneyLimits.isWithinRange)
     }
 
@@ -433,6 +439,16 @@ public enum Projection {
         var balances = input.buckets.map(\.amount)
         var balance = input.startingBalance
         var contribution = input.monthlyContribution
+        // 적립 금액을 고친 날 (288번). 같은 걸음에 둘이면 뒤의 것이 남는다.
+        var stepsByMonth: [Int: Money] = [:]
+        for step in input.contributionSteps.sorted(by: { $0.date < $1.date }) {
+            switch Self.contributionStepMonth(step.date, from: input.startDate, calendar: calendar) {
+            case .some(let month): stepsByMonth[month] = step.monthly
+            case .none: contribution = step.monthly
+            }
+        }
+        // 지금 금액으로 넣은 달 수 — 열둘이 되면 증가율만큼 올린다. 고친 날이 없으면 `month % 12 == 0` 과 같다.
+        var monthsAtLevel = 0
         var deflator = Decimal(1)
         var contributedByYear: [Int: Money] = [:]
         var eventsByYear: [Int: Money] = [:]
@@ -461,6 +477,10 @@ public enum Projection {
             let date = calendar.date(byAdding: .month, value: month, to: input.startDate) ?? input.startDate
             let year = calendar.component(.year, from: date)
             let event = eventsByMonth[month] ?? .zero(base)
+            if let stepped = stepsByMonth[month] {
+                contribution = stepped
+                monthsAtLevel = 0
+            }
 
             if !event.isZero { eventsByYear[year, default: .zero(base)] += event }
             deflator *= inflation
@@ -470,8 +490,10 @@ public enum Projection {
                 contributedByYear[year, default: .zero(base)] += contribution
                 balances[inflowIndex] += contribution + event
                 coverShortfall(&balances, at: inflowIndex, order: order, base: base)
-                if month % 12 == 0 {
+                monthsAtLevel += 1
+                if monthsAtLevel == 12 {
                     contribution = contribution.scaled(by: contributionStep)
+                    monthsAtLevel = 0
                 }
             } else {
                 // 인출 구간 — 생활비에서 연금 소득을 뺀 나머지를 자산에서 꺼낸다.
@@ -533,6 +555,19 @@ public enum Projection {
         )
         result.appliedEvents = applied
         return result
+    }
+
+    /// **고친 적립 금액을 처음 넣는 걸음** (288번). 출발일까지의 날짜면 nil — 출발 금액을 갈아 끼우라는 뜻이다.
+    ///
+    /// 걸음 `m` 은 `출발 + (m − 1)달` 에 넣는 적립이다(월초에 넣는다). 그래서 고친 날이 딱 그 날짜면 그 걸음부터,
+    /// 달 중간이면 다음 걸음부터 새 금액이다 — 고치기 전에 이미 넣은 달은 옛 금액 그대로다.
+    static func contributionStepMonth(_ date: Date, from start: Date, calendar: Calendar) -> Int? {
+        let day = calendar.startOfDay(for: date)
+        let origin = calendar.startOfDay(for: start)
+        guard day > origin else { return nil }
+        let whole = calendar.dateComponents([.month], from: origin, to: day).month ?? 0
+        let boundary = calendar.date(byAdding: .month, value: whole, to: origin) ?? origin
+        return calendar.startOfDay(for: boundary) == day ? whole + 1 : whole + 2
     }
 
     /// 목돈이 들어가는 걸음(몇 개월차). 궤적 밖이면 nil.

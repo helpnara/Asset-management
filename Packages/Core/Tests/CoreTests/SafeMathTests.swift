@@ -104,6 +104,46 @@ struct SafeMathTests {
 
     // MARK: - 한계
 
+    // MARK: - apportion (288번)
+
+    /// 기댓값은 손으로 셌다 — 100만 × 6.1 / 9 = 67.78만 → 67 + 나머지 0.78, 32.22만 → 32. 남은 1만은 나머지가 큰 쪽.
+    @Test("몫의 합은 나눈 금액과 같다 — 100만원이 99만원이 되지 않는다")
+    func apportionSumsToTheTotal() {
+        #expect(SafeMath.apportion(1_000_000, weights: [610_000_000, 290_000_000], unit: 10_000)
+            == [680_000, 320_000])
+        #expect(SafeMath.apportion(1_500_000, weights: [610_000_000, 290_000_000], unit: 10_000)
+            == [1_020_000, 480_000])
+        // 단위가 1원이면 원까지 맞춘다 (677,777.78 · 322,222.22).
+        #expect(SafeMath.apportion(1_000_000, weights: [610_000_000, 290_000_000]) == [677_778, 322_222])
+        // 넷: 206 · 123.6 · 61.8 · 20.6 → 내림 합 410, 남은 2만은 0.8 과 (0.6 둘 중) 앞선 것.
+        #expect(SafeMath.apportion(4_120_000, weights: [500_000_000, 300_000_000, 150_000_000, 50_000_000],
+                                   unit: 10_000) == [2_060_000, 1_240_000, 620_000, 200_000])
+    }
+
+    @Test("나머지가 같으면 앞선 것에, 단위에 못 미치는 끝돈은 가장 큰 몫에")
+    func apportionTiesAndTail() {
+        #expect(SafeMath.apportion(1_000_000, weights: [1, 1, 1], unit: 10_000) == [340_000, 330_000, 330_000])
+        // 100만 5천원 · 2:1 → 67만 · 33만에 끝돈 5천원은 큰 몫에.
+        #expect(SafeMath.apportion(1_005_000, weights: [2, 1], unit: 10_000) == [675_000, 330_000])
+    }
+
+    @Test("음수 · 0 가중치는 몫이 없고, 나눌 것이 없으면 모두 0 이다")
+    func apportionEdges() {
+        #expect(SafeMath.apportion(1_000_000, weights: [600_000_000, -100_000_000], unit: 10_000) == [1_000_000, 0])
+        #expect(SafeMath.apportion(1_000_000, weights: [700_000_000, 0, 300_000_000], unit: 10_000)
+            == [700_000, 0, 300_000])
+        #expect(SafeMath.apportion(1_000_000, weights: [0, 0], unit: 10_000) == [0, 0])
+        #expect(SafeMath.apportion(0, weights: [1, 2], unit: 10_000) == [0, 0])
+        #expect(SafeMath.apportion(1_000_000, weights: []) == [])
+    }
+
+    @Test("금액 × 금액이 Int 를 넘어도 정확하다")
+    func apportionWideProduct() {
+        // 9천억 × 3 · 10¹⁷ = 2.7 · 10²⁹ — Int(9.2 · 10¹⁸) 밖이다. 1 : 2 로 정확히 갈린다.
+        #expect(SafeMath.apportion(900_000_000_000, weights: [300_000_000_000_000_000, 600_000_000_000_000_000])
+            == [300_000_000_000, 600_000_000_000])
+    }
+
     @Test("한 칸의 한계는 1조 원 — 이 아래에서는 모든 셈이 Int 안에 있다")
     func limit() {
         #expect(MoneyLimits.maxMinorUnits == 999_999_999_999)

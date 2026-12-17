@@ -270,8 +270,15 @@ struct SimulationView: View {
             list.append(Preset(id: id, title: title, isOn: isOn, toggled: next))
         }
         add("monthly", "월 10만원 더", \.monthlyMinor, planned.monthlyMinor + 100_000)
-        add("retire", "은퇴 2년 늦게", \.retirementYear, min(planned.retirementYear + 2, currentYear + 50))
-        add("return", "수익률 1%p 낮게", \.returnBP, max(planned.returnBP - 100, 0))
+        // **이름대로 옮길 수 있을 때만 낸다** (288번). 예전에는 끝값에서 잘라 옮겨서, 은퇴 해가 손잡이 끝이면 1년만
+        // (끝을 넘어 있으면 거꾸로) 움직였고 수익률이 1% 아래면 1%p 를 못 내렸다 — 이름과 다른 일을 했다.
+        let later = planned.retirementYear + 2
+        if ((currentYear + 1)...(currentYear + 50)).contains(later) {
+            add("retire", "은퇴 2년 늦게", \.retirementYear, later)
+        }
+        if planned.returnBP >= 100 {
+            add("return", "수익률 1%p 낮게", \.returnBP, planned.returnBP - 100)
+        }
         add("drop", "시장이 30% 빠지면", \.marketDropBP, Knobs.marketDropPresetBP)
         return list
     }
