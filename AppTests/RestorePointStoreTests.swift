@@ -92,13 +92,18 @@ final class RestorePointStoreTests: XCTestCase {
         let expected = RestorePoints.fileName(kind: .weekly, stamp: DiaryExport.dayFormatter.string(from: latest))
 
         RestorePointStore.catchUp(from: source, in: folder)
+        // 쓰는 일은 낮은 우선순위로 뒤에서 한다 — 바쁜 CI 러너에서는 10초 안에 차례가 안 오기도 했다
+        // (12-17 CI 424: 다른 시험은 다 통과했는데 이 기다림만 넘겼다). 넉넉히 기다리고, 그래도 없으면
+        // 폴더에 든 것과 마지막 실패 까닭을 함께 적어 "늦은 것" 과 "못 쓴 것" 을 가린다.
         var names: [String] = []
-        for _ in 0..<100 {
+        for _ in 0..<600 {
             names = RestorePointStore.list(in: folder).map(\.entry.name)
             if !names.isEmpty { break }
             try await Task.sleep(for: .milliseconds(100))
         }
-        XCTAssertEqual(names, [expected])
+        let found = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        XCTAssertEqual(names, [expected],
+                       "폴더: \(found) · 마지막 실패: \(RestorePointStore.lastFailure ?? "없음")")
 
         // 한 번 더 불러도 같은 한 벌이다.
         RestorePointStore.catchUp(from: source, in: folder)
