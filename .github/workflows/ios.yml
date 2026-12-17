@@ -486,6 +486,12 @@ jobs:
           shoot 23-retrospective.png -skipOnboarding -seedSampleData -startTab lookback -startRetrospective
           # 도움말 · 용어집 (G1). 글이 전부라 잘리는 줄이 없는지 본다.
           shoot 24-help.png -skipOnboarding -seedSampleData -startTab settings -startHelp
+          # 도움말의 아래 구역 (287번) — `매주 · 매달 · 해마다` 와 용어 끝. 맨 위만 찍으면 새로 더한 글을 못 본다.
+          shoot 74-help-rhythm.png -skipOnboarding -seedSampleData -startTab settings -startHelp -helpScrollTo rhythm
+          shoot 75-help-rhythm-end.png -skipOnboarding -seedSampleData -startTab settings -startHelp -helpScrollTo rhythmEnd
+          shoot 76-help-glossary-new.png -skipOnboarding -seedSampleData -startTab settings -startHelp -helpScrollTo glossaryNew
+          shoot 77-help-glossary-new-end.png -skipOnboarding -seedSampleData -startTab settings -startHelp -helpScrollTo glossaryNewEnd
+          shoot 78-help-glossary-end.png -skipOnboarding -seedSampleData -startTab settings -startHelp -helpScrollTo glossaryEnd
           # **알림 한 화면** (152번 2-2). 주간 점검 · 목 · 실 · 감 · 월간 회고가
           # 한 화면에 구역으로 섰는지 본다 — 셋이 두 화면에 흩어져 있던 것을 모았다.
           shoot 27-notifications.png -skipOnboarding -seedSampleData -startTab settings -startNotifications
