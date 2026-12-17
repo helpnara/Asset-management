@@ -303,7 +303,10 @@ jobs:
             # 와 `.xccurrentversion` 만 꺼냈는데, 1.0.6 부터 현재 판이 `SlowRich 2` 라 없는 판을 가리켜
             # 모델을 못 열었다 — docs/18 R1 과 같은 꼴(판 경로를 박아 둠)이 이 단계에만 남아 있었다.
             mkdir -p "$WORK/$rev"
-            git archive "$rev" App/SlowRich.xcdatamodeld | tar -x -C "$WORK/$rev"
+            # 파이프로 잇지 않는다 (12-17 CI 425): tar 가 끝 표시를 읽고 먼저 닫으면 git archive 가
+            # 남은 채움 바이트를 쓰다 SIGPIPE(141)로 죽고, pipefail 이 그것을 실패로 센다 — 어쩌다 한 번 난다.
+            git archive -o "$WORK/$rev.tar" "$rev" App/SlowRich.xcdatamodeld
+            tar -x -C "$WORK/$rev" -f "$WORK/$rev.tar"
             mv "$WORK/$rev/App/SlowRich.xcdatamodeld" "$WORK/$rev/SlowRich.xcdatamodeld"
             xcrun momc "$WORK/$rev/SlowRich.xcdatamodeld" "$WORK/$rev/"
             OLD+=("$WORK/$rev/SlowRich.momd")
