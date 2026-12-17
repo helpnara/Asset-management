@@ -218,12 +218,19 @@ jobs:
           fi
           [ -s "$RAW" ] || { echo "::error::녹화 파일이 비었습니다"; exit 1; }
 
-          # **올리기 전에 줄인다.** 아이패드 13" 녹화가 154MB 로 GitHub 한 파일 한도(100MB)에 막혔다.
+          # **올리기 전에 줄인다 — 클 때만.** 아이패드 13" 녹화가 154MB 로 GitHub 한 파일 한도(100MB)에 막혔다.
           # 편집에 필요한 것은 높이 1920 이하라(아이폰 886×1920 · 아이패드 1200×1600) 그만큼으로.
-          command -v ffmpeg >/dev/null || brew install ffmpeg >/dev/null
-          ffmpeg -y -loglevel error -i "$RAW" -vf "scale=-2:'min(1920,ih)'" \
-            -c:v libx264 -preset veryfast -crf 22 -pix_fmt yuv420p "$RAW.small.mp4"
-          mv "$RAW.small.mp4" "$RAW"
+          # **프레임은 그대로 둔다(`-fps_mode vfr`).** 녹화는 화면이 멈춘 동안 프레임을 건너뛰는 가변 프레임이라,
+          # 그냥 다시 짜면 평균 속도(초당 5장쯤)의 고정 프레임이 돼 끌고 내리는 장면이 뚝뚝 끊긴다 (12-17 아이폰 녹화).
+          HEIGHT=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$RAW" 2>/dev/null || echo 0)
+          BYTES=$(stat -f%z "$RAW")
+          echo "녹화 원본: 높이 $HEIGHT · $BYTES 바이트"
+          if [ "${HEIGHT:-0}" -gt 1920 ] || [ "$BYTES" -gt 90000000 ]; then
+            command -v ffmpeg >/dev/null || brew install ffmpeg >/dev/null
+            ffmpeg -y -loglevel error -i "$RAW" -vf "scale=-2:'min(1920,ih)'" -fps_mode vfr \
+              -c:v libx264 -preset veryfast -crf 22 -pix_fmt yuv420p "$RAW.small.mp4"
+            mv "$RAW.small.mp4" "$RAW"
+          fi
           ls -la "$RAW"
 
       - name: 녹화를 브랜치에 커밋

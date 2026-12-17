@@ -63,12 +63,12 @@ final class PreviewRecording: XCTestCase {
             pause(4.0)
         } else {
             type(app, "48650000")
-            pause(1.0)
+            pause(1.2)
+            // 둘째 칸은 치지 않는다 — CI 에서는 치는 데 몇 초가 걸려, 장면 끝에 반쪽 숫자와
+            // "30% 넘게" 표시가 남았다 (12-17 녹화). 다음 칸으로 넘어가는 것까지만 보여 준다.
             let next = app.buttons["다음"]
             if next.waitForExistence(timeout: 2) { next.tap() }
-            pause(0.8)
-            type(app, "26510000")
-            pause(1.5)
+            pause(1.6)
         }
         mark("review", "end")
         app.terminate()
@@ -93,29 +93,19 @@ final class PreviewRecording: XCTestCase {
         mark("dashboard", "end")
         app.terminate()
 
-        // 4. 만약에(계획 탭 · 예전의 시뮬레이션) — 손잡이를 돌리면 그래프가 따라온다
+        // 4. 만약에(계획 탭 · 예전의 시뮬레이션) — `한 번 눌러 보기` 를 누르면 맨 위 숫자와 그래프가 따라온다.
+        // 예전에는 월 적립 손잡이를 끌었다. 2.0 에서 `한 번 눌러 보기` 카드가 손잡이 위에 들어와 손잡이가
+        // 화면 아래로 내려갔고, 손잡이까지 내리면 맨 위의 은퇴 때 금액이 화면 밖으로 나갔다 (12-17 녹화).
         app = launch(["-startTab", "whatif"])
         pause(2.5)
         mark("simulation", "start")
-        pause(1.0)
-        let slider = app.sliders.firstMatch
-        if slider.waitForExistence(timeout: 3) {
-            if !slider.isHittable {
-                drag(app, from: CGVector(dx: 0.5, dy: 0.75), to: CGVector(dx: 0.5, dy: 0.45))
-                pause(0.6)
-            }
-            let position = slider.normalizedSliderPosition
-            let thumb = slider.coordinate(withNormalizedOffset: CGVector(dx: position, dy: 0.5))
-            let right = slider.coordinate(withNormalizedOffset: CGVector(dx: min(position + 0.35, 0.95), dy: 0.5))
-            thumb.press(forDuration: 0.1, thenDragTo: right,
-                        withVelocity: XCUIGestureVelocity(rawValue: 120), thenHoldForDuration: 0.8)
-            pause(0.8)
-            let back = slider.coordinate(withNormalizedOffset: CGVector(dx: min(position + 0.35, 0.95), dy: 0.5))
-            let left = slider.coordinate(withNormalizedOffset: CGVector(dx: max(position - 0.1, 0.05), dy: 0.5))
-            back.press(forDuration: 0.1, thenDragTo: left,
-                       withVelocity: XCUIGestureVelocity(rawValue: 120), thenHoldForDuration: 0.8)
-        }
         pause(1.2)
+        for title in ["월 10만원 더", "은퇴 2년 늦게", "시장이 30% 빠지면"] {
+            let chip = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+            if chip.waitForExistence(timeout: 3) { chip.tap() }
+            pause(1.9)
+        }
+        pause(0.8)
         mark("simulation", "end")
         app.terminate()
 
