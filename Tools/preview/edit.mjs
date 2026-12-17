@@ -26,7 +26,8 @@ const FADE = 0.35;
 // 장면마다 같은 자막 — 기기마다 고른 구간만 다르다
 const CAPTIONS = {
   review: { title: "매주 토요일, 직접 적기", sub: "적으면 지난주 대비 증감이 바로" },
-  complete: { title: "점검 완료, 연속 기록", sub: "3분이면 이번 주가 끝납니다" },
+  // 2.0 의 점검 완료 첫 화면에는 연속 기록 줄이 없고 `다음에 볼 것` 이 있다 — 화면에 있는 것을 적는다.
+  complete: { title: "점검 완료, 다음에 볼 것", sub: "3분이면 이번 주가 끝납니다" },
   dashboard: { title: "계획선 위인가, 아래인가", sub: "은퇴까지 하나의 궤적으로" },
   // 2.0 (12-17): 손잡이를 끄는 대신 `한 번 눌러 보기` 를 누른다 — 손잡이가 화면 아래로 내려가 숫자와 함께 안 보인다.
   simulation: { title: "‘만약에’를 눌러 보기", sub: "한 번 누르면 예상 금액이 따라옵니다" },
@@ -45,14 +46,16 @@ const PROFILES = {
   iphone: {
     W: 886, H: 1920, TOP: 300, titleTop: 96, titleSize: 62, subTop: 186, subSize: 34,
     file: "app-preview-886x1920.mp4",
-    //   raw.mp4      = 세 번째 녹화 — 점검 입력 · 점검 완료가 제대로 찍혔다
-    //   raw-run2.mp4 = 두 번째 녹화 — 현황판 스크롤 · 시뮬레이션 손잡이 · 진단이 제대로 찍혔다
+    //   raw.mp4 = 2.0 녹화 (2026-12-17 녹화 11번, 1206×2622 원본 크기 그대로). 구간은 1초 · 0.25초 간격 장면표를 보고 골랐다.
+    //   점검은 **치기 전** 과 **다 친 뒤** 두 토막 — 한 글자씩 치는 18초 동안은 반쪽 숫자에 "30%↑" 가 번쩍인다.
+    //   만약에는 단추 셋을 누르는 19초를 2.3배로 줄였다 (CI 에서는 누를 때마다 5초쯤 걸린다).
     scenes: [
-      { key: "review", src: "raw.mp4", from: 166.8, to: 175.5, speed: 1.4 },
-      { key: "complete", src: "raw.mp4", from: 181.9, to: 185.9, speed: 1 },
-      { key: "dashboard", src: "raw-run2.mp4", from: 268.5, to: 275.5, speed: 1 },
-      { key: "simulation", src: "raw-run2.mp4", from: 291.0, to: 299.0, speed: 1 },
-      { key: "diagnostics", src: "raw-run2.mp4", from: 319.5, to: 324.3, speed: 1 },
+      { key: "review", src: "raw.mp4", from: 203.4, to: 205.8, speed: 1 },
+      { key: "review", src: "raw.mp4", from: 223.55, to: 230.2, speed: 1.5 },
+      { key: "complete", src: "raw.mp4", from: 243.3, to: 246.8, speed: 1 },
+      { key: "dashboard", src: "raw.mp4", from: 266.9, to: 275.6, speed: 1.3 },
+      { key: "simulation", src: "raw.mp4", from: 295.6, to: 314.8, speed: 2.3 },
+      { key: "diagnostics", src: "raw.mp4", from: 333.6, to: 338.8, speed: 1 },
     ],
   },
   ipad: {
