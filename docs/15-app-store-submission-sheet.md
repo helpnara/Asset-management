@@ -3,7 +3,7 @@
 > **2026-10-03 제출 완료** (사용자) — 빌드 119, 수동 출시. 이 시트대로 채웠다. 다음 버전을 낼 때도 이 순서를 쓴다
 > (그때는 4-3 설명 · 4-5 빌드 · "이 버전의 새로운 기능" 만 바뀐다).
 > **2026-10-09 업데이트 `1.0.4` 제출 완료** (사용자) — 빌드 125, 수동 출시. 아래 ★ 칸대로. **10-10 심사 통과 → 같은 날 `이 버전 출시` — 공개.**
-> **2.0 제출 준비 (12-17, 286번)** — 스크린샷 아홉 장 · 설명 2.0 판 · 새로운 기능 · 심사 메모 · 공개하는 날 할 일은 아래 **`★ 2.0 제출 준비`** 절에 있다(1.0.39 절 바로 아래). 2.0 은 1.0.39 가 공개된 뒤 2027-01 에 낸다.
+> **2.0 제출 준비 (12-17, 286번)** — 스크린샷 아홉 장 · 설명 2.0 판 · 새로운 기능 · 심사 메모 · 공개하는 날 할 일은 아래 **`★ 2.0 제출 준비`** 절에 있다(1.0.39 절 바로 아래). ~~2.0 은 1.0.39 가 공개된 뒤 2027-01 에 낸다.~~ **12-18 사용자: 크리스마스 전에 낸다 — 12-19(토) 가족 주간 점검을 빌드 209 로 한 뒤 12-20(일) 심사 제출 · 수동 출시(289번).**
 >
 > **지금 (12-17)** — **1.0.39 = 빌드 202 (278 · 279 이번 달 적립 + 280 알림 도착 화면) 12-17 공개**(같은 날 심사 제출 · 자동 출시 — 사용자: *"1.0.39 배포 완료"*). **아이 폰 확인 끝 12-17**(`더보기` 맨 아래 `버전` `1.0.39 (202)`). **2.0 은 빌드 209 까지 만들었다(12-17 14:08 · 288번 · 확인 끝 · 모델 7판 · CloudKit Deploy ✅). 곁가지 `claude/contribution-steps` 는 12-17 본 브랜치에 합쳤고 코드는 209 와 같다 — 209 를 그대로 낼 수 있다(고칠 것이 나오면 210).** 공개되면 아이 폰에서 `더보기` 맨 아래 `버전` `1.0.39 (202)` 를 본다. 그 뒤가 2.0(아래 `★ 2.0 제출 준비`). 아래는 12-16 의 기록: **1.0.38 = 빌드 199 (276 · 277 회고 그림) 공개.** 다음은 1.0.39 = **빌드 202** (278 · 279 이번 달 적립 + 280 알림 도착 화면 · 12-16 12:17) — **제출 시트는 바로 아래 ★ 절(준비됨), 280 알림 확인 뒤 제출.** 본 브랜치는 12-16 부터 2.0 ① (281번) — **빌드 203 ~ 207 = 2.0 은 TestFlight 에만 있다(203 = ① 12-16 15:14 · 확인 끝 / 204 = ② 12-16 17:45 · 확인 끝 12-16 — 282번 / 205 = ③ 12-16 22:32 · 지금 볼 것 확인 끝 12-16 — 283번 / 206 = ④ 12-17 01:03 · 확인 끝 12-17 — 284번 / 207 = ⑤ 12-17 08:03 · 확인 끝 12-17 — 285번). 1.0.39 로 고를 빌드는 202 다 — 203 ~ 207 을 고르지 않는다.** **(12-15)** — **App Store 1.0.37 = 빌드 195 공개(12-14 — 페이지 번호 1.0.37, 앱 안 판 번호 1.0.36).** **1.0.38 = 빌드 199 (276 · 277) 12-15 심사 제출 — 맨 위 ★ 절.** **(12-14)** — **1.0.36 = 빌드 195 (268 ~ 275, 모델 6판) 12-14 제출 → 공개 · 아이 폰 확인.** 1.0.34 (빌드 190 · 191) · 1.0.35 (빌드 192) 는 제출 → 취소. **(12-12)** — 1.0.31 = 빌드 184 공개(12-09) · 1.0.32 = 빌드 185 (263 · 264) 12-12 심사 제출 → 취소 · 1.0.33 = 빌드 188 (263 ~ 267) 12-12 제출 → 12-13 공개 · 1.0.34 = 빌드 190 (268 · 269 아이콘) 12-13 제출 → 취소 · 1.0.34 = 빌드 191 (268 ~ 270) 12-14 제출 → 취소 · 1.0.35 = 빌드 192 (268 ~ 271) 12-14 제출 → 취소 · **1.0.36 = 빌드 195 (268 ~ 275) 12-14 제출 → 공개 — 맨 위 ★ 절.** **(12-09)** — 1.0.30 = 빌드 182 공개(12-06) · 1.0.31 = 빌드 184 (262) 12-09 공개. **(12-02)** — **1.0.24 = 빌드 171 (234 은행 · 통장 캡처) 11-30 공개** · 그 앞 **1.0.23 = 빌드 170 (233 운용 원칙) 11-30 공개** · 1.0.22 = 빌드 168 (11-24). 다음은 1.0.25. **(11-19)** — **1.0.16 = 빌드 145 공개** · **1.0.17 = 빌드 147 (iOS 27 SDK) 11-20 공개**(맨 위 ★ 절 — 218 인생 이벤트 · 219 작은 편의 넷). 공개된 판은 1.0.15(빌드 141). **지금 (11-14)** — 1.0.15 = 빌드 141 (디자인 1 · 2차) 공개. **지금 (11-09)** — 공개된 판은 **1.0.14**(빌드 139, 11-08 제출 → 11-09 공개 — 맨 위 ★ 절). 그 앞은 1.0.13(빌드 138, 11-01) · 1.0.12(빌드 136, 10-25). 다음은 1.0.15. 1.0.4 뒤로 1.0.5 · 1.0.6 · 1.0.8 · 1.0.9 가 아래 ★ 절 순서로 나갔다(1.0.7 은 1.0.8 에 합침).
 
@@ -46,18 +46,19 @@
 
 **이 판을 급히 고쳐야 하면** — 본 브랜치는 12-16 부터 2.0 이다. 빌드 202 의 커밋 **`1e9c2c9`**(코드는 `ffb4bd7`)에서 `claude/…` 곁가지를 내어 고치고 그 브랜치로 TestFlight 를 돌린다(판 번호 1.0.39 그대로).
 
-## ★ **2.0** 제출 준비 (286번 · 2.0 ⑥ 마무리) — **준비 중** · 1.0.39 가 공개된 뒤, 2027-01 에 낸다
+## ★ **2.0** 제출 준비 (286번 · 2.0 ⑥ 마무리 · 289번 준비 점검) — **12-20(일) 제출 예정 · 빌드 209 · 수동 출시** (12-18 사용자 — 12-19 가족 점검 뒤)
 
 2.0 ① ~ ⑤ (281 ~ 285번)가 **빌드 207** 에 다 들어 있다. ~~모델 · 스키마 그대로(6판) — CloudKit 할 일 없다.~~ **288번(빌드 209)부터 모델 7판 — CloudKit Production Deploy ✅ 12-17.**
-**낼 빌드는 아직 정하지 않았다** — 283번의 `닫는 때의 화면`(8 ~ 12)을 12-26 주 점검 뒤에 보고, 고칠 것이 없으면 207, 있으면 그 뒤 빌드다.
+**낼 빌드는 209** — 12-19(토) 가족 주간 점검에서 고칠 것이 나오면 210. ~~283번의 `닫는 때의 화면`(8 ~ 12)을 12-26 주 점검 뒤에 보고 정한다~~ → 12-18 사용자가 크리스마스 전에 내기로 해, 8 ~ 12 는 **공개 뒤 12-26 에 공개 판에서** 본다(고칠 것이 나오면 2.0.1 · 결산은 1-31 까지 열려 있다).
 이 절의 글(설명 · 새로운 기능 · 심사 메모)은 **코드와 `새로워진 것`(앱 안, 판 5)에서 확인한 것만** 적었다. 빌드가 바뀌면 다시 대조한다.
 
 ### 순서
 
 | ☐ | 어디서 | 무엇 |
 |---|---|---|
-| ☐ | (먼저) 1.0.39 = 빌드 202 | 제출 → 공개 (맨 위 ★ 절) |
-| ☐ | (먼저) 빌드 205 체크리스트 8 ~ 12 — 283번 | 12-26(토) 주 점검을 끝낸 뒤 |
+| ✅ | (먼저) 1.0.39 = 빌드 202 | 12-17 공개 · 아이 폰 확인 끝 |
+| ☐ | (먼저) 12-19(토) 가족 주간 점검을 빌드 209 로 | 2.0 코드로 도는 첫 토요일 — 점검 입력 · 점검 완료의 `다음에 볼 것` · `설정` 탭 → `내보내기` 의 `저절로 남긴 되돌리기 지점` 에 그 주 지점 |
+| — | ~~(먼저) 빌드 205 체크리스트 8 ~ 12 — 283번~~ | 공개 뒤 12-26(토) 에 본다 (12-18 사용자 결정) |
 | ☐ | (먼저) 낼 빌드 정하기 | **209 부터**(12-17 14:08 · 288번 전부 — 자료 안전 둘 · 작은 것 여섯 · 계획선을 적립 금액 고친 날부터 · ✅ 체크리스트 확인 끝 12-17). 209 는 곁가지 `claude/contribution-steps` 에서 만들었다 — **모델 7판** · CloudKit Production Deploy ✅ 12-17. **곁가지는 12-17 본 브랜치에 합쳤고 앱 코드는 209(`734e9da`)와 같다 — 209 를 그대로 내도 된다.** 낸 빌드의 커밋(209 면 `734e9da`)을 `Tools/coredata/migration-baselines.txt` 맨 위에 적는다. 미리 보기 영상은 208 코드로 찍었다(209 는 화면 배치가 같다). ~~208(12-17 11:24 · 도움말 보완 · ✅ 확인 끝 12-17) — 288번(체험 중 진짜 되돌리기 지점)을 고치기 전이라 내지 않는다~~ |
 | ☐ | App Store 탭 → 왼쪽 `iOS 앱` 옆 **+** → `iOS` | 버전 **`2.0`** |
 | ☐ | **미리 보기 및 스크린샷** | 아래 `스크린샷` 절 — 세 칸 모두 아홉 장으로 **바꾼다**(옛 다섯 장 · 포스터 장면은 지운다) |
@@ -73,7 +74,7 @@
 
 > **12-17 사용자가 고른 것:** 스크린샷 아홉 장 **그대로** · 설명 · 새로운 기능 · 프로모션 텍스트 **지금대로** · 미리 보기 영상 **다시 찍기** · 도움말 보완 뒤 **빌드 208** · **수동 출시**.
 
-### 스크린샷 — 아홉 장 (12-17 워크플로 `App Store 스크린샷` 으로 찍음)
+### 스크린샷 — 아홉 장 (**12-18 다시 찍음** — 워크플로 `App Store 스크린샷` 10번 · 빌드 209 와 같은 코드. 12-17 것은 4번에 고치기 전 숫자 `이번 달 적립 409만원` 이 찍혀 있었다(288번 2 — 지금은 410만원))
 
 | 칸 | 폴더 | 파일 (순서대로) |
 |---|---|---|
@@ -118,7 +119,7 @@
 | 만약에 | 손잡이 대신 `한 번 눌러 보기` 셋 · 자막 `돌려 보기` → `눌러 보기` | 2.0 에서 손잡이가 화면 아래로 내려가 숫자와 함께 안 보인다 |
 | 자산 진단 | 자막 아랫줄 → `국가 배분 · 목표 비중 · 부동산 비중` | 화면에 지나가는 카드만 |
 
-**찍은 판:** 도움말 보완(`86a2d4c`)이 든 커밋에서 찍었다 — 빌드 208 과 앱 코드가 같다(`git diff 86a2d4c a81882e -- App` 빈 것 확인).
+**찍은 판:** 도움말 보완(`86a2d4c`)이 든 커밋에서 찍었다 — 빌드 208 과 앱 코드가 같다(`git diff 86a2d4c a81882e -- App` 빈 것 확인). **209 와 다른 곳은 하나** — 점검 완료 장면(8초 무렵)의 `다음에 볼 것` 에 `이번 달 적립 409만원` 이 작게 지나간다(209 는 410만원 · 체험 자료의 숫자). 다시 찍지 않고 둔다(12-18 — 사용자가 고를 것으로 물음).
 
 ### 프로모션 텍스트 (170자 — 133자)
 
@@ -245,7 +246,7 @@ Face ID 잠금과 금액 가리기, CSV 내보내기와 전체 백업을 지원�
 · 현황판 '시작하기' — 구성원 · 계좌와 종목 · 계획 세 걸음을 차례로 안내합니다
 ```
 
-### App 심사 정보 → 메모 (2.0 — 통째로 바꾼다)
+### App 심사 정보 → 메모 (2.0 — 통째로 바꾼다 · 3,618자 · 3,840바이트 — 12-18 줄임: 칸 한도 4,000 에 걸릴 수 있어 4,142바이트에서)
 
 ```
 HOW TO SEE THE APP FULLY POPULATED (30 seconds)
@@ -260,15 +261,14 @@ with my own data); it never touches the user's real storage.
 
 WHAT CHANGED IN 2.0
 
-The tab bar was reorganized. The five tabs across the bottom are now:
-현황판 (Dashboard) · 자산 (Assets) · 계획 (Plan) · 돌아보기 (Look back) ·
-설정 (Settings).
+The tab bar was reorganized. The five tabs are now 현황판 (Dashboard) ·
+자산 (Assets) · 계획 (Plan) · 돌아보기 (Look back) · 설정 (Settings).
 The former "시뮬레이션" (Simulation) tab is now the "만약에" (What-if) segment
-at the top of the 계획 (Plan) tab. The former "더보기" (More) tab was split
-into 돌아보기 (monthly/yearly review, diagnostics, history) and 설정
-(export, notifications, family sharing, sync, help). No feature was removed.
-After updating, a one-time sheet titled "새로워진 것" (What's new) explains
-the moves; it can be reopened from 설정 (Settings).
+at the top of 계획 (Plan). The former "더보기" (More) tab was split into
+돌아보기 (reviews, diagnostics, history) and 설정 (export, notifications,
+family sharing, sync, help). No feature was removed. After updating, a
+one-time sheet "새로워진 것" (What's new) explains the moves; it can be
+reopened from 설정 (Settings).
 
 NO ACCOUNT, NO NETWORK
 
@@ -281,35 +281,32 @@ locally. If the device happens to be signed in to iCloud, the app also syncs
 to the user's own CloudKit private database, and an optional family-sharing
 feature (설정 (Settings) tab → the "가족" (Family) section) lets a household
 share one record set via CKShare with people the owner invites. Nothing is
-ever public, and there is no messaging. Both are conveniences; with no iCloud
-account the app works fully.
+ever public, and there is no messaging.
 
 FILL FROM SCREENSHOTS ("캡처로 채우기")
 
 On the weekly check-in screen (현황판 (Dashboard) → the "지금 할 일" card →
 "지금 입력", or "다시 열기" once this week is done), the top-left button
-"캡처로 채우기" opens the system photo picker. The user picks screenshots they
-took of their own brokerage app's holdings screen. The app reads the text ON
-THE DEVICE with Apple's Vision framework (VNRecognizeTextRequest) — no
-network request, nothing uploaded — and pre-fills the amounts into the
-check-in list for the user to review before saving. The images are discarded
-right after reading and are never stored. The system photo picker
-(PhotosPicker) is used, so no Photos library permission is requested.
+"캡처로 채우기" opens the system photo picker (PhotosPicker, so no Photos
+library permission is requested). The user picks screenshots of their own
+brokerage app's holdings screen. The app reads the text ON THE DEVICE with
+Apple's Vision framework (VNRecognizeTextRequest) — no network request,
+nothing uploaded — and pre-fills the amounts into the check-in list for the
+user to review before saving. The images are discarded right after reading
+and are never stored.
 설정 (Settings) → "실험" → "캡처 읽기 시험" is a read-only test screen for the
-same feature that saves nothing; its "읽은 글자 복사" button copies the
-recognized text to the clipboard (optionally with digits masked as #) so the
-user can report a misread — nothing is sent anywhere by the app.
+same feature. It saves nothing; its copy button only puts the recognized
+text on the clipboard so the user can report a misread.
 
 NOT FINANCIAL ADVICE
 
 The app does not offer, recommend, rate, or broker any financial product, and
 it has no in-app purchases or ads. Every projection is arithmetic applied to
 assumptions the user entered. The projection screens (dashboard trajectory,
-what-if, one-page report) carry a Korean disclaimer meaning "this is a
-calculation based on the assumptions you entered and does not guarantee
-future returns." The diagnostics screen states in Korean that its rules are
-common rules of thumb, not investment advice, that the app does not track
-tax law, and that all amounts shown are pre-tax. The "이번 달 적립" (this
+what-if, one-page report) carry a Korean disclaimer meaning "a calculation
+based on the assumptions you entered; it does not guarantee future returns."
+The diagnostics screen states in Korean that its rules are common rules of
+thumb, not investment advice, and that all amounts are pre-tax. The "이번 달 적립" (this
 month's contribution) screen only splits the user's own monthly amount across
 the holdings the user already entered, by the target weights the user set; it
 recommends no product.
