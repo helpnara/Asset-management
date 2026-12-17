@@ -10,6 +10,7 @@ struct RootView: View {
     @State private var autosave = Autosave.shared
     /// 가져오기 뒤 이번 주 맞추기를 한 박자 미뤄 모은다 (193번).
     @State private var reconcileTask: Task<Void, Never>?
+    @State private var catchUpTask: Task<Void, Never>?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.managedObjectContext) private var context
     @Environment(\.openURL) private var openURL
@@ -149,6 +150,22 @@ struct RootView: View {
             // 둘이면 하나로 먼저 — 맞추기는 남은 하나만 본다.
             WeekDedup.run(in: context)
             ThisWeekReconcile.run(in: context)
+        }
+    }
+
+    /// **되돌리기 지점 따라잡기를 한참 뒤로 미룬다** (284번 · 288번). 연달아 부르면 마지막 것 하나만 돈다.
+    ///
+    /// - **체험 자료로는 남기지 않는다.** CI 의 인메모리뿐 아니라 사용자가 들어온 체험도다
+    ///   (`RestorePointStore.holdsSampleData`) — 예전에는 뒤쪽을 놓쳐 체험 가족이 진짜 지점 폴더에 적혔다.
+    /// - **iCloud 에서 받는 중에는 남기지 않는다.** 새로 깐 폰은 자료가 여러 번에 나뉘어 온다(160번).
+    ///   그 사이에 남기면 반쪽짜리가 그 주의 지점이 되고, 그 주 지점이 있으니 다시 남기지도 않는다.
+    ///   가져오기가 끝날 때마다 시계를 다시 걸어, 8초 동안 조용해진 뒤에 본다.
+    private func scheduleCatchUp() {
+        catchUpTask?.cancel()
+        catchUpTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(8))
+            guard !Task.isCancelled, !RestorePointStore.holdsSampleData, !isImporting else { return }
+            RestorePointStore.catchUp(from: context)
         }
     }
 
@@ -299,18 +316,17 @@ struct RootView: View {
             // 예전에는 앱을 켠 뒤 첫 가져오기에서 한 번만 정리했다 — 둘 다 앱을 켜 둔 채
             // 점검을 끝내면 그 자리에서는 안 돌았다.
             .onChange(of: monitor.lastImport?.endedAt) { _, _ in
+                // 받는 것이 잦아든 뒤에 되돌리기 지점을 다시 본다 (288번) — 성공이든 아니든 시계를 다시 건다.
+                scheduleCatchUp()
                 guard monitor.lastImport?.succeeded == true else { return }
                 scheduleReconcile()
             }
             // **되돌리기 지점 따라잡기** (284번 · K18). 가장 최근에 끝낸 점검의 지점이 이 기기에 없으면 한 벌 남긴다 —
             // 점검을 다른 가족 폰에서 끝낸 주, 그리고 이 판으로 올린 첫날이다. 앱이 앞에 온 뒤 한참 쉬었다가 본다
-            // (첫 화면과 동기화가 먼저다). 체험 자료(CI)로는 남기지 않는다.
+            // (첫 화면과 동기화가 먼저다). 체험 자료로는 남기지 않고, iCloud 에서 받는 중에도 남기지 않는다 (288번).
             .task(id: scenePhase == .active) {
                 guard scenePhase == .active else { return }
-                if case .inMemory = Persistence.mode { return }
-                try? await Task.sleep(for: .seconds(8))
-                guard !Task.isCancelled else { return }
-                RestorePointStore.catchUp(from: context)
+                scheduleCatchUp()
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {

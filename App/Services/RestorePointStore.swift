@@ -54,14 +54,22 @@ enum RestorePointStore {
     /// 마지막으로 지점을 남기다 막힌 까닭. 조용히 남기는 것이라 실패도 조용하다 — 목록 아래에 적는다.
     private(set) static var lastFailure: String?
 
-    /// 지점을 두는 폴더. 체험 자료(인메모리)일 때는 임시 폴더다 — 체험 자료가 진짜 지점 사이에 섞이지 않게.
-    static var folder: URL? {
-        let base: URL?
-        if case .inMemory = Persistence.mode {
-            base = FileManager.default.temporaryDirectory
-        } else {
-            base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-        }
+    /// **지금 보는 것이 체험 자료인가** (288번). 둘이다 — CI 의 인메모리 저장소, 그리고 사용자가
+    /// `체험 자료로 둘러보기` 로 들어온 때. 뒤쪽은 `Persistence.mode` 가 진짜 저장소의 값 그대로라
+    /// (체험 저장소는 `TrialMode` 가 따로 들고 화면에 갈아 끼운다) 그것만 보면 놓친다 — 빌드 206 ~ 208 이 그랬다.
+    static var holdsSampleData: Bool {
+        if case .inMemory = Persistence.mode { return true }
+        return TrialMode.shared.isActive
+    }
+
+    /// 지점을 두는 폴더. 체험 자료일 때는 임시 폴더다 — 체험 자료가 진짜 지점 사이에 섞이지 않게,
+    /// 체험 중의 `데이터 전부 지우기` · 되돌리기가 진짜 지점을 지우거나 밀어내지 않게.
+    static var folder: URL? { pointsFolder(sampleData: holdsSampleData) }
+
+    nonisolated static func pointsFolder(sampleData: Bool) -> URL? {
+        let base: URL? = sampleData
+            ? FileManager.default.temporaryDirectory
+            : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
         return base?.appendingPathComponent("RestorePoints", isDirectory: true)
     }
 

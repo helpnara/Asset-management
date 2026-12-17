@@ -111,6 +111,18 @@ final class RestorePointStoreTests: XCTestCase {
         XCTAssertEqual(RestorePointStore.list(in: folder).map(\.entry.name), [expected])
     }
 
+    /// **체험 자료의 지점은 진짜 지점 폴더에 닿지 않는다** (288번). 빌드 206 ~ 208 은 사용자가 들어온 체험을
+    /// 진짜로 보아, 체험 가족의 지점을 진짜 폴더에 쓰고 체험 중의 `데이터 전부 지우기` 가 진짜 지점을 지웠다.
+    func testSampleDataKeepsItsPointsApart() throws {
+        let sample = try XCTUnwrap(RestorePointStore.pointsFolder(sampleData: true))
+        let real = try XCTUnwrap(RestorePointStore.pointsFolder(sampleData: false))
+        XCTAssertNotEqual(sample.standardizedFileURL.path, real.standardizedFileURL.path)
+        XCTAssertTrue(sample.standardizedFileURL.path
+            .hasPrefix(FileManager.default.temporaryDirectory.standardizedFileURL.path))
+        XCTAssertFalse(real.standardizedFileURL.path
+            .hasPrefix(FileManager.default.temporaryDirectory.standardizedFileURL.path))
+    }
+
     /// 전부 지우기는 지점도 지운다.
     func testRemoveAll() {
         let folder = makeFolder()
