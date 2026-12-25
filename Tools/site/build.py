@@ -174,7 +174,7 @@ def main() -> None:
 <div class="card">
 <p><strong>문의 · 피드백</strong><br>
 <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a><br>
-<span class="muted">앱의 더보기 → 도움말 → "문의 · 피드백 메일" 을 누르면 버전이 함께 적힙니다.
+<span class="muted">앱의 설정 탭 → 도움말 → "문의 · 피드백 메일" 을 누르면 버전이 함께 적힙니다.
 "진단 정보 복사" 를 붙여 주시면 더 빨리 답할 수 있습니다 (금액은 들어가지 않습니다).</span></p>
 </div>
 <div class="card">
