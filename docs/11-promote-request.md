@@ -1,5 +1,15 @@
 # 11. 에디터 추천 신청서 초안 — App Store 프로모션 요청
 
+> **12-25 확인 — 신청하는 길이 바뀌었다.** 아래의 웹 양식 주소(`developer.apple.com/contact/app-store/promote/`)는 이제 양식이 아니라
+> 안내 페이지(`Getting featured on the App Store`)를 보여 준다. 신청은 **App Store Connect 의 `Featuring Nominations`** 에서 한다
+> (역할: Account Holder · Admin · App Manager · Marketing). 종류는 `App Launch` · `App Enhancements`(업데이트) · `New Content` 셋 —
+> 낸 뒤에는 못 바꾼다. 칸: 이름 · 설명 · 공개일 · 관련 앱 · 나라 · (선택) 앱 내 이벤트 · 참고 자료 URL 다섯까지 · 도움이 될 말.
+> **미리 내는 기간:** 안내 페이지는 "최소 2주 전, 넓게 실리려면 석 달 전까지", 도움말은 3주라고 적는다(둘이 다르다 — 넉넉히 3주로 본다).
+> 조건 목록은 없다("there's no checklist of requirements") — 편집자가 보는 것은 사용 경험 · UI 디자인 · 혁신 · 고유함 · 손쉬운 사용 ·
+> 현지화 · 제품 페이지(스크린샷 · 미리 보기 · 설명 · 평점). 답장 · 보장은 없다.
+> **그래서 2.0(12-25 공개)은 이미 나가 미리 내는 기간을 못 맞춘다** — 다음 큰 업데이트(2.1) 공개 3주 전에 `App Enhancements` 로 내는 것이 맞는 길이다.
+> 아래 영어 본문은 그때 설명 칸에 맞게 줄여 쓴다. (도움말 쪽 사실은 페이지가 길어 요약으로 읽었다 — 낼 때 화면에서 다시 본다.)
+
 ~~출시 2주 전에~~ **1.0 은 10-07 공개됐다 — 다음 큰 업데이트 · 연초 시즌 2주 전에** <https://developer.apple.com/contact/app-store/promote/> 에서 낸다
 (docs/10 §5). **12-21 에 상기한다** — 신년 프로모션 텍스트와 함께 연초 시즌 전에 낸다. 양식은 영어가 안전하다. 아래 영어를 붙여 넣고, 한국어는 뜻을
 맞추기 위한 것이다. 실제 금액 · 가족 이름은 어디에도 없다.
