@@ -1,0 +1,196 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>차 바꿀 3,000만원 — 느린 부자 (2027 틀)</title>
+<!-- 2027 틀 · 1-05 칸 (12-25 · 사용자가 1-26 후보를 당김). 말은 코드로 확인: 계획 탭 · 계획 | 만약에 · '이대로 가면' 칸의 'N년 예상' · '오늘 돈 기준' · '목표 달성률'(PlanView summary) ·
+     '목돈 이벤트' 칸 · '목돈 이벤트 추가' · 편집 창 이름 '목돈 이벤트' · 이름 · '시점' · 방향 '유입 | 유출' · '금액'(CashEventEditView) · 줄의 금액 '−30,000,000'(Won.grouped) · 날짜 2027.03.02(DateText.full).
+     셈: 3,000만원 × 1.05^25 = 1억 159만원(파이썬) · 앱 화면의 예상 · 오늘 돈 · 달성률(12억 3,400만 → 11억 3,241만 · 차이 1억 159만)은 자리 잡기용 예시. -->
+<style>
+@font-face{font-family:K;font-weight:500;src:url(fonts/NotoSansKR-500.ttf)}@font-face{font-family:K;font-weight:700;src:url(fonts/NotoSansKR-700.ttf)}@font-face{font-family:K;font-weight:900;src:url(fonts/NotoSansKR-900.ttf)}
+@font-face{font-family:S;font-weight:500;src:url(fonts/NotoSerifKR-500.ttf)}@font-face{font-family:S;font-weight:700;src:url(fonts/NotoSerifKR-700.ttf)}@font-face{font-family:S;font-weight:900;src:url(fonts/NotoSerifKR-900.ttf)}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--c:#B8862A;--s:#FBF3E2;--ink:#23201C;--paper:#F5F1E8;--mute:#6E675D;--faint:#8C8477;--line:#E4DCCD}
+body{width:1080px;height:1920px;overflow:hidden;font-family:K;color:var(--ink);background:var(--paper)}
+.sc{position:absolute;inset:0;opacity:0;overflow:hidden;background:var(--paper)}
+.bar{position:absolute;top:0;left:0;right:0;height:16px;background:var(--c);z-index:5}
+.kick{position:absolute;top:92px;left:84px;right:84px;display:flex;justify-content:space-between;align-items:center;font-size:36px;font-weight:700;color:var(--c)}
+.kick i{display:inline-block;width:22px;height:22px;border-radius:50%;background:var(--c);margin-right:16px;vertical-align:middle}
+.kick span:last-child{font-family:S;font-weight:700;color:var(--faint)}
+/* 첫 장면 */
+#s0{background:var(--s)}
+.big{position:absolute;left:84px;right:84px;top:300px;font-family:S;font-weight:900;font-size:260px;line-height:1;letter-spacing:-8px;color:var(--c);white-space:nowrap}
+.q{position:absolute;left:84px;right:84px;top:620px;font-weight:900;font-size:80px;line-height:1.3;letter-spacing:-1.5px;word-break:keep-all}
+.rule{position:absolute;left:84px;width:120px;top:1000px;height:8px;background:var(--ink)}
+.hint{position:absolute;left:84px;right:84px;top:1050px;font-size:42px;font-weight:500;color:var(--mute);line-height:1.5;word-break:keep-all}
+.card{position:absolute;left:84px;right:84px;bottom:170px;background:#fff;border-radius:40px;border:3px solid var(--line);padding:54px 60px}
+.card h4{font-family:S;font-weight:900;font-size:50px;margin-bottom:26px}
+.task{font-size:44px;line-height:1.9;color:#3A3631;display:flex;align-items:center;gap:22px}
+.box{width:46px;height:46px;border:4px solid var(--c);border-radius:10px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.box.on{background:var(--c)}.box.on::after{content:"";width:12px;height:22px;border:solid #fff;border-width:0 6px 6px 0;transform:rotate(45deg) translate(-2px,-3px)}
+.lk{color:var(--c);text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:8px}
+.more{font-size:36px;color:var(--faint);margin-top:12px}
+/* 셈 */
+.calc{position:absolute;left:84px;right:84px;top:330px}
+.calc .row{display:flex;align-items:baseline;gap:26px;font-size:60px;font-weight:700;margin-bottom:46px;opacity:0}
+.calc .row b{font-family:S;font-weight:900;font-size:130px;color:var(--c);letter-spacing:-3px}
+.calc .row small{font-size:44px;color:var(--mute);font-weight:500}
+.calc .res{margin-top:70px;padding-top:50px;border-top:8px solid var(--ink);font-weight:900;font-size:76px;line-height:1.35;opacity:0;word-break:keep-all}
+.calc .res em{font-style:normal;color:var(--c)}
+.calc .fine{font-size:34px;color:var(--faint);margin-top:30px;opacity:0}
+/* 앱 화면 장면 */
+.tcap{position:absolute;left:84px;right:84px;top:150px;font-family:S;font-weight:900;font-size:70px;line-height:1.3;word-break:keep-all}
+.tcap em{font-style:normal;color:var(--c)}
+.phone{position:absolute;left:150px;width:780px;top:430px;height:1240px;border-radius:72px;border:16px solid var(--ink);overflow:hidden;background:#FAF7F0}
+.st{height:92px;display:flex;justify-content:space-between;align-items:center;padding:0 48px;font-size:30px;font-weight:700}
+.nav{height:96px;display:flex;align-items:center;justify-content:space-between;padding:0 36px;border-bottom:2px solid #ECE6DB}
+.nav .seg{display:flex;background:#EFE9DE;border-radius:22px;padding:6px}
+.nav .seg span{font-size:30px;font-weight:700;padding:10px 30px;border-radius:18px;color:var(--mute)}
+.nav .seg span.on{background:#fff;color:var(--ink)}
+.nav .dots{font-size:44px;font-weight:900;color:var(--c);letter-spacing:2px}
+.doc{padding:40px 52px}
+.doc h3{font-family:S;font-weight:900;font-size:62px;margin-bottom:30px}
+.doc .task{font-size:40px;line-height:1.95}
+.doc p{font-size:40px;line-height:1.7;color:#3A3631;word-break:keep-all}
+.src{font-size:36px;line-height:1.95;color:#3A3631;font-family:K}
+.src .m{color:var(--ink)}
+.pop{position:absolute;left:90px;right:90px;top:520px;background:#fff;border-radius:26px;box-shadow:0 18px 50px rgba(0,0,0,.18);border:2px solid #E7E0D3;padding:18px 0;opacity:0}
+.pop div{font-size:36px;padding:16px 34px}.pop div.on{background:var(--s);color:var(--c);font-weight:700}
+.step{position:absolute;left:84px;bottom:110px;display:flex;align-items:center;gap:22px;font-size:42px;font-weight:700}
+.step b{width:74px;height:74px;border-radius:50%;background:var(--c);color:#fff;display:flex;align-items:center;justify-content:center;font-family:S;font-size:42px;flex:none}
+.tap{position:absolute;width:110px;height:110px;border-radius:50%;background:rgba(184,134,42,.28);border:5px solid var(--c);opacity:0}
+.quote{margin-top:30px;border-left:10px solid var(--c);padding:10px 0 10px 34px;font-family:S;font-weight:700;font-size:44px;line-height:1.6}
+/* 노트 정보 시트 */
+.sheet{position:absolute;left:0;right:0;bottom:0;height:900px;background:#F3EEE5;border-radius:44px 44px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.12);padding:34px 40px}
+.sheet .grab{width:110px;height:12px;border-radius:6px;background:#CFC6B6;margin:0 auto 26px}
+.sheet h5{text-align:center;font-size:38px;font-weight:700;margin-bottom:30px}
+.sheet .hd{font-size:28px;font-weight:700;color:var(--faint);margin:26px 20px 12px}
+.sheet .grp{background:#fff;border-radius:24px}
+.sheet .r{display:flex;justify-content:space-between;font-size:38px;padding:26px 30px;border-bottom:2px solid #F0EBE2}
+.sheet .r:last-child{border:none}.sheet .r b{font-weight:700}
+.hl{position:absolute;border:7px solid var(--c);border-radius:26px;opacity:0}
+/* 메시지 */
+#s4{background:var(--ink)}
+.msg{position:absolute;left:84px;right:84px;top:600px;text-align:left}
+.msg div{font-family:S;font-weight:900;font-size:84px;line-height:1.3;color:var(--paper);opacity:0;letter-spacing:-1.5px}
+.msg div em{font-style:normal;color:#F2C66B}
+.msg p{font-size:46px;color:#B9B1A4;margin-top:70px;opacity:0;line-height:1.5}
+/* 끝 장면 */
+#s5{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#s5 img{width:280px;height:280px;border-radius:64px;box-shadow:0 20px 50px rgba(0,0,0,.15)}
+#s5 .nm{font-family:S;font-weight:900;font-size:128px;margin-top:56px;letter-spacing:-2px}
+#s5 .ms{font-size:44px;color:var(--mute);margin-top:24px;line-height:1.5}
+#s5 .pill{margin-top:80px;background:var(--ink);color:#fff;font-size:46px;font-weight:700;border-radius:999px;padding:30px 64px}
+#s5 .pill i{font-style:normal;color:#F2C66B}
+#s5 .fine{font-size:32px;color:var(--faint);margin-top:28px}
+.series{position:absolute;bottom:120px;left:0;right:0;display:flex;justify-content:center;gap:44px;font-size:32px;font-weight:700;color:#A79F92}
+.series span::before{content:"";display:inline-block;width:18px;height:18px;border-radius:50%;background:currentColor;margin-right:12px;vertical-align:middle}
+.series .on{color:var(--ink)}
+.foot{position:absolute;bottom:56px;left:84px;right:84px;font-size:26px;color:var(--faint);text-align:center}
+
+.bars{position:absolute;left:84px;right:84px;bottom:170px;background:#fff;border-radius:40px;border:3px solid var(--line);padding:54px 60px}
+.bars span{display:block;font-size:34px;font-weight:700;color:var(--faint);margin-bottom:16px}
+.bars div{height:84px;border-radius:16px;margin-bottom:44px;display:flex;align-items:center;padding-left:30px;font-size:38px;font-weight:700;color:#fff}
+.app{background:#F2F1F6}
+.seg2{margin:24px 30px 0;display:flex;background:#E4E3E9;border-radius:26px;padding:6px}
+.seg2 span{flex:1;text-align:center;font-size:32px;font-weight:700;padding:14px 0;border-radius:22px;color:#3A3631}
+.seg2 span.on{background:#fff}
+.hc{margin:26px 30px 0;background:#fff;border-radius:30px;padding:34px 36px}
+.hc .y{font-size:28px;color:#7A766E}.hc .v{font-size:66px;font-weight:900;margin:8px 0 10px;letter-spacing:-1px}
+.hc .d{font-size:30px;font-weight:700}.hc .p{font-size:28px;color:#9A958C}.hc .r{font-size:28px;color:#7A766E;margin-top:8px}
+.pc{margin:26px 30px 0;background:#fff;border-radius:30px;padding:32px 30px}
+.pc h6{font-size:32px;font-weight:500;margin-bottom:22px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pb{background:#E4EFE8;color:#2E6B4F;border-radius:999px;text-align:center;font-size:31px;font-weight:700;padding:22px 0}
+.pb.on{background:#2E6B4F;color:#fff}
+.pc .n{font-size:24px;color:#9A958C;margin-top:20px;line-height:1.5}
+
+#s0{background:var(--s)}
+.form2{padding:10px 26px}
+.fh2{font-size:26px;color:#8C8477;margin:24px 14px 10px}
+.fg2{background:#fff;border-radius:26px;padding:6px 28px}
+.fr{display:flex;justify-content:space-between;align-items:center;font-size:34px;padding:22px 0;border-bottom:2px solid #F0EBE2}
+.fr:last-child{border:none}.fr .v{color:#3A3631}.fr .ph{color:#B7AE9F}
+.sg2{display:flex;background:#E4E3E9;border-radius:18px;padding:5px;margin:18px 0}
+.sg2 span{flex:1;text-align:center;font-size:30px;font-weight:700;padding:12px 0;border-radius:14px;color:#3A3631}
+.sg2 span.on{background:#fff}
+.navf{height:100px;display:flex;justify-content:space-between;align-items:center;padding:0 34px;font-size:32px}
+.navf b{font-size:34px}.navf .ok{color:#2E6B4F;font-weight:700}
+.pl .grp{background:#fff;border-radius:26px;margin:0 26px;padding:6px 28px}
+.pl .hd{font-size:26px;color:#8C8477;margin:26px 40px 10px}
+.pl .r{display:flex;justify-content:space-between;align-items:center;font-size:34px;padding:22px 0;border-bottom:2px solid #F0EBE2}
+.pl .r:last-child{border:none}.pl .r b{font-weight:700}
+.ev .t{font-size:34px}.ev .d{font-size:26px;color:#8C8477;margin-top:4px}.ev .a{font-size:34px;font-weight:700;color:#B4513C}
+</style></head><body>
+<section class="sc" id="s0"><div class="bar"></div>
+  <div class="kick"><span><i></i>느린 부자</span><span>2027</span></div>
+  <div class="big" style="font-size:200px">3,000만원</div>
+  <div class="q" style="font-size:72px">차 바꿀 3,000만원,<br>그대로 두면 은퇴 때 얼마?</div>
+  <div class="rule"></div>
+  <div class="hint">35세에 쓰는 돈, 60세에 다시 보면</div>
+  <div class="bars"><span>오늘</span><div style="width:30%;background:#C9BFAE">3,000만원</div><span>25년 뒤 (그대로 두면)</span><div style="width:92%;background:var(--c)">? </div></div>
+</section>
+<section class="sc" id="s1"><div class="bar"></div>
+  <div class="kick"><span><i></i>느린 부자</span><span>2027</span></div>
+  <div class="calc">
+    <div class="row" id="r1"><b>3,000만</b>원 <small>오늘 차 한 대 값</small></div>
+    <div class="row" id="r2"><b>× 3.39</b> <small>연 5% · 25년</small></div>
+    <div class="row" id="r3"><b>1억 159만</b>원 <small>60세에</small></div>
+    <div class="res" id="r4">오늘 차 한 대 값이<br>은퇴 때는 <em>약 1억</em></div>
+    <div class="fine" id="r5">35세 → 60세 · 연 5% 해마다 복리 · 세금 · 수수료 · 물가 전 가정 (예시)</div>
+  </div>
+</section>
+<section class="sc" id="s2"><div class="bar"></div>
+  <div class="tcap" id="c2">계획 탭 → <em>목돈 이벤트 추가</em><br>나가는 돈으로 적어 보기</div>
+  <div class="phone app"><div class="st"><span>9:41</span><span>●●●</span></div>
+    <div class="navf"><span style="color:#8C8477">취소</span><b>목돈 이벤트</b><span class="ok">완료</span></div>
+    <div class="form2">
+      <div class="fg2" style="margin-top:20px"><div class="fr"><span class="v" id="nm">차 바꾸기</span></div><div class="fr"><span>시점</span><span class="v">2027.03.02</span></div></div>
+      <div class="fg2" style="margin-top:26px;padding:14px 28px"><div class="sg2"><span id="in" class="on">유입</span><span id="ot">유출</span></div><div class="fr" style="border:none"><span>금액</span><span class="v" id="amt">30,000,000</span></div></div>
+    </div>
+    <div class="tap" id="tp2"></div>
+  </div>
+  <div class="step" id="st2"><b>1</b>방향은 유출 · 금액 3,000만원</div>
+</section>
+<section class="sc" id="s3"><div class="bar"></div>
+  <div class="tcap" id="c3">이대로 가면 —<br>예상에서 <em>그만큼 빠진 값</em></div>
+  <div class="phone app pl"><div class="st"><span>9:41</span><span>●●●</span></div>
+    <div class="seg2"><span class="on">계획</span><span>만약에</span></div>
+    <div class="hd">이대로 가면</div>
+    <div class="grp"><div class="r"><span>2052년 예상</span><b id="ex">12억 3,400만원</b></div><div class="r"><span>오늘 돈 기준</span><span id="rl">6억 7,500만원</span></div><div class="r"><span>목표 달성률</span><span id="ac">94%</span></div></div>
+    <div class="hd">목돈 이벤트</div>
+    <div class="grp ev"><div class="r" id="evr" style="opacity:0"><div><div class="t">차 바꾸기</div><div class="d">2027.03.02</div></div><div class="a">−30,000,000</div></div></div>
+  </div>
+  <div class="step" id="st3"><b>2</b>사지 말라는 게 아니라, 값을 알고 고르기</div>
+</section>
+<section class="sc" id="s4">
+  <div class="msg"><div id="m1">차는 타는 만큼 줄고,</div><div id="m2"><em>두는 돈은 자란다</em></div><p id="m3">고르기 전에, 은퇴 때 값으로 한 번만</p></div>
+</section>
+<section class="sc" id="s5"><div class="bar"></div>
+  <img src="../../App/Assets.xcassets/AppIcon.appiconset/icon-1024.png" alt=""><div class="nm">느린 부자</div><div class="ms">매주 토요일, 우리 집 숫자를<br>계획선과 견줍니다</div>
+  <div class="pill">App Store 에서 <i>느린 부자</i></div><div class="fine">무료 · iPhone · iPad · 가입 없음</div>
+  <div class="series"><span class="on">느린 부자</span><span>느린 여백</span><span>느린 인연</span></div>
+  <div class="foot">연 5% 복리 · 세금 · 수수료 전 · 화면 숫자는 예시 · 투자 조언 아님</div>
+</section><script>
+const $ = id => document.getElementById(id);
+const clamp = (x,a=0,b=1) => Math.min(b, Math.max(a, x));
+const seg = (t,a,b) => clamp((t-a)/(b-a));
+const out = x => 1-Math.pow(1-x,3);
+const SC = { s0:[0,4.6], s1:[4.6,11.0], s2:[11.0,17.4], s3:[17.4,23.8], s4:[23.8,27.8], s5:[27.8,31.8] };
+window.DURATION = 31.8;
+window.ready = document.fonts.ready;
+function rise(el,t,a,d=0.7,dy=60){ const p=out(seg(t,a,a+d)); el.style.opacity=p; el.style.transform=`translateY(${(1-p)*dy}px)`; }
+window.render = function(t){
+  for (const [k,[a,b]] of Object.entries(SC)) {
+    const fin = k==='s0' ? 1 : seg(t,a,a+0.35), fo = k==='s5' ? 1 : 1-seg(t,b-0.3,b);
+    $(k).style.opacity = (t>=a-0.001 && t<b+0.001) ? Math.min(fin,fo) : 0;
+  }
+  let s=SC.s1[0]; rise($('r1'),t,s+0.2); rise($('r2'),t,s+1.2); rise($('r3'),t,s+2.3); rise($('r4'),t,s+3.4,0.7,40); rise($('r5'),t,s+4.2,0.5,20);
+  s=SC.s2[0]; rise($('c2'),t,s+0.1); rise($('st2'),t,s+0.5,0.6,30);
+  const tp=$('tp2'); tp.style.left='500px'; tp.style.top='500px';
+  tp.style.opacity=(t>s+1.6&&t<s+2.5)?1-seg(t,s+2.1,s+2.5):0;
+  const on=t>s+2.1; $('in').className=on?'':'on'; $('ot').className=on?'on':'';
+  s=SC.s3[0]; rise($('c3'),t,s+0.1); rise($('st3'),t,s+3.0,0.6,30);
+  const added=t>s+1.4; $('evr').style.opacity=seg(t,s+1.2,s+1.6);
+  $('ex').textContent=added?'11억 3,241만원':'12억 3,400만원'; $('ex').style.color=added?'#B4513C':'';
+  $('rl').textContent=added?'6억 1,950만원':'6억 7,500만원'; $('ac').textContent=added?'86%':'94%';
+  s=SC.s4[0]; rise($('m1'),t,s+0.2,0.6,30); rise($('m2'),t,s+0.9,0.6,30); rise($('m3'),t,s+1.9,0.6,20);
+};
+window.render(0);
+</script></body></html>
