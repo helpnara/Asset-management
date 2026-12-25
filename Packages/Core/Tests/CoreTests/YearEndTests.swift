@@ -120,7 +120,7 @@ struct YearEndTests {
                  attribution: gained.map {
                      ChangeAttribution(change: won($0 + 1_000_000), contributed: won(1_000_000), gained: won($0))
                  },
-                 low: won(100_000_000), high: won(100_000_000), weeks: 4)
+                 low: won(100_000_000), high: won(100_000_000), weeks: 4, lumpSum: won(0))
     }
 
     @Test("자란 돈이 가장 큰 달과 가장 많이 줄어든 달 — 값이 같으면 앞선 달")

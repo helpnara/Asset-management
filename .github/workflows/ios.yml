@@ -577,6 +577,9 @@ jobs:
           shoot 61-now-year-end.png         -skipOnboarding -seedSampleData -startTab dashboard -showYearEndRow
           shoot 62-review-done-year-end.png -skipOnboarding -seedSampleData -startTab dashboard -showReviewComplete -showYearEndRow
           shoot 63-retrospective-year.png   -skipOnboarding -seedSampleData -startTab lookback -startRetrospective -retrospectiveScope year
+          # **목돈은 막대에서 뗀다** (291번) — 다섯 주 전에 목돈이 든 자료(`-samplePastLump`). 그 달 위에 ◆ 와 `목돈 +3,000만`,
+          # 막대는 달마다 넣는 몫 · 자란 돈만이라 눈금이 다른 달과 같은 크기인지, 아래 줄의 `(목돈 … 포함)` 과 안내 글.
+          shoot 78-retrospective-year-lump.png -skipOnboarding -seedSampleData -samplePastLump -startTab lookback -startRetrospective -retrospectiveScope year
           # 64: 큰 글자에서 `새해에 다시 볼 것` — 줄 넷과 단추 둘이 깨지지 않는지.
           shoot 64-year-end-new-year-large-text.png -skipOnboarding -seedSampleData -startTab dashboard -startYearEnd -yearEndPage newYear -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           # 2.0 ④ 읽기 · 안전 (284번). 65: `만약에` 의 `한 번 눌러 보기` 에서 `시장이 30% 빠지면` 을 켠 모습

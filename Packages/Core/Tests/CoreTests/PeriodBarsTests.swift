@@ -93,4 +93,53 @@ struct PeriodBarsTests {
         #expect(PeriodBars.months(from: day(2026, 1, 1), to: day(2027, 1, 1), points: [],
                                   monthlyContribution: won(0), calendar: calendar).isEmpty)
     }
+
+    // MARK: 목돈은 막대에서 뗀다 (291번)
+
+    /// 기댓값은 파이썬으로 따로 셌다 — 10월: 달마다 넣는 몫 3,449,692 · 자란 돈 −449,692 · 목돈 1,000,000.
+    /// 표시 높이 = 3,449,692 + (3,449,692 + 449,692) × 0.22 = 4,307,556.48.
+    @Test("그 달의 목돈을 따로 들고, 막대의 넣은 돈에서는 뺀다")
+    func lumpIsKeptApartFromTheBar() {
+        let oct = bars[1]
+        #expect(oct.lumpSum == won(1_000_000))
+        #expect(oct.steadyContribution == won(3_449_692))
+        #expect(oct.stackTop == 3_449_692)
+        #expect(oct.stackBottom == -449_692)
+        // 증감을 못 나눈 달은 목돈도, 쌓을 것도 없다.
+        let sept = bars[0]
+        #expect(sept.lumpSum == won(0))
+        #expect(sept.steadyContribution == nil)
+        #expect(sept.stackTop == 0)
+        #expect(sept.stackBottom == 0)
+    }
+
+    @Test("목돈 표시는 가장 높은 막대 위로 막대 전체 높이의 22% 를 띄운 자리")
+    func lumpMarkerLevel() throws {
+        let level = try #require(PeriodBars.lumpMarkerLevel(bars))
+        #expect(abs(level - 4_307_556.48) < 0.01)
+    }
+
+    @Test("목돈 든 달이 없으면 표시도 없다")
+    func noMarkerWithoutLumps() {
+        let plain = PeriodBars.months(
+            from: day(2026, 1, 1), to: day(2027, 1, 1),
+            points: [
+                WeeklyValue(date: day(2026, 9, 26), value: won(100_000_000)),
+                WeeklyValue(date: day(2026, 10, 31), value: won(104_000_000)),
+            ],
+            monthlyContribution: won(3_000_000), calendar: calendar)
+        #expect(plain.allSatisfy { $0.lumpSum == won(0) })
+        #expect(PeriodBars.lumpMarkerLevel(plain) == nil)
+    }
+
+    @Test("막대가 다 0 이어도 표시 자리가 선다 — 목돈 크기의 1/20 을 높이로 친다")
+    func markerLevelWhenBarsAreFlat() throws {
+        let flat = MonthBar(monthStart: day(2026, 9, 1), endValue: won(108_000_000),
+                            attribution: ChangeAttribution(change: won(8_000_000), contributed: won(8_000_000),
+                                                           gained: won(0)),
+                            low: won(100_000_000), high: won(108_000_000), weeks: 2, lumpSum: won(8_000_000))
+        #expect(flat.steadyContribution == won(0))
+        let level = try #require(PeriodBars.lumpMarkerLevel([flat]))
+        #expect(abs(level - 88_000) < 0.01)
+    }
 }

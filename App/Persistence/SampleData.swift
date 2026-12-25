@@ -236,7 +236,21 @@ enum SampleData {
             date: calendar.date(byAdding: .month, value: 18, to: .now) ?? .now,
             label: "퇴직금 유입", amountMinor: 70_000_000, sortIndex: 1
         )
+
+        // **지나간 목돈** (291번) — CI 가 연간 회고 막대의 목돈 표시(◆)를 찍을 때만(`-samplePastLump`).
+        // 다섯 주 전 점검의 이틀 앞에 들어온 것으로 하고, 그 주부터의 총액도 그만큼 올린다(`seedPastReviews`).
+        if hasPastLump {
+            let week = calendar.date(byAdding: .day, value: -7 * pastLumpWeeksAgo - 2,
+                                     to: ReviewWeek.anchor(for: .now)) ?? .now
+            _ = CashEvent(context: context, date: week, label: "성과급 유입",
+                          amountMinor: pastLumpMinor, sortIndex: 2)
+        }
     }
+
+    /// `-samplePastLump` — 예시 수치.
+    private static let hasPastLump = ProcessInfo.processInfo.arguments.contains("-samplePastLump")
+    private static let pastLumpWeeksAgo = 5
+    private static let pastLumpMinor = 30_000_000
 
     /// 지난 점검 기록. 연속 기록과 주간 증감이 화면에 실제로 보이게 한다.
     /// 이번 주는 일부러 비워 둬서 "지금 입력" 상태를 확인할 수 있게 한다.
@@ -258,6 +272,8 @@ enum SampleData {
             guard let anchor = calendar.date(byAdding: .day, value: -7 * weeksAgo, to: thisWeek) else { continue }
             let previous = running
             running += 500_000 + weeksAgo * 37_000
+            // 목돈이 들어온 주부터 총액에 그만큼 얹힌다 (291번, `-samplePastLump`).
+            if hasPastLump, weeksAgo == pastLumpWeeksAgo { running += pastLumpMinor }
 
             let session = ReviewSession(context: context, weekAnchor: anchor, totalCount: weeklyCount)
             session.enteredCount = weeklyCount

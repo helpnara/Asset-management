@@ -81,18 +81,36 @@ struct RetrospectiveChart: View {
         let bars = self.bars
         if bars.contains(where: { $0.attribution != nil }) {
             let focus = focused(bars)
+            // **목돈은 막대에서 뗀다** (291번). 목돈 든 달 하나가 눈금을 다 써서 나머지 열한 달이 납작했다 —
+            // 막대에는 달마다 넣는 몫과 자란 돈만 쌓고, 목돈은 그 달 위에 작은 표시와 금액으로 적는다.
+            let markerLevel = PeriodBars.lumpMarkerLevel(bars)
             Chart {
                 ForEach(bars) { bar in
-                    if let split = bar.attribution {
+                    if let split = bar.attribution, let steady = bar.steadyContribution {
                         let isFocus = bar.monthStart == focus?.monthStart
                         BarMark(x: .value("달", bar.monthStart, unit: .month),
-                                y: .value("금액", Double(split.contributed.minorUnits)))
+                                y: .value("금액", Double(steady.minorUnits)))
                             .foregroundStyle(by: .value("몫", Self.contributedKey))
                             .opacity(isFocus ? 1 : 0.45)
                         BarMark(x: .value("달", bar.monthStart, unit: .month),
                                 y: .value("금액", Double(split.gained.minorUnits)))
                             .foregroundStyle(by: .value("몫", split.gained.minorUnits >= 0 ? Self.grownKey : Self.shrunkKey))
                             .opacity(isFocus ? 1 : 0.45)
+                        if let markerLevel, bar.lumpSum.minorUnits != 0 {
+                            PointMark(x: .value("달", bar.monthStart, unit: .month),
+                                      y: .value("금액", markerLevel))
+                                .symbol(.diamond)
+                                .symbolSize(30)
+                                .foregroundStyle(Color.muted)
+                                .opacity(isFocus ? 1 : 0.6)
+                                .annotation(position: .bottom, spacing: 2,
+                                            overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                                    Text(lumpLabel(bar.lumpSum))
+                                        .font(.figure(11))
+                                        .foregroundStyle(Color.muted)
+                                        .opacity(isFocus ? 1 : 0.7)
+                                }
+                        }
                     }
                 }
                 RuleMark(y: .value("0", 0))
@@ -124,9 +142,11 @@ struct RetrospectiveChart: View {
             if let focus {
                 monthDetail(focus)
             }
-            Text("막대를 누르면 그 달을 봅니다.")
+            Text(markerLevel == nil ? "막대를 누르면 그 달을 봅니다."
+                                    : "막대를 누르면 그 달을 봅니다. ◆ 는 그 달의 목돈 — 막대에는 넣지 않았습니다.")
                 .font(.scaled(11))
                 .foregroundStyle(Color.faint)
+                .fixedSize(horizontal: false, vertical: true)
         } else {
             // 첫 달도 그 달의 첫 기록부터 재므로(283번) 두 주면 막대가 선다.
             empty("점검이 두 주 이상 쌓이면 달마다 넣은 돈 · 자란 돈이 막대로 보입니다.")
@@ -144,6 +164,17 @@ struct RetrospectiveChart: View {
         return bars.last { $0.attribution != nil }
     }
 
+    /// 표시 옆 글씨 — `목돈 +8,000만`. 금액 가리기가 켜지면 금액을 뺀다(`Won` 이 가려 주지만 부호만 남으면 어색하다).
+    private func lumpLabel(_ lump: Money) -> String {
+        hideAmounts ? "목돈" : "목돈 \(Won.abbreviated(lump, sign: .always))"
+    }
+
+    /// 그달 줄에 붙는 말 — `(목돈 +8,000만원 포함)`. 목돈이 없으면 빈 글.
+    private func lumpNote(_ lump: Money) -> String {
+        guard lump.minorUnits != 0 else { return "" }
+        return hideAmounts ? "(목돈 포함)" : "(목돈 \(Won.abbreviated(lump, suffix: "원", sign: .always)) 포함)"
+    }
+
     private func monthDetail(_ bar: MonthBar) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
@@ -158,7 +189,8 @@ struct RetrospectiveChart: View {
                 }
             }
             if let split = bar.attribution {
-                Text("넣은 \(Won.abbreviated(split.contributed, suffix: "원", sign: .always)) · 자란 \(Won.abbreviated(split.gained, suffix: "원", sign: .always))")
+                // 그달 줄의 넣은 돈은 목돈까지 든 값 그대로다(증감 = 넣은 돈 + 자란 돈). 목돈이 있으면 그 몫을 밝힌다 (291번).
+                Text("넣은 \(Won.abbreviated(split.contributed, suffix: "원", sign: .always))\(lumpNote(bar.lumpSum)) · 자란 \(Won.abbreviated(split.gained, suffix: "원", sign: .always))")
                     .font(.figure(11.5))
                     .foregroundStyle(Color.muted)
             }
