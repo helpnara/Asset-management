@@ -166,7 +166,7 @@ struct TrajectoryChart: View {
     @State private var panBase: ClosedRange<Date>?
     /// 두 손가락이 닿아 있는 동안은 넘기기를 쉰다 — 둘이 같은 구간을 동시에 움직이면 튄다.
     @State private var isPinching = false
-    /// 그림 안쪽 폭 — 점을 찍을 만큼 성긴지 재는 데 쓴다(215번).
+    /// 그림 안쪽 폭 — 점을 찍을 만큼 성긴지(215번), x 눈금을 얼마나 촘촘히 세울지(290번) 재는 데 쓴다.
     @State private var plotWidth: Double = 320
 
     /// 지금 짚은 시점 — 누르는 중이면 그 자리, 크게 보기에서는 마지막에 짚은 자리.
@@ -381,12 +381,13 @@ struct TrajectoryChart: View {
                             Color.clear
                                 .contentShape(Rectangle())
                                 .gesture(largeGestures(proxy: proxy, plot: plot))
-                                .onAppear { plotWidth = Double(plot.width) }
-                                .onChange(of: plot.width) { _, width in plotWidth = Double(width) }
                         }
+                        // 폭은 카드에서도 잰다 — x 눈금의 간격을 폭으로 고른다 (290번).
                         labelLayer(proxy: proxy, plot: plot)
                             .frame(width: geometry.size.width, height: geometry.size.height)
                             .allowsHitTesting(false)
+                            .onAppear { plotWidth = Double(plot.width) }
+                            .onChange(of: plot.width) { _, width in plotWidth = Double(width) }
                     }
                 }
             }
@@ -408,26 +409,7 @@ struct TrajectoryChart: View {
                 }
             }
         }
-        .chartXAxis {
-            // **처음 해와 끝 해를 늘 적는다** (208번). 예전에는 해마다 몇 칸씩 건너뛴 눈금만 있어 시작 해가
-            // 안 보였고, 끝 눈금이 그림 오른쪽 끝에 붙으면 글씨가 반쯤 잘렸다("20…"). 양 끝 글씨는 안쪽으로 붙인다.
-            AxisMarks(values: xTicks) { value in
-                AxisGridLine().foregroundStyle(Color.rule.opacity(0.6))
-                // 한국어 로케일에서 .dateTime.year() 는 "2031년" 이 된다.
-                // 축 라벨은 8pt 라서 그 한 글자가 눈금끼리 부딪히게 만든다.
-                // 달 눈금은 모두 안쪽 달의 1일이라 가운데에 단다 — 양 끝 붙임은 해 눈금(첫 점 · 끝 점) 몫이다.
-                AxisValueLabel(anchor: usesMonthTicks ? .top
-                                       : (value.index == 0 ? .topLeading
-                                          : (value.index == value.count - 1 ? .topTrailing : .top))) {
-                    if let date = value.as(Date.self) {
-                        Text(verbatim: usesMonthTicks ? DateText.yearMonth(date)
-                                                      : "\(Calendar.app.component(.year, from: date))")
-                            .font(.figure(isLarge ? 10 : 8))
-                            .foregroundStyle(Color.faint)
-                    }
-                }
-            }
-        }
+        .chartXAxis { xAxis(axisTicks) }
         // 크게 보기는 남은 높이를 다 쓴다 (204번).
         .frame(minHeight: isLarge ? 240 : 168, maxHeight: isLarge ? .infinity : 168)
     }
@@ -834,30 +816,76 @@ struct TrajectoryChart: View {
         return AmountPrivacy.mask(text)
     }
 
-    /// **x 눈금** (208번) — 첫 점 · 끝 점의 해와, 그 사이 `xStride` 해마다 딱 떨어지는 해(2030 · 2040 …).
-    /// 양 끝 해와 같은 해이거나 반 칸보다 가까운 안쪽 눈금은 뺀다 — 글씨가 겹친다.
-    private var xTicks: [Date] {
+    // MARK: - x 눈금 (208 · 215 · 290번)
+
+    /// **x 눈금** — 셈은 `Core.TimeAxisTicks`. 그림의 폭과 글씨의 폭으로 간격을 고른다 (290번).
+    ///
+    /// 예전에는 기간(해 수)만 보고 간격을 골라, 기록이 오래된 집의 `5년`(9 ~ 10년)이 5년 간격이 되고
+    /// 안쪽 눈금이 "양 끝에서 반 칸 안" 이라 다 빠졌다 — 양 끝 해만 남았다. `1년` 은 달 눈금이 없었다.
+    /// - 두 해 남짓 안이면 **달 눈금** — `1년` 보기와, 크게 보기에서 좁혀 본 구간(215번).
+    /// - 그보다 길면 **해 눈금** — 처음 해를 늘 적고, 끝 해는 딱 떨어지면 제자리에, 아니면 끝 점에.
+    /// - 크게 보기는 자세히 보려고 연 화면이라 글씨 사이 틈을 덜 준다(같은 기간이 한 단계 촘촘해진다).
+    private var axisTicks: [TimeAxisTicks.Tick] {
         guard let bounds = tickBounds else { return [] }
         let (first, last) = bounds
-        if usesMonthTicks { return monthTicks(from: first, to: last) }
-        let calendar = Calendar.app
-        let firstYear = calendar.component(.year, from: first)
-        let lastYear = calendar.component(.year, from: last)
-        let step = max(1, xStride)
-        let minGap = Double(step) * 365.25 * 86_400 / 2
-        var ticks = [first]
-        var year = (firstYear / step + 1) * step
-        while year < lastYear {
-            if let date = calendar.date(from: DateComponents(year: year, month: 1, day: 1)),
-               date > first,
-               date.timeIntervalSince(first) >= minGap,
-               last.timeIntervalSince(date) >= minGap {
-                ticks.append(date)
-            }
-            year += step
+        let seconds = last.timeIntervalSince(first)
+        let width = max(plotWidth, 1)
+        if usesMonthTicks {
+            // 한 칸에 짧은 글씨(`10월`)와 긴 글씨(`2026.04`)가 반씩 걸친다.
+            let spacing = (monthLabelWidth + yearMonthLabelWidth) / 2 + 6
+            let step = TimeAxisTicks.stride(units: seconds / (30.4375 * 86_400), width: width,
+                                        minSpacing: spacing, candidates: [1, 2, 3, 6])
+            // 가운데에 다는 글씨가 그림 밖으로 나가지 않을 만큼 끝에서 띄운다.
+            let edgeGap = (yearMonthLabelWidth / 2 + 4) / width * seconds
+            return TimeAxisTicks.monthTicks(from: first, to: last, step: step, edgeGap: edgeGap, calendar: .app)
+                .map { TimeAxisTicks.Tick(date: $0, kind: .inner) }
         }
-        if lastYear != firstYear { ticks.append(last) }
-        return ticks
+        let step = TimeAxisTicks.stride(units: seconds / (365.25 * 86_400), width: width,
+                                    minSpacing: yearLabelWidth * (isLarge ? 1.4 : 2),
+                                    candidates: [1, 2, 5, 10, 20])
+        return TimeAxisTicks.yearTicks(from: first, to: last, step: step,
+                                   labelSpan: yearLabelWidth / width * seconds, calendar: .app)
+    }
+
+    /// 눈금 글씨의 크기 — 글자 크기 설정을 따라 커진다(`Font.figure` 와 같은 배율).
+    private var tickFontSize: CGFloat { isLarge ? 10 : 8 }
+    private var tickEm: Double { Double(Font.scaledLength(tickFontSize)) }
+    /// 글씨 폭 어림 — 고정폭 숫자 한 자가 0.62em, 한글 한 자가 1em.
+    private var yearLabelWidth: Double { tickEm * 2.5 }        // `2031`
+    private var monthLabelWidth: Double { tickEm * 2.3 }       // `10월`
+    private var yearMonthLabelWidth: Double { tickEm * 4.1 }   // `2026.04`
+
+    private func xAxis(_ ticks: [TimeAxisTicks.Tick]) -> some AxisContent {
+        let months = usesMonthTicks
+        return AxisMarks(values: ticks.map(\.date)) { value in
+            AxisGridLine().foregroundStyle(Color.rule.opacity(0.6))
+            // 양 끝 점의 글씨는 안쪽으로 뻗는다 — 가운데에 달면 그림 밖으로 반쯤 잘렸다("20…", 208번).
+            // 딱 떨어지는 해 · 달은 가운데에 단다.
+            AxisValueLabel(anchor: Self.labelAnchor(ticks, at: value.index)) {
+                if let date = value.as(Date.self) {
+                    Text(verbatim: months ? Self.monthLabel(date, isFirst: value.index == 0)
+                                          : "\(Calendar.app.component(.year, from: date))")
+                        .font(.figure(tickFontSize))
+                        .foregroundStyle(Color.faint)
+                }
+            }
+        }
+    }
+
+    private static func labelAnchor(_ ticks: [TimeAxisTicks.Tick], at index: Int) -> UnitPoint {
+        guard ticks.indices.contains(index) else { return .top }
+        switch ticks[index].kind {
+        case .start: return .topLeading
+        case .inner: return .top
+        case .end: return .topTrailing
+        }
+    }
+
+    /// 달 눈금의 글씨 — 첫 눈금과 1월에만 해를 붙인다(`2026.04` · `7월` · `10월` · `2027.01`).
+    /// 다 `2026.07` 로 적으면 석 달 간격에서 글씨가 붙는다. 한국어 로케일의 `.dateTime.year()` 는 `2031년` 이라 쓰지 않는다.
+    private static func monthLabel(_ date: Date, isFirst: Bool) -> String {
+        let month = Calendar.app.component(.month, from: date)
+        return isFirst || month == 1 ? DateText.yearMonth(date) : "\(month)월"
     }
 
     /// 눈금을 세울 양 끝 — 좁혀 보고 있으면 그 구간, 아니면 그리는 점의 처음과 끝.
@@ -868,49 +896,11 @@ struct TrajectoryChart: View {
         return (first, last)
     }
 
-    /// **좁혀 본 구간이 2년 안이면 달 눈금** (215번). 해 눈금만 두면 석 달을 볼 때 눈금이 하나도 없다.
+    /// **두 해 남짓 안이면 달 눈금** (215 · 290번). 해 눈금만 두면 `1년` 보기에는 양 끝 해뿐이고,
+    /// 석 달로 좁혀 보면 눈금이 하나도 없다.
     private var usesMonthTicks: Bool {
-        guard isLarge, zoom != nil, let bounds = tickBounds else { return false }
-        return bounds.1.timeIntervalSince(bounds.0) < 2 * 365 * 86_400
-    }
-
-    /// 1 · 2 · 3 · 6 달마다 딱 떨어지는 달의 1일만 — 구간 끝 날짜는 세우지 않는다. 처음에는 양 끝도 세웠더니
-    /// 구간 첫날(`2026.08`)과 바로 다음 달 1일(`2026.09`)이 붙어 글씨가 포갰다(11-08 CI 스크린샷 37).
-    /// 끝에서 보름 안쪽은 글씨가 그림 밖으로 반쯤 나가므로 뺀다.
-    private func monthTicks(from first: Date, to last: Date) -> [Date] {
-        let calendar = Calendar.app
-        let months = calendar.dateComponents([.month], from: first, to: last).month ?? 0
-        let step = ChartWindow.monthStride(months: months)
-        let minGap: Double = 15 * 86_400
-        var ticks: [Date] = []
-        let start = calendar.dateComponents([.year, .month], from: first)
-        guard var cursor = calendar.date(from: start) else { return [] }
-        while cursor < last {
-            let parts = calendar.dateComponents([.year, .month], from: cursor)
-            let index = (parts.year ?? 0) * 12 + (parts.month ?? 1) - 1
-            if index % step == 0, cursor > first,
-               cursor.timeIntervalSince(first) >= minGap, last.timeIntervalSince(cursor) >= minGap {
-                ticks.append(cursor)
-            }
-            guard let next = calendar.date(byAdding: .month, value: 1, to: cursor) else { break }
-            cursor = next
-        }
-        return ticks
-    }
-
-    /// 기간이 길면 눈금을 성기게 둔다.
-    private var xStride: Int {
-        guard let bounds = tickBounds else { return 5 }
-        let (first, last) = bounds
-        let years = Calendar.app.dateComponents([.year], from: first, to: last).year ?? 0
-        switch years {
-        case ..<3: return 1
-        case ..<8: return 2
-        // 은퇴까지는 보통 20~30년이다. 여기서 10년 간격이 되면 눈금이 둘밖에
-        // 안 남아 어느 해쯤인지 읽히지 않는다.
-        case ..<32: return 5
-        default: return 10
-        }
+        guard let bounds = tickBounds else { return false }
+        return TimeAxisTicks.prefersMonths(from: bounds.0, to: bounds.1)
     }
 }
 

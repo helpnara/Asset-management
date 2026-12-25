@@ -63,15 +63,6 @@ struct ChartWindowTests {
         #expect(ChartWindow.showsMarks(step: 7, window: Span(lower: 0, upper: 182), width: 360))
     }
 
-    @Test("짧은 창의 눈금은 1 · 2 · 3 · 6 달 간격")
-    func monthStride() {
-        #expect(ChartWindow.monthStride(months: 3) == 1)
-        #expect(ChartWindow.monthStride(months: 5) == 2)
-        #expect(ChartWindow.monthStride(months: 8) == 2)
-        #expect(ChartWindow.monthStride(months: 12) == 3)
-        #expect(ChartWindow.monthStride(months: 23) == 6)
-    }
-
     @Test("망가진 손짓 값은 창을 그대로 둔다")
     func ignoresBrokenInput() {
         let window = Span(lower: 200, upper: 400)
