@@ -831,13 +831,16 @@ struct TrajectoryChart: View {
         let seconds = last.timeIntervalSince(first)
         let width = max(plotWidth, 1)
         if usesMonthTicks {
-            // 한 칸에 짧은 글씨(`10월`)와 긴 글씨(`2026.04`)가 반씩 걸친다.
-            let spacing = (monthLabelWidth + yearMonthLabelWidth) / 2 + 6
+            // 글씨는 눈금선의 오른쪽에 붙는다 — 한 칸에 긴 글씨(`2026.04`) 하나와 틈이 들어가야 다음 글씨와 안 포갠다.
+            let spacing = yearMonthLabelWidth + 3
             let step = TimeAxisTicks.stride(units: seconds / (30.4375 * 86_400), width: width,
                                         minSpacing: spacing, candidates: [1, 2, 3, 6])
-            // 가운데에 다는 글씨가 그림 밖으로 나가지 않을 만큼 끝에서 띄운다.
-            let edgeGap = (yearMonthLabelWidth / 2 + 4) / width * seconds
-            return TimeAxisTicks.monthTicks(from: first, to: last, step: step, edgeGap: edgeGap, calendar: .app)
+            // 글씨가 그림 오른쪽 밖으로 나가지 않을 만큼 끝에서 띄운다 (선과 글씨 사이 4pt 를 더해서).
+            let perPoint = seconds / width
+            return TimeAxisTicks.monthTicks(from: first, to: last, step: step,
+                                        trailingGap: (monthLabelWidth + 6) * perPoint,
+                                        wideTrailingGap: (yearMonthLabelWidth + 6) * perPoint,
+                                        calendar: .app)
                 .map { TimeAxisTicks.Tick(date: $0, kind: .inner) }
         }
         let step = TimeAxisTicks.stride(units: seconds / (365.25 * 86_400), width: width,
@@ -860,7 +863,8 @@ struct TrajectoryChart: View {
         return AxisMarks(values: ticks.map(\.date)) { value in
             AxisGridLine().foregroundStyle(Color.rule.opacity(0.6))
             // 양 끝 점의 글씨는 안쪽으로 뻗는다 — 가운데에 달면 그림 밖으로 반쯤 잘렸다("20…", 208번).
-            // 딱 떨어지는 해 · 달은 가운데에 단다.
+            // 딱 떨어지는 해 · 달은 `.top` — Swift Charts 는 이것을 눈금선의 오른쪽에 적는다(가운데가 아니다).
+            // `TimeAxisTicks` 의 틈 셈이 그 자리를 따른다.
             AxisValueLabel(anchor: Self.labelAnchor(ticks, at: value.index)) {
                 if let date = value.as(Date.self) {
                     Text(verbatim: months ? Self.monthLabel(date, isFirst: value.index == 0)

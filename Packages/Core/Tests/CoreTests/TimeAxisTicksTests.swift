@@ -118,7 +118,18 @@ struct TimeAxisTicksTests {
         #expect(ticks.last == Tick(date: last, kind: .end))
     }
 
-    @Test("끝 해의 1월 1일이 끝에 바짝 붙으면 끝 점에 적는다")
+    @Test("끝 글씨와 포개지는 안쪽 눈금은 뺀다 — 서로 마주 보고 뻗으니 글씨 둘과 틈")
+    func innerTickTooCloseToTheEndLabel() {
+        // 2030-01-01 은 끝에서 545일 — 글씨 하나가 212.9일이라 둘과 틈(553.6일)에 못 미친다.
+        let first = day(2022, 10, 1), last = day(2031, 6, 30)
+        let ticks = TimeAxisTicks.yearTicks(from: first, to: last, step: 2,
+                                        labelSpan: labelSpan(20, width: 300, from: first, to: last),
+                                        calendar: seoul)
+        #expect(years(ticks) == [2022, 2024, 2026, 2028, 2031])
+        #expect(ticks.last == Tick(date: last, kind: .end))
+    }
+
+    @Test("끝 해의 1월 1일 뒤에 글씨 하나 들어갈 자리가 없으면 끝 점에 적는다")
     func endYearTooCloseToTheEdge() {
         let first = day(2026, 9, 5), last = day(2031, 1, 20)
         let ticks = TimeAxisTicks.yearTicks(from: first, to: last, step: 1,
@@ -138,23 +149,47 @@ struct TimeAxisTicksTests {
 
     // MARK: 달 눈금
 
-    @Test("1년 보기 — 석 달마다 1 · 4 · 7 · 10월, 왼쪽 끝에 붙는 1월은 뺀다")
+    @Test("1년 보기 — 석 달마다 1 · 4 · 7 · 10월")
     func oneYearQuarters() {
         let first = day(2025, 12, 27), last = day(2027, 12, 26)
         let ticks = TimeAxisTicks.monthTicks(from: first, to: last, step: 3,
-                                         edgeGap: labelSpan(20, width: 300, from: first, to: last),
+                                         trailingGap: labelSpan(20, width: 300, from: first, to: last),
+                                         wideTrailingGap: labelSpan(33, width: 300, from: first, to: last),
                                          calendar: seoul)
-        #expect(ticks == [day(2026, 4, 1), day(2026, 7, 1), day(2026, 10, 1),
+        #expect(ticks == [day(2026, 1, 1), day(2026, 4, 1), day(2026, 7, 1), day(2026, 10, 1),
                           day(2027, 1, 1), day(2027, 4, 1), day(2027, 7, 1), day(2027, 10, 1)])
     }
 
-    @Test("여섯 달로 좁혀 보면 달마다 — 끝에서 13일 안쪽은 뺀다")
+    @Test("여섯 달로 좁혀 보면 달마다 — 끝에서 26일 남은 3월도 글씨가 들어간다")
     func zoomedMonths() {
         let first = day(2026, 9, 26), last = day(2027, 3, 27)
-        let monthly = TimeAxisTicks.monthTicks(from: first, to: last, step: 1, edgeGap: 13 * 86_400, calendar: seoul)
-        #expect(monthly == [day(2026, 11, 1), day(2026, 12, 1), day(2027, 1, 1), day(2027, 2, 1), day(2027, 3, 1)])
+        let monthly = TimeAxisTicks.monthTicks(from: first, to: last, step: 1,
+                                           trailingGap: 13 * 86_400, wideTrailingGap: 30 * 86_400,
+                                           calendar: seoul)
+        #expect(monthly == [day(2026, 10, 1), day(2026, 11, 1), day(2026, 12, 1),
+                            day(2027, 1, 1), day(2027, 2, 1), day(2027, 3, 1)])
         // 두 달 간격은 1월에서 센다 — 1 · 3 · 5 · 7 · 9 · 11월.
-        let everyOther = TimeAxisTicks.monthTicks(from: first, to: last, step: 2, edgeGap: 0, calendar: seoul)
+        let everyOther = TimeAxisTicks.monthTicks(from: first, to: last, step: 2,
+                                              trailingGap: 0, wideTrailingGap: 0, calendar: seoul)
         #expect(everyOther == [day(2026, 11, 1), day(2027, 1, 1), day(2027, 3, 1)])
+    }
+
+    @Test("해를 함께 적는 긴 글씨(1월 · 첫 눈금)는 끝에서 자리를 더 본다")
+    func wideLabelsNeedMoreRoom() {
+        // 2027-01-01 은 끝에서 19일 — 짧은 글씨 자리(15일)는 되지만 긴 글씨 자리(25일)는 안 된다.
+        let first = day(2026, 2, 10), last = day(2027, 1, 20)
+        let dropped = TimeAxisTicks.monthTicks(from: first, to: last, step: 2,
+                                           trailingGap: 15 * 86_400, wideTrailingGap: 25 * 86_400,
+                                           calendar: seoul)
+        #expect(dropped == [day(2026, 3, 1), day(2026, 5, 1), day(2026, 7, 1), day(2026, 9, 1), day(2026, 11, 1)])
+        let kept = TimeAxisTicks.monthTicks(from: first, to: last, step: 2,
+                                        trailingGap: 15 * 86_400, wideTrailingGap: 19 * 86_400,
+                                        calendar: seoul)
+        #expect(kept.last == day(2027, 1, 1))
+        // 눈금이 하나뿐이면 그것이 첫 눈금이라 해를 함께 적는다 — 긴 글씨 자리를 본다.
+        let alone = TimeAxisTicks.monthTicks(from: day(2026, 11, 20), to: day(2026, 12, 20), step: 1,
+                                         trailingGap: 5 * 86_400, wideTrailingGap: 25 * 86_400,
+                                         calendar: seoul)
+        #expect(alone.isEmpty)
     }
 }

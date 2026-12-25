@@ -528,8 +528,8 @@ jobs:
           # **x 눈금** (290번) — 보기마다 중간 해 · 달이 서는지, 글씨가 서로 붙지 않는지. 보기(`trajectory.span`)와 카드 순서는
           # `@AppStorage` 의 열쇠라 실행 인자로 고른다. `5년` 은 기록이 5년 쌓인 자료(`-seedLargeSample`)로 찍는다 —
           # 기간이 10년쯤 돼야 예전의 "양 끝 해뿐" 이 나온다(12주짜리 체험 자료에서는 안 보였다).
-          shoot 79-trajectory-card-1y.png -skipOnboarding -seedSampleData -startTab dashboard -dashboard.cardOrder "trajectory,hero" -trajectory.span 1년
-          SHOOT_WAIT=12 shoot 80-trajectory-card-5y.png -skipOnboarding -seedSampleData -seedLargeSample -startTab dashboard -dashboard.cardOrder "trajectory,hero" -trajectory.span 5년
+          shoot 79-trajectory-card-1y.png -skipOnboarding -seedSampleData -startTab dashboard -dashboard.cardOrder "trajectory,hero,principle,diary,weekly,roadmap" -trajectory.span 1년
+          SHOOT_WAIT=12 shoot 80-trajectory-card-5y.png -skipOnboarding -seedSampleData -seedLargeSample -startTab dashboard -dashboard.cardOrder "trajectory,hero,principle,diary,weekly,roadmap" -trajectory.span 5년
           shoot 81-trajectory-detail-1y.png -skipOnboarding -seedSampleData -startTab dashboard -startTrajectoryDetail -trajectory.span 1년
           SHOOT_WAIT=12 shoot 82-trajectory-detail-5y.png -skipOnboarding -seedSampleData -seedLargeSample -startTab dashboard -startTrajectoryDetail -trajectory.span 5년
           # **캡처 읽기 시험** (docs/25 J3) — 고르기 전 화면. 사진 선택 창은 시뮬레이터에서 찍지 않는다.
@@ -579,7 +579,7 @@ jobs:
           shoot 63-retrospective-year.png   -skipOnboarding -seedSampleData -startTab lookback -startRetrospective -retrospectiveScope year
           # **목돈은 막대에서 뗀다** (291번) — 다섯 주 전에 목돈이 든 자료(`-samplePastLump`). 그 달 위에 ◆ 와 `목돈 +3,000만`,
           # 막대는 달마다 넣는 몫 · 자란 돈만이라 눈금이 다른 달과 같은 크기인지, 아래 줄의 `(목돈 … 포함)` 과 안내 글.
-          shoot 83-retrospective-year-lump.png -skipOnboarding -seedSampleData -samplePastLump -startTab lookback -startRetrospective -retrospectiveScope year
+          shoot 83-year-end-months-lump.png -skipOnboarding -seedSampleData -samplePastLump -startTab dashboard -startYearEnd -yearEndPage months
           # 64: 큰 글자에서 `새해에 다시 볼 것` — 줄 넷과 단추 둘이 깨지지 않는지.
           shoot 64-year-end-new-year-large-text.png -skipOnboarding -seedSampleData -startTab dashboard -startYearEnd -yearEndPage newYear -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           # 2.0 ④ 읽기 · 안전 (284번). 65: `만약에` 의 `한 번 눌러 보기` 에서 `시장이 30% 빠지면` 을 켠 모습
