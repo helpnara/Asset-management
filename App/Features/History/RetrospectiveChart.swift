@@ -84,6 +84,7 @@ struct RetrospectiveChart: View {
             // **목돈은 막대에서 뗀다** (291번). 목돈 든 달 하나가 눈금을 다 써서 나머지 열한 달이 납작했다 —
             // 막대에는 달마다 넣는 몫과 자란 돈만 쌓고, 목돈은 그 달 위에 작은 표시와 금액으로 적는다.
             let markerLevel = PeriodBars.lumpMarkerLevel(bars)
+            let markerCeiling = PeriodBars.lumpMarkerLevel(bars, headroom: 0.6)
             Chart {
                 ForEach(bars) { bar in
                     if let split = bar.attribution, let steady = bar.steadyContribution {
@@ -103,7 +104,8 @@ struct RetrospectiveChart: View {
                                 .symbolSize(30)
                                 .foregroundStyle(Color.muted)
                                 .opacity(isFocus ? 1 : 0.6)
-                                .annotation(position: .bottom, spacing: 2,
+                                // 글씨는 표시 **위**에 둔다 — 아래에 두면 옆 달의 높은 막대와 겹친다(CI 83번 그림).
+                                .annotation(position: .top, spacing: 2,
                                             overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
                                     Text(lumpLabel(bar.lumpSum))
                                         .font(.figure(11))
@@ -116,6 +118,12 @@ struct RetrospectiveChart: View {
                 RuleMark(y: .value("0", 0))
                     .foregroundStyle(Color.faint)
                     .lineStyle(StrokeStyle(lineWidth: 0.6))
+                // 표시 위에 금액 글씨가 설 자리 — 보이지 않는 선 하나로 세로 눈금을 그만큼 넓힌다.
+                if let markerCeiling {
+                    RuleMark(y: .value("목돈 글씨 자리", markerCeiling))
+                        .opacity(0)
+                        .accessibilityHidden(true)
+                }
             }
             .chartForegroundStyleScale([
                 Self.contributedKey: Color.brand.opacity(0.5),
