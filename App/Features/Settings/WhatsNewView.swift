@@ -15,7 +15,7 @@ import SwiftUI
 /// 못 본 기기에는 탭 → 매주(판 2) → 해마다(판 3) 순서로.
 enum WhatsNew {
     /// 알릴 내용의 판 번호. 기기에 적힌 값보다 크면 한 번 띄운다.
-    static let edition = 5
+    static let edition = 6
     /// 탭이 바뀐 것을 알린 판. 기기에 적힌 값이 이보다 작으면 탭 안내를 아직 못 봤다.
     static let tabsEdition = 1
     static let seenKey = "whatsNew.seenEdition"
@@ -85,6 +85,22 @@ enum WhatsNew {
             detail: "처음 쓰는 집의 현황판에 구성원 · 계좌와 종목 · 계획 세 걸음이 한 장으로 섭니다. 첫 점검을 끝내면 사라집니다 — 이미 기록이 있는 집에는 보이지 않습니다."),
     ]
 
+    /// 판 6 — 계획은 그대로 두고 따라가는지를 본다 (2.1 · 290 ~ 292번). 화면에 보이는 이름 그대로 적는다.
+    static let following: [Row] = [
+        Row(icon: "arrow.left.arrow.right", title: "계획 — 실제 넣는 금액",
+            detail: "계획 탭의 매월 적립 아래에 있습니다. 계획과 다르게 넣고 있을 때만 언제부터 얼마를 적습니다. 계획선은 움직이지 않고, 넣은 돈 · 자란 돈 어림만 그 금액으로 셉니다. 달마다 적지 않아도 됩니다."),
+        Row(icon: "arrow.down.right.circle", title: "현황판 — 계획보다 덜 넣는 중",
+            detail: "실제 넣는 금액을 계획보다 적게 적어 둔 동안 지금 할 일에 뜹니다. 여섯 달이 넘으면 실제 넣는 금액 화면이 다시 계획대로 넣을지 계획을 고칠지 한 번 묻습니다."),
+        Row(icon: "calendar.badge.checkmark", title: "넣은 돈 — 그때의 금액으로",
+            detail: "회고와 결산의 넣은 돈은 이제 그때그때의 매월 적립으로 셉니다. 매월 적립을 올려도 지난 회고의 넣은 돈 · 자란 돈은 움직이지 않습니다."),
+        Row(icon: "pin", title: "계획을 고칠 때",
+            detail: "계획 탭의 최초 계획 수립일은 옮기기 전에 한 번 묻습니다. 기대수익률처럼 지나온 계획선을 다시 그리는 고침은 돌아보기 탭의 변경 이력에 얼마에서 얼마로 남습니다."),
+        Row(icon: "chart.xyaxis.line", title: "순자산 궤적 — 중간 해 · 달 눈금",
+            detail: "현황판 순자산 궤적의 아래 축에 보기마다 중간 해가 보이고, 1년 보기에는 달이 보입니다. 크게 보기도 같습니다."),
+        Row(icon: "diamond", title: "연간 막대 — 목돈은 표시로",
+            detail: "돌아보기의 연간 회고와 결산의 열두 달에서 목돈 이벤트는 그 달 위의 ◆ 와 금액으로 적고 막대에는 넣지 않습니다. 목돈 든 달 하나가 나머지 달을 납작하게 만들지 않습니다."),
+    ]
+
     /// 예전 자리 → 지금 자리. 화면에 보이는 이름 그대로 적는다.
     static let moves: [Move] = [
         Move(before: "시뮬레이션 탭", now: "계획 탭 맨 위의 만약에"),
@@ -132,8 +148,10 @@ struct WhatsNewView: View {
                     yearlyBlock(isLead: false)
                     readingBlock(isLead: false)
                     startingBlock(isLead: false)
+                    followingBlock(isLead: false)
                 } else {
-                    startingBlock(isLead: true)
+                    followingBlock(isLead: true)
+                    startingBlock(isLead: false)
                     readingBlock(isLead: false)
                     yearlyBlock(isLead: false)
                     flowBlock(isLead: false)
@@ -151,6 +169,15 @@ struct WhatsNewView: View {
         .readableWidth()
         .navigationTitle("새로워진 것")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// 판 6 — 계획은 닻이고, 앱은 따라가는지를 알려 준다.
+    @ViewBuilder
+    private func followingBlock(isLead: Bool) -> some View {
+        heading("계획은 그대로, 따라가는지를 봅니다",
+                "계획과 다르게 넣고 있어도 계획을 고치지 않고 실제를 따로 적습니다. 앱은 그 차이를 알려 주고, 오래 어긋났을 때만 계획을 묻습니다.",
+                isLead: isLead)
+        rows(WhatsNew.following)
     }
 
     /// 판 5 — 처음 넣는 길과 새로 산 종목을 넣는 길.

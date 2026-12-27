@@ -103,6 +103,18 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(restored.contributionStepsRaw, "2026-09-01=4120000;2027-01-05=4240000")
     }
 
+    /// 실제 넣는 금액(모델 8판, 292번)도 백업을 건너 그대로 온다.
+    func testActualContributionStepsRoundTrip() throws {
+        let source = Persistence.makeTrialContainer().viewContext
+        let plan = try XCTUnwrap(Plan.primary(source.all(Plan.self)))
+        plan.actualContributionStepsRaw = "2026-09-01=2000000;2026-12-01=p"
+        let decoded = try BackupDocument.decode(try BackupDocument.make(from: source).encoded())
+        let target = Persistence.makeEmptyContainer().viewContext
+        XCTAssertTrue(BackupDocument.restore(decoded, into: target))
+        let restored = try XCTUnwrap(target.all(Plan.self).first { $0.id == plan.id })
+        XCTAssertEqual(restored.actualContributionStepsRaw, "2026-09-01=2000000;2026-12-01=p")
+    }
+
     /// 투자 국가(모델 6판, 273번)가 백업을 건너 그대로 온다 — 상장 한국 · 투자 미국.
     func testInvestmentCountryRoundTrips() throws {
         let source = Persistence.makeTrialContainer().viewContext

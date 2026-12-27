@@ -225,6 +225,42 @@ extension Plan {
         }
     }
 
+    /// **지나온 계획선을 다시 그리는 칸**이 얼마에서 얼마로 바뀌었나 (292번) — `연 기대수익률 8.0% → 7.0%`.
+    ///
+    /// 계획선은 출발일에서 지금의 가정으로 통째로 굴린다(`PlanTrack`). 그래서 이 칸들을 고치면 지난 주들의
+    /// `계획 대비` 까지 달라진다 — 뒤처져 있을 때 기대수익률을 낮추면 `계획대로` 가 된다. 막지는 않되 남긴다.
+    /// 금액 칸은 여기 없다(이력에 금액을 적지 않는다, 29번) — 적립 금액은 고친 날부터만 바뀐다(288번).
+    static func planLineChanges(from before: String, to after: String) -> [String] {
+        let old = fingerprintFields(before)
+        let new = fingerprintFields(after)
+        guard old.count == new.count, old.count == fieldLabels.count else { return [] }
+        return zip(old, new).enumerated().compactMap { index, pair in
+            guard pair.0 != pair.1 else { return nil }
+            let label = fieldLabels[index]
+            if planLineRateLabels.contains(label), let from = Int(pair.0), let to = Int(pair.1) {
+                return "\(label) \(percentText(from)) → \(percentText(to))"
+            }
+            if label == "수립일", let from = Double(pair.0), let to = Double(pair.1) {
+                // 수립일이 비어 있던 계획(0)은 새 날짜만 적는다.
+                let target = DateText.full(Date(timeIntervalSince1970: to))
+                return from > 0 ? "\(label) \(DateText.full(Date(timeIntervalSince1970: from))) → \(target)" : "\(label) → \(target)"
+            }
+            return nil
+        }
+    }
+
+    /// 지나온 계획선의 기울기를 정하는 비율 칸들 — `fieldLabels` 의 이름 그대로.
+    static let planLineRateLabels: Set<String> = [
+        "적립 증가율", "연 기대수익률", "저금리 수익률", "부동산 상승률", "채권 수익률", "금 · 원자재 수익률"
+    ]
+
+    /// bp → `8.0%` · `8.25%`.
+    private static func percentText(_ basisPoints: Int) -> String {
+        let whole = basisPoints / 100
+        let rest = abs(basisPoints % 100)
+        return rest % 10 == 0 ? "\(whole).\(rest / 10)%" : "\(whole).\(rest < 10 ? "0" : "")\(rest)%"
+    }
+
     /// 계획을 고친 시각을 찍는다. **값이 실제로 달라졌을 때만** 찍어야
     /// 화면을 열기만 해도 날짜가 바뀌는 일이 없다.
     func touch() {
@@ -375,6 +411,36 @@ extension Plan {
         guard raw != contributionStepsRaw else { return false }
         contributionStepsRaw = raw
         return true
+    }
+
+    // MARK: - 실제 넣는 금액 (292번, 모델 8판)
+
+    /// 계획과 다르게 넣는다고 적어 둔 줄들 — 날짜 순. 비었으면 늘 계획대로다.
+    var actualContributionSteps: [ActualStep] { ActualSteps.parse(actualContributionStepsRaw) }
+
+    /// **계획 금액과 실제 넣는 금액을 함께 읽는 일정** — 넣은 돈 어림과 "계획을 따라가고 있나" 가 이것을 쓴다.
+    ///
+    /// 계획 이력의 마지막 줄이 지금 금액과 다르면(관리자 기기가 아직 적기 전 · 참가자 기기) 오늘 고친 것으로 쳐서
+    /// 읽는다 — 저장은 하지 않는다. 이력이 비었으면 지금 금액 하나로 센다(예전 그대로).
+    func contributionSchedule(members: [Member], now: Date = .now, calendar: Calendar = .app) -> ContributionSchedule {
+        let current = effectiveMonthlyContribution(members: members)
+        let recorded = contributionSteps
+        let steps = recorded.isEmpty ? [] : ContributionSteps.recording(recorded, monthly: current, on: now,
+                                                                        baseline: createdAt, calendar: calendar)
+        return ContributionSchedule(plan: steps, actual: actualContributionSteps, fallback: current)
+    }
+
+    /// 그날부터 실제로 넣는 금액을 적는다. `monthly` 가 nil 이면 그날부터 다시 계획대로.
+    /// **계획을 고친 것이 아니다** — `마지막 수정` 을 찍지 않고 계획선도 그대로다.
+    func setActualContribution(_ monthly: Money?, from date: Date, calendar: Calendar = .app) {
+        let next = ActualSteps.setting(actualContributionSteps, monthly: monthly, from: date, calendar: calendar)
+        actualContributionStepsRaw = ActualSteps.encode(next, calendar: calendar)
+    }
+
+    /// 그 날짜의 줄을 지운다.
+    func removeActualContribution(at date: Date, calendar: Calendar = .app) {
+        actualContributionStepsRaw = ActualSteps.encode(ActualSteps.removing(actualContributionSteps, at: date),
+                                                        calendar: calendar)
     }
 
     /// 가족 월 소득 — 구성원마다 적은 월급 · 기타 수입의 합, 아무도 안 적었으면 계획의 한 칸.

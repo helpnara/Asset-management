@@ -580,6 +580,12 @@ jobs:
           # **목돈은 막대에서 뗀다** (291번) — 다섯 주 전에 목돈이 든 자료(`-samplePastLump`). 그 달 위에 ◆ 와 `목돈 +3,000만`,
           # 막대는 달마다 넣는 몫 · 자란 돈만이라 눈금이 다른 달과 같은 크기인지, 아래 줄의 `(목돈 … 포함)` 과 안내 글.
           shoot 83-year-end-months-lump.png -skipOnboarding -seedSampleData -samplePastLump -startTab dashboard -startYearEnd -yearEndPage months
+          # 2.1 계획은 그대로 · 실제는 따로 (292번) — `실제 넣는 금액` 화면(계획대로 / 일곱 달째 덜 넣는 중 — 묻는 구역까지),
+          # 현황판 `지금 할 일` 의 줄, 새로워진 것의 새 묶음.
+          shoot 84-actual-contribution-empty.png -skipOnboarding -seedSampleData -startTab plan -startActualContribution
+          shoot 85-actual-contribution-under.png -skipOnboarding -seedSampleData -sampleActualContribution -startTab plan -startActualContribution
+          shoot 86-now-under-contribution.png -skipOnboarding -seedSampleData -sampleActualContribution -startTab dashboard -dashboard.cardOrder "weekly,hero,principle,diary,roadmap,trajectory"
+          shoot 87-whats-new-following.png -skipOnboarding -seedSampleData -startTab dashboard -showWhatsNew -whatsNew.seenEdition 5
           # 64: 큰 글자에서 `새해에 다시 볼 것` — 줄 넷과 단추 둘이 깨지지 않는지.
           shoot 64-year-end-new-year-large-text.png -skipOnboarding -seedSampleData -startTab dashboard -startYearEnd -yearEndPage newYear -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           # 2.0 ④ 읽기 · 안전 (284번). 65: `만약에` 의 `한 번 눌러 보기` 에서 `시장이 30% 빠지면` 을 켠 모습

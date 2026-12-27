@@ -55,6 +55,8 @@ struct DashboardView: View {
     @AppStorage(DashboardCard.hiddenKey) private var hiddenCardsRaw = ""
     /// **이번 달 적립을 이 달에 열어 봤나** (282번) — 열어 본 순간 `지금 할 일` 의 그 줄이 사라지게 여기서 쥔다.
     @AppStorage(ContributionSeen.key) private var contributionSeenMonth = ""
+    /// `조금 더 지켜봅니다` 로 미뤄 둔 날 (292번).
+    @AppStorage(ContributionFollow.snoozeKey) private var contributionSnoozedUntil = 0.0
     /// 이 기기에서 끝까지 넘겨 본 결산의 해 (283번) — `지금 할 일` 의 결산 줄이 이것으로 꺼진다.
     @AppStorage(YearEndSeen.key) private var yearEndSeenYear = 0
     /// 세제혜택 고려 (279번) — 자산 탭의 한 줄과 같은 방식으로 나눈 몫을 읽는다.
@@ -351,6 +353,18 @@ struct DashboardView: View {
                 }
             }
 
+            // **계획보다 덜 넣는 중** (292번) — `계획` 탭의 `실제 넣는 금액` 에 계획보다 적게 적어 둔 동안. 계획은 그대로
+            // 두고 따라가게 하는 줄이다. 여섯 달이 넘으면 글이 "정할 때입니다" 로 바뀌고, 그 화면이 한 번 묻는다.
+            if let deviation = contributionDeviation, deviation.isUnder {
+                nowRule
+                nowRow(icon: "arrow.down.right.circle", title: ContributionFollow.title(deviation),
+                       detail: ContributionFollow.detail(
+                           deviation, asksReview: ContributionFollow.asksReview(deviation, snoozedUntil: contributionSnoozedUntil))) {
+                    AppRoute.shared.wantsActualContribution = true
+                    AppRoute.shared.selectedTab = RootView.Tab.plan
+                }
+            }
+
             // **계획 다시 보기** (43번) — 계획을 마지막으로 고친 지 1년이 넘었을 때. 주간 점검은 숫자를 적는 일이고
             // 기대수익률 · 물가 · 목표 금액은 그대로 20년을 간다 — 한 해에 한 번은 가정을 다시 본다.
             if let years = planYears {
@@ -546,7 +560,8 @@ struct DashboardView: View {
     private var attributionRows: [AttributionRow] {
         guard let plan, let latest = snapshots.last else { return [] }
         let calendar = Calendar.app
-        let monthly = plan.effectiveMonthlyContribution(members: members)
+        // 그때그때의 금액으로 센다 (292번) — 금액을 올려도 지난 줄은 그대로고, 실제 넣는 금액을 적어 두었으면 그 금액으로.
+        let schedule = plan.contributionSchedule(members: members, calendar: calendar)
         let end = Money(minorUnits: latest.netWorthMinor, currency: .krw)
 
         func row(_ label: String, before boundary: Date) -> AttributionRow {
@@ -565,7 +580,6 @@ struct DashboardView: View {
             let sameYear = calendar.isDate(base.weekAnchor, equalTo: latest.weekAnchor, toGranularity: .year)
             let baseText = sameYear ? DateText.short(base.weekAnchor) : DateText.full(base.weekAnchor)
             let shown = before == nil || farBefore ? "\(label) · \(baseText)부터" : label
-            let days = calendar.dateComponents([.day], from: base.weekAnchor, to: latest.weekAnchor).day ?? 0
             let lumpEvents = cashEvents
                 // **날짜로 견준다** (199번 B4) — 월간 회고(194번 3단계)와 같은 규칙. 목돈은 만든 시각을
                 // 들고 있어서, 점검한 토요일 오전에 넣은 목돈이 그 주에서 빠지고 다음 주로 넘어갔다.
@@ -576,7 +590,8 @@ struct DashboardView: View {
             let lumps = lumpEvents.reduce(Money.zero(.krw)) { $0 + $1.amount }
             let split = ChangeAttribution.estimate(
                 from: Money(minorUnits: base.netWorthMinor, currency: .krw), to: end,
-                monthlyContribution: monthly, days: days, lumpSums: lumps)
+                schedule: schedule, since: base.weekAnchor, until: latest.weekAnchor,
+                lumpSums: lumps, calendar: calendar)
             return AttributionRow(id: label, label: shown, split: split,
                                   lumps: lumpEvents.map { LumpNote(id: $0.id, label: $0.label, date: $0.date) })
         }
@@ -636,7 +651,7 @@ struct DashboardView: View {
                         Rectangle().fill(Color.rule).frame(height: 1)
                     }
                 }
-                Text("넣은 돈은 계획의 월 적립을 날수로 나눠 어림한 값이고, 목돈 이벤트는 날짜대로 더했습니다. 자란 돈은 증감에서 그것을 뺀 나머지입니다.")
+                Text("넣은 돈은 그때그때의 월 적립을 날수로 나눠 어림한 값이고, 목돈 이벤트는 날짜대로 더했습니다. 자란 돈은 증감에서 그것을 뺀 나머지입니다.")
                     .font(.scaled(11))
                     .foregroundStyle(Color.faint)
                     .lineSpacing(3)
@@ -947,6 +962,19 @@ struct DashboardView: View {
 
     private var planGap: PlanTrack.Gap? {
         PlanTrack.gap(planProjection, actual: rollup.netWorth)
+    }
+
+    /// 지금 계획과 다르게 넣고 있나 (292번) — `계획` 탭 → `실제 넣는 금액` 에 적어 둔 것으로 본다.
+    private var contributionDeviation: ContributionSchedule.Deviation? {
+        guard let plan, !plan.isGone else { return nil }
+        return plan.contributionSchedule(members: members).deviation(asOf: .now)
+    }
+
+    /// 계획선이 출발한 뒤로 계획보다 덜(더) 넣은 몫 — 어림. 다르게 넣은 적이 없으면 nil.
+    private var contributionShortfall: Money? {
+        guard let plan, !plan.isGone, let anchor = PlanTrack.anchor(plan: plan, snapshots: snapshots) else { return nil }
+        let amount = plan.contributionSchedule(members: members).shortfall(from: anchor.date, to: .now)
+        return amount.minorUnits == 0 ? nil : amount
     }
 
     /// 계획선이 그려질 수 있나. 범례가 이걸 보고 줄을 넣는다.
@@ -1275,6 +1303,13 @@ struct DashboardView: View {
         }
         if let gap = planGap {
             facts.append(.init(label: "계획선 대비", value: gap.compact))
+            // **왜 벌어졌나** (292번) — 계획과 다르게 넣은 몫과 그 밖(시장 등)으로 나눈다. 다르게 넣은 적이 없으면 안 적는다.
+            if let short = contributionShortfall {
+                let rest = Money(minorUnits: gap.delta.minorUnits - short.minorUnits, currency: .krw)
+                facts.append(.init(label: short.minorUnits < 0 ? "· 덜 넣은 몫" : "· 더 넣은 몫",
+                                   value: Won.compact(short, sign: .always)))
+                facts.append(.init(label: "· 그 밖 (시장 등)", value: Won.compact(rest, sign: .always)))
+            }
         }
         facts.append(.init(label: "가정", value: "연 \(PercentFormatter.oneDecimal(plan.annualReturn.fraction))% · 은퇴 후 \(PercentFormatter.oneDecimal(plan.postRetirementReturn.fraction))% · 물가 \(PercentFormatter.oneDecimal(plan.inflation.fraction))%"))
         return facts

@@ -52,6 +52,8 @@ struct PlanTabView: View {
         case principles
         case milestones
         case todos
+        /// 실제 넣는 금액 (292번) — 계획과 다르게 넣을 때만 적는 줄.
+        case actualContribution
     }
 
     var body: some View {
@@ -80,6 +82,7 @@ struct PlanTabView: View {
                 case .principles: PrincipleListView()
                 case .milestones: MilestoneListView()
                 case .todos: TodoListView()
+                case .actualContribution: ActualContributionView()
                 }
             }
             .onChange(of: route.planMode) { _, _ in
@@ -105,6 +108,12 @@ struct PlanTabView: View {
                 guard wants else { return }
                 route.wantsTodos = false
                 open(.todos)
+            }
+            // 현황판 `지금 할 일` 의 `계획보다 … 덜 넣는 중` 줄 (292번).
+            .onChange(of: route.wantsActualContribution, initial: true) { _, wants in
+                guard wants else { return }
+                route.wantsActualContribution = false
+                open(.actualContribution)
             }
         }
     }
@@ -135,6 +144,7 @@ struct PlanTabView: View {
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-startTodos") { return [.todos] }
         if arguments.contains("-startPrinciples") { return [.principles] }
+        if arguments.contains("-startActualContribution") { return [.actualContribution] }
         return []
     }
 }

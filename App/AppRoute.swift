@@ -49,6 +49,8 @@ final class AppRoute {
     var wantsPrinciples = false
     /// 현황판의 챙길 것 줄 · 챙길 것 알림을 누르면 계획 탭의 챙길 것 목록까지 밀어 넣는다 (172 · 280 · 281번).
     var wantsTodos = false
+    /// 현황판 `지금 할 일` 의 `계획보다 … 덜 넣는 중` 줄을 누르면 계획 탭의 `실제 넣는 금액` 까지 밀어 넣는다 (292번).
+    var wantsActualContribution = false
     /// 현황판 `지금 할 일` 의 `이번 달 적립` · 점검 완료의 `다음에 볼 것` 을 누르면 자산 탭에서 이번 달 적립 시트까지 연다 (282번).
     /// CI 스크린샷은 `-startContribution` 으로 바로 연다.
     var wantsContribution = ProcessInfo.processInfo.arguments.contains("-startContribution")

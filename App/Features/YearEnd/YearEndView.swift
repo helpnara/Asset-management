@@ -126,6 +126,7 @@ struct YearEndView: View {
                                           incomes: incomes, diary: diary, logs: logs)
         bars = PeriodBars.months(from: period.start, to: period.end, points: weeklyValues,
                                  monthlyContribution: monthlyContribution,
+                                 schedule: plan?.contributionSchedule(members: members),
                                  lumps: lumps)
         let tolerance = plan?.driftTolerance ?? Allocation.Tolerance()
         driftCount = members.reduce(0) { $0 + $1.driftingHoldingCount(tolerance: tolerance) }
@@ -224,7 +225,7 @@ struct YearEndView: View {
         }
 
         if summary.attribution != nil {
-            footnote("넣은 돈은 계획의 월 적립을 날수로 나눠 어림한 값입니다.")
+            footnote("넣은 돈은 그때그때의 월 적립을 날수로 나눠 어림한 값입니다.")
         }
     }
 
@@ -257,7 +258,8 @@ struct YearEndView: View {
 
         // 연간 회고의 그림 그대로 (276 · 277번).
         RetrospectiveChart(period: period, points: weeklyValues,
-                           monthlyContribution: monthlyContribution, lumps: lumps)
+                           monthlyContribution: monthlyContribution,
+                           schedule: plan?.contributionSchedule(members: members), lumps: lumps)
 
         // 자란 돈(증감 − 넣은 돈)으로 고른다. 자란 달 · 줄어든 달이 없으면 그 줄도 없다.
         let extremes = YearEnd.extremes(of: bars)
@@ -426,7 +428,8 @@ struct YearEndView: View {
 
         confirmSection
 
-        footnote("넣은 돈 어림은 계획의 매월 적립으로 셉니다. 금액을 고치면 지난 회고의 넣은 돈 · 자란 돈 어림도 새 금액으로 다시 셉니다.")
+        // 292번부터 넣은 돈은 그때의 금액으로 센다 — 올려도 지난 회고는 움직이지 않는다(예전 글은 그 반대를 알렸다).
+        footnote("금액을 올리면 그날부터의 계획선과 넣은 돈 어림이 새 금액을 씁니다. 지나온 계획선과 지난 회고는 그대로입니다.")
     }
 
     /// `매월 적립` 줄 — 지금 금액과 계획의 가정, 그리고 관리자에게는 `…으로 올리기`.

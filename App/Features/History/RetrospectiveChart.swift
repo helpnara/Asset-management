@@ -17,6 +17,8 @@ struct RetrospectiveChart: View {
     let period: Retrospective.Period
     let points: [WeeklyValue]
     let monthlyContribution: Money
+    /// 계획 금액을 고친 날과 실제 넣는 금액 (292번) — 달마다 그때의 금액으로 센다. 없으면 금액 하나로.
+    var schedule: ContributionSchedule?
     let lumps: [DatedAmount]
 
     @AppStorage(AmountPrivacy.key) private var hideAmounts = false
@@ -31,7 +33,7 @@ struct RetrospectiveChart: View {
 
     private var bars: [MonthBar] {
         PeriodBars.months(from: period.start, to: period.end, points: points,
-                          monthlyContribution: monthlyContribution, lumps: lumps)
+                          monthlyContribution: monthlyContribution, schedule: schedule, lumps: lumps)
     }
 
     private var weekly: [WeeklyValue] {

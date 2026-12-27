@@ -65,7 +65,7 @@ enum DataFingerprint {
             ("문서 글귀", ["title", "asOfNote", "declaration"]),
             ("기간", ["startYear", "retirementYear", "horizonYear", "startedOn"]),
             ("적립", ["monthlyContributionMinor", "contributionGrowthBP",
-                     "usesMemberContributions", "contributionOrderRaw"]),
+                     "usesMemberContributions", "contributionOrderRaw", "actualContributionStepsRaw"]),
             ("수익률", ["annualReturnBP", "postRetirementReturnBP", "inflationBP",
                        "lowYieldReturnBP", "realEstateReturnBP", "bondReturnBP", "commodityReturnBP"]),
             ("은퇴 이후", ["monthlySpendingMinor", "annualHobbyMinor", "annualMedicalMinor",

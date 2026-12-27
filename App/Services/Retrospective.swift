@@ -134,7 +134,6 @@ enum Retrospective {
 
         var attribution: ChangeAttribution?
         if let base, let last, let plan {
-            let days = calendar.dateComponents([.day], from: base.weekAnchor, to: last.weekAnchor).day ?? 0
             let lumps = cashEvents
                 // 날짜로 견준다 — 목돈은 만든 시각을 들고 있어서, 기준 토요일 오후에 받은
                 // 목돈이 빠지거나 두 번 세였다. 예상선(`eventMonth`)과 같은 규칙 (194번 3단계).
@@ -146,8 +145,9 @@ enum Retrospective {
             attribution = ChangeAttribution.estimate(
                 from: Money(minorUnits: base.netWorthMinor, currency: .krw),
                 to: Money(minorUnits: last.netWorthMinor, currency: .krw),
-                monthlyContribution: plan.effectiveMonthlyContribution(members: members),
-                days: days, lumpSums: lumps)
+                // 그때그때의 금액으로 — 계획 금액을 고친 날과 실제 넣는 금액을 적어 둔 구간을 따른다 (292번).
+                schedule: plan.contributionSchedule(members: members, now: now, calendar: calendar),
+                since: base.weekAnchor, until: last.weekAnchor, lumpSums: lumps, calendar: calendar)
         }
 
         // 기간 안의 토요일 — 오늘까지만. 아직 안 온 주를 빠뜨렸다고 세지 않는다.

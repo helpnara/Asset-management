@@ -142,6 +142,12 @@ enum SampleData {
         // 체험 자료는 처음부터 투자자산 기준이다 (257번) — 목표를 옮기는 일이 돌지 않게.
         plan.mixToleranceBP = Plan.investableBasisMarker
         plan.monthlyContributionMinor = 4_100_000
+        // **계획보다 덜 넣는 중** (292번) — CI 가 `실제 넣는 금액` 화면과 현황판의 줄을 찍을 때만
+        // (`-sampleActualContribution`). 일곱 달 전부터 매월 50만원 적게 — 여섯 달이 넘어 묻는 구역까지 보인다. 예시 수치.
+        if ProcessInfo.processInfo.arguments.contains("-sampleActualContribution") {
+            let since = Calendar.app.date(byAdding: .month, value: -7, to: .now) ?? .now
+            plan.setActualContribution(Money(minorUnits: 3_600_000, currency: .krw), from: since)
+        }
         plan.annualReturnBP = 800
         plan.contributionGrowthBP = 300
         plan.inflationBP = 200

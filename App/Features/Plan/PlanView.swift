@@ -17,6 +17,8 @@ struct PlanView: View {
     @Fetched(sort: \IncomeStream.sortIndex) private var incomes: [IncomeStream]
     @Fetched(sort: \Member.sortIndex) private var members: [Member]
     @State private var editingEvent: CashEvent?
+    /// 고르고 아직 확인하지 않은 `최초 계획 수립일` (292번).
+    @State private var pendingStartedOn: Date?
     /// 방금 만든 것의 id — 편집 시트의 `취소` 가 지운다 (104번).
     @State private var newIDs: Set<UUID> = []
     /// 지우기를 기다리는 것 (181번). 확인 창은 화면에 한 장씩이다.
@@ -94,6 +96,14 @@ struct PlanView: View {
                 // **값은 안 남긴다** — 이력이 금액 목록이 되면 안 된다.
                 ChangeLogger.planChanged(labels: Plan.changedLabels(from: from, to: plan.editFingerprint),
                                          in: context)
+                // **지나온 계획선을 다시 그리는 고침은 얼마에서 얼마로까지 남긴다** (292번). 금액이 아니라 비율 · 날짜라
+                // 이력이 금액 목록이 되지 않는다. 계획이 언제 어떻게 움직였는지 돌아볼 수 있어야 한다.
+                let moved = Plan.planLineChanges(from: from, to: plan.editFingerprint)
+                if !moved.isEmpty {
+                    ChangeLogger.record(.other, subject: "계획",
+                                        summary: "지나온 계획선을 다시 그림 — " + moved.joined(separator: " · "),
+                                        in: context)
+                }
             }
         }
         // 금액 칸의 `만 · 억 · 완료` 띠 (152번 3-1).
@@ -243,6 +253,14 @@ struct PlanView: View {
                 } else {
                     readOnlyMoney("매월 적립", plan.monthlyContributionMinor)
                 }
+                // **실제 넣는 금액** (292번) — 계획 금액은 그대로 두고, 다르게 넣고 있을 때만 따로 적는다.
+                NavigationLink(value: PlanTabView.Destination.actualContribution) {
+                    LabeledContent("실제 넣는 금액") {
+                        Text(actualSummary(plan))
+                            .font(.figure(15, weight: .medium))
+                            .foregroundStyle(Color.bodyText)
+                    }
+                }
                 percentRow("적립액 연 증가율", bind.contributionGrowthBP, range: 0...1000, step: 50)
                 if canManageHousehold {
                     Toggle("구성원별로 나눠 넣기", isOn: bind.usesMemberContributions)
@@ -251,9 +269,10 @@ struct PlanView: View {
                                 plan.usesMemberContributions ? "켬" : "끔")
                 }
             } footer: {
-                Text(plan.usesMemberContributions
-                     ? "아래에서 사람마다 넣습니다. 합계가 궤적에 쓰입니다."
-                     : "가구 전체의 월 적립 합계입니다. 사람마다 나누고 싶으면 위 스위치를 켜세요.")
+                Text((plan.usesMemberContributions
+                      ? "아래에서 사람마다 넣습니다. 합계가 궤적에 쓰입니다."
+                      : "가구 전체의 월 적립 합계입니다. 사람마다 나누고 싶으면 위 스위치를 켜세요.")
+                     + " 계획과 다르게 넣고 있으면 계획 금액을 고치지 말고 실제 넣는 금액에 적으세요 — 계획선은 그대로 두고 넣은 돈 어림만 따라갑니다.")
             }
 
             if plan.usesMemberContributions { memberContributionSection }
@@ -263,7 +282,7 @@ struct PlanView: View {
                 percentRow("은퇴 후 기대수익률", bind.postRetirementReturnBP, range: 0...1500, step: 25)
                 percentRow("물가상승률", bind.inflationBP, range: 0...800, step: 25)
             } footer: {
-                Text("은퇴 뒤에는 안전자산 비중이 커져 수익률이 내려갑니다. 은퇴 후 기대수익률은 보수적으로 5%가 기본입니다. 입력한 가정에 따른 계산이며 미래 수익을 보장하지 않습니다.")
+                Text("은퇴 뒤에는 안전자산 비중이 커져 수익률이 내려갑니다. 은퇴 후 기대수익률은 보수적으로 5%가 기본입니다. 입력한 가정에 따른 계산이며 미래 수익을 보장하지 않습니다. 연 기대수익률을 고치면 지나온 계획선도 처음부터 다시 그려져 계획 대비 차이가 달라집니다 — 고친 것은 변경 이력에 남습니다.")
             }
 
             Section {
@@ -288,9 +307,46 @@ struct PlanView: View {
             // **맨 아래로 내렸다** (152번 2-6) — 자주 보는 값이 아니다.
             Section {
                 if canManageHousehold {
+                    // **바로 쓰지 않고 한 번 묻는다** (292번). 이 날짜 뒤의 첫 기록이 계획선의 출발점이라, 옮기면
+                    // 지금까지의 계획 대비 차이가 새로 계산된다 — 못 따라간 흔적이 한 번에 지워질 수 있다.
                     DateField("최초 계획 수립일",
                               date: Binding(get: { plan.startedOn ?? .now },
-                                            set: { plan.startedOn = $0 }))
+                                            set: { newValue in
+                                                // 아직 날짜가 없던 계획은 묻지 않는다 — 옮길 출발점이 없다.
+                                                guard let current = plan.startedOn else {
+                                                    plan.startedOn = newValue
+                                                    return
+                                                }
+                                                if Calendar.app.isDate(newValue, inSameDayAs: current) {
+                                                    pendingStartedOn = nil
+                                                    return
+                                                }
+                                                pendingStartedOn = newValue
+                                            }))
+                    // 말풍선 달력이 닫히는 중에 알림 창을 띄우면 겹친다 — 창 대신 줄 아래에 한 번 묻는다.
+                    if let pending = pendingStartedOn {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("\(DateText.full(pending)) 로 고칠까요?")
+                                .font(.scaled(14, weight: .semibold))
+                                .foregroundStyle(Color.ink)
+                            Text("이 날짜 뒤의 첫 기록이 계획선의 출발점이 됩니다. 지금까지의 계획 대비 차이가 새로 계산됩니다 — 계획을 처음 세운 날이 맞을 때만 고치세요.")
+                                .font(.scaled(12))
+                                .foregroundStyle(Color.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                            HStack(spacing: 16) {
+                                Button("날짜 고치기") {
+                                    plan.startedOn = pending
+                                    pendingStartedOn = nil
+                                }
+                                .buttonStyle(.borderless)
+                                Button("그대로 둡니다") { pendingStartedOn = nil }
+                                    .buttonStyle(.borderless)
+                                    .foregroundStyle(Color.muted)
+                            }
+                            .font(.scaled(13, weight: .medium))
+                        }
+                        .padding(.vertical, 4)
+                    }
                 } else {
                     readOnlyRow("최초 계획 수립일",
                                 DateText.full(plan.startedOn ?? .now))
@@ -679,6 +735,13 @@ struct PlanView: View {
 
     /// 보기 전용일 때 `MoneyField` 자리에 세우는 줄. `원` 까지 같이 적는다 —
     /// 안 그러면 한 화면에 `4,100,000 원` 과 `4,100,000` 이 섞인다.
+    /// `실제 넣는 금액` 줄의 값 — 계획대로면 `계획대로`, 다르게 넣는 중이면 그 금액.
+    private func actualSummary(_ plan: Plan) -> String {
+        let schedule = plan.contributionSchedule(members: members.filter { !$0.isGone })
+        guard schedule.deviation(asOf: .now) != nil else { return "계획대로" }
+        return Won.abbreviated(schedule.paid(on: .now), suffix: "원")
+    }
+
     private func readOnlyMoney(_ title: String, _ minorUnits: Int) -> some View {
         readOnlyRow(title, Won.grouped(minorUnits) + " 원")
     }

@@ -75,8 +75,11 @@ public enum PeriodBars {
     }
 
     public static func months(from start: Date, to end: Date, points: [WeeklyValue],
-                              monthlyContribution: Money, lumps: [DatedAmount] = [],
+                              monthlyContribution: Money, schedule: ContributionSchedule? = nil,
+                              lumps: [DatedAmount] = [],
                               calendar: Calendar = .app) -> [MonthBar] {
+        // 일정을 받으면 달마다 그때의 금액으로 센다 (292번). 없으면 예전처럼 금액 하나로.
+        let schedule = schedule ?? ContributionSchedule(fallback: monthlyContribution)
         let sorted = points.sorted { $0.date < $1.date }
         var bars: [MonthBar] = []
         var cursor = start
@@ -90,7 +93,6 @@ public enum PeriodBars {
             var attribution: ChangeAttribution?
             var lumpSum = Money.zero(last.value.currency)
             if let base {
-                let days = calendar.dateComponents([.day], from: base.date, to: last.date).day ?? 0
                 // 회고와 같은 규칙 — 목돈은 날짜로 견준다(기준 토요일 다음 날부터 마지막 토요일까지).
                 let lump = lumps
                     .filter {
@@ -100,8 +102,8 @@ public enum PeriodBars {
                     .reduce(Money.zero(last.value.currency)) { $0 + $1.amount }
                 lumpSum = lump
                 attribution = ChangeAttribution.estimate(from: base.value, to: last.value,
-                                                         monthlyContribution: monthlyContribution,
-                                                         days: days, lumpSums: lump)
+                                                         schedule: schedule, since: base.date, until: last.date,
+                                                         lumpSums: lump, calendar: calendar)
             }
             let values = inMonth.map(\.value.minorUnits)
             bars.append(MonthBar(
