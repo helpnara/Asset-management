@@ -136,8 +136,11 @@ struct SimulationView: View {
         ScrollView {
             VStack(spacing: 14) {
                 headline(plan, current)
-                chartCard(plan, knobs: current, changed: current != Knobs(plan, members: members))
+                // **단추는 맨 위 숫자 바로 아래** (295번). 예전에는 그래프 아래였다 — 탭 첫 화면에 머리가 생기며(294번)
+                // 화면이 69pt 쯤 내려가, 6.3인치에서 단추가 탭 줄 뒤로 가려졌다. 누르면 바뀌는 숫자와 단추가
+                // 화면 크기와 상관없이 한 화면에 있어야 한다(284번의 뜻) — 그래프는 그 아래에서 따라온다.
                 presetCard(plan, current)
+                chartCard(plan, knobs: current, changed: current != Knobs(plan, members: members))
                 knobCard(plan, current)
                 resetRow(plan, current)
                 spreadCard
