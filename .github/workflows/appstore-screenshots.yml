@@ -191,7 +191,7 @@ jobs:
             exit 1
           }
 
-          # 순서 (2.0 · 286번) — ① 궤적 ② 주간 점검 ③ 캡처로 채우기 ④ 지금 할 일 ⑤ 만약에 ⑥ 한 해 결산 ⑦ 가족 ⑧ 진단 ⑨ 서버 없음.
+          # 순서 (2.0 · 286번) — ① 궤적 ② 주간 점검 ③ 캡처로 채우기 ④ 지금 할 일 ⑤ 만약에 ⑥ 한 해 결산 ⑦ 가족 ⑧ 진단 ⑨ 서버 없음 ⑩ 실제 넣는 금액(2.1).
           # 앞의 셋이 검색 결과에 보인다 — "직접 적는 앱" 과 "캡처로 덜 적는다" 를 거기서 말한다 (1.0 은 다섯 장, docs/10 §4).
           # ① 은 현황판 카드 순서를 실행 인자로 바꿔 궤적을 맨 위에 둔다
           #    (`dashboard.cardOrder` 는 AppStorage 라 -키 값 인자로 덮인다).
@@ -209,6 +209,8 @@ jobs:
             shoot "$UDID" "$OUT/7-family.png"      -skipOnboarding -seedSampleData -startTab assets -startFamilyAllocation
             shoot "$UDID" "$OUT/8-diagnostics.png" -skipOnboarding -seedSampleData -startTab lookback -startDiagnostics
             shoot "$UDID" "$OUT/9-no-server.png"   -skipOnboarding -seedSampleData -startTab settings -scrollTo sync
+            # ⑩ 2.1 (292번) — 계획과 다르게 넣는 달을 따로 적는 화면. 평소 CI 의 85번과 같은 인자.
+            shoot "$UDID" "$OUT/10-following.png"  -skipOnboarding -seedSampleData -sampleActualContribution -startTab plan -startActualContribution
             xcrun simctl shutdown "$UDID" || true
           done
 

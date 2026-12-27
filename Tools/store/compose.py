@@ -17,7 +17,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 CAPTIONS = [
-    # 2.0 (286번) — 아홉 장. 파일 이름의 번호 순서와 같아야 한다(`1-trajectory` … `9-no-server`).
+    # 2.0 (286번) 아홉 장 + 2.1 한 장. 파일 이름의 번호 순서와 같아야 한다(`1-trajectory` … `10-following`).
     ("계획선 위인가, 아래인가", "매주 적은 숫자가 은퇴까지 하나의 궤적이 됩니다"),
     ("매주 토요일, 3분", "시세를 가져오지 않습니다. 손으로 적는 그 수고가 계획을 몸에 새깁니다"),
     ("캡처로 채우기", "증권사 화면 캡처를 기기 안에서 읽어 미리 채웁니다. 캡처는 어디로도 보내지 않습니다"),
@@ -27,6 +27,8 @@ CAPTIONS = [
     ("노후는 가족 단위입니다", "넷이 각자의 궤적과 가족 총합을 같은 화면에서 봅니다"),
     ("규칙이 스스로 감시합니다", "4% 규칙 · 부동산 비중 · 국가 배분 — 기준은 전부 내가 정합니다"),
     ("서버가 없습니다", "통신도 광고도 없습니다. 자료는 내 기기와 내 iCloud 에만 있습니다"),
+    # 2.1 (292 · 294번, 12-27) — 열 번째 장. 제목은 92pt 한 줄(폭 1140)에 들어가야 한다 — 한글 열두 자 안쪽.
+    ("계획은 그대로, 실제는 따로", "계획과 다르게 넣는 달은 따로 적습니다. 계획선은 움직이지 않고, 따라가는지를 앱이 알려 줍니다"),
 ]
 
 FONT_CANDIDATES = [
@@ -112,7 +114,8 @@ def compose(source: Path, target: Path, title: str, subtitle: str, kind: str) ->
 def main() -> None:
     source_dir, target_dir, kind = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
     target_dir.mkdir(parents=True, exist_ok=True)
-    sources = sorted(source_dir.glob("*.png"))
+    # 번호 순서로 — 글자 순서로 세우면 `10-…` 이 `1-…` 과 `2-…` 사이에 낀다.
+    sources = sorted(source_dir.glob("*.png"), key=lambda p: int(p.name.split("-")[0]))
     if len(sources) != len(CAPTIONS):
         sys.exit(f"원본 {len(sources)}장, 문장 {len(CAPTIONS)}개 — 수가 맞아야 한다")
     for source, (title, subtitle) in zip(sources, CAPTIONS):
