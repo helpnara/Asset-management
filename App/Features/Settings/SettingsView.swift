@@ -198,6 +198,7 @@ struct SettingsView: View {
                 notificationsUndetermined = status == .notDetermined
             }
             }
+            .tabListMargins()
             .readableWidth()
             .syncRefreshable(note: $refreshNote)
             // 다른 탭과 같은 머리 (294번) — 윗줄은 앱 이름과 판 번호.

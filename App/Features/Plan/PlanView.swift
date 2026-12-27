@@ -52,6 +52,8 @@ struct PlanView: View {
                 MissingPlanView()
             }
         }
+        // 카드가 머리의 제목 · 현황판의 카드와 같은 자리에서 시작하게 (294번).
+        .tabListMargins()
         // 넓은 화면에서 라벨과 금액이 화면 양 끝으로 벌어지지 않게 (161번).
         .readableWidth()
         // **대표의 은퇴 목표가 계획의 은퇴 연도다** (168번). 대표가 바뀌거나

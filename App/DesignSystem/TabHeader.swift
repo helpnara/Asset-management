@@ -88,8 +88,30 @@ struct FormHeader: View {
             .font(.scaled(15, weight: .bold))
             .foregroundStyle(Color.ink)
             .textCase(nil)
-            // 카드의 왼쪽 가장자리에서 시작한다 — 현황판의 머리글이 서는 자리(가장자리 20)와 같다.
-            .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 8, trailing: 0))
+            // 카드(가장자리 16)보다 4 안쪽 — 큰 제목과 현황판의 머리글이 서는 자리(가장자리 20)와 같다.
+            .listRowInsets(EdgeInsets(top: 12, leading: 4, bottom: 8, trailing: 0))
+    }
+}
+
+/// **탭 첫 화면의 목록 · 폼이 서는 자리** (294번) — 카드가 현황판 · 돌아보기의 카드와 같은 데서 시작하게 한다.
+///
+/// 아이폰은 시스템이 주는 가장자리가 이미 16 이라 건드리지 않는다. 넓은 화면에서는 `readableWidth` 로 묶은 폭 안에서
+/// 시스템 가장자리가 8 남짓으로 줄어, 카드가 머리의 제목보다 12 나 왼쪽으로 나가 있었다 — 거기서만 16 을 준다.
+/// `top` 은 첫 구역에 이름이 없는 목록(자산)의 위쪽 빈 틈을 줄일 때만 준다.
+struct TabListMargins: ViewModifier {
+    var top: CGFloat?
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    func body(content: Content) -> some View {
+        content
+            .contentMargins(.horizontal, sizeClass == .regular ? Card.margin : nil, for: .scrollContent)
+            .contentMargins(.top, top, for: .scrollContent)
+    }
+}
+
+extension View {
+    func tabListMargins(top: CGFloat? = nil) -> some View {
+        modifier(TabListMargins(top: top))
     }
 }
 

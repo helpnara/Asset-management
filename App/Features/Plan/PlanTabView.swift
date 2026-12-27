@@ -52,7 +52,7 @@ struct PlanTabView: View {
 
     /// `2049년 은퇴 · 23년 남음` — 계획의 `기간` 구역에 있는 두 값. 계획이 아직 없으면 앱 이름.
     private var headerEyebrow: String {
-        guard let plan = Plan.primary(plans), !plan.isGone, !plan.isUntouched else { return "느린 부자" }
+        guard let plan = Plan.primary(plans), !plan.isGone else { return "느린 부자" }
         return "\(plan.retirementYear)년 은퇴 · \(plan.yearsToRetirement)년 남음"
     }
 

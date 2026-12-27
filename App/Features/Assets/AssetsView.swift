@@ -476,6 +476,8 @@ struct AssetsView: View {
             }
         }
         .listStyle(.insetGrouped)
+        // 찾기 칸 바로 아래에서 시작한다 — 첫 구역에 이름이 없어 시스템이 주는 위쪽 틈이 컸다 (294번).
+        .tabListMargins(top: 12)
     }
 
     private func memberHeader(_ member: Member) -> some View {
