@@ -10,6 +10,68 @@
 > **그래서 2.0(12-25 공개)은 이미 나가 미리 내는 기간을 못 맞춘다** — 다음 큰 업데이트(2.1) 공개 3주 전에 `App Enhancements` 로 내는 것이 맞는 길이다.
 > 아래 영어 본문은 그때 설명 칸에 맞게 줄여 쓴다. (도움말 쪽 사실은 페이지가 길어 요약으로 읽었다 — 낼 때 화면에서 다시 본다.)
 
+## ★ 2.1 신청 — `App Enhancements` (2026-12-27 사용자: *"에디터 추천을 2.1에 신청하자."*)
+
+**순서(한국 시간).** ① 신청을 먼저 낸다(App Store Connect → `Featuring Nominations` → `App Enhancements`) ② 그동안 2.1(TestFlight 211)을 쓰며 고친다
+③ 01-11 주에 심사 제출 — **수동 출시** ④ 공개일에 `이 버전 출시`. 신청은 공개 3주 전이 안전하다 — **12-30 까지 내면 공개일은 2027-01-20(수)** 로 잡는다
+(권하는 날 — 사용자가 바꾸면 여기와 [05](05-roadmap.md) 출시 일정을 함께 고친다). 칸 이름은 낼 때 화면에서 다시 본다(12-25 에 요약으로만 읽었다).
+
+| 칸 | 넣을 것 |
+|---|---|
+| 종류 | `App Enhancements` (낸 뒤에는 못 바꾼다) |
+| 이름 | `Slow Rich 2.1 — Stay on plan` |
+| 공개일 | 2027-01-20 |
+| 관련 앱 · 나라 | 느린 부자 · 대한민국 |
+| 참고 URL (다섯까지) | <https://apps.apple.com/kr/app/id6809116693> · <https://helpnara.github.io/Asset-management/> · <https://helpnara.github.io/Asset-management/privacy-policy/> · (선택) 유튜브 1분 사용법 영상 주소 |
+
+**설명 (English)**
+
+```
+Slow Rich turns retirement planning into a weekly family habit. Every Saturday
+the family writes down their balances by hand — by design the app does not link
+to banks or fetch quotes — and sees one line against the plan, all the way to
+retirement.
+
+Version 2.1 is about staying on plan. A plan is an anchor: it should not move
+every time life does. When a family saves less (or more) than planned, they note
+the actual amount separately instead of editing the plan. The plan line stays
+where it was, and the app says the gap in plain words — "saving ₩500,000 less
+than planned each month, 4 months now" — and shows how much of the gap is missed
+saving and how much is the market. Only after six months off plan does it ask
+once: return to the plan, or revise it.
+
+Also new this winter (2.0, Dec 25): a year-end review that ends with next
+year's plan, and clearer charts.
+
+Free. No ads, no purchases, no server, no analytics — "Data Not Collected".
+Data stays on the device and in the user's own iCloud; family members share one
+plan through CloudKit sharing.
+```
+
+**도움이 될 말 (English)**
+
+```
+• Timing: January is when Korean households set the year's saving plan and file
+  the year-end tax settlement. 2.1 ships on Jan 20 for that moment.
+• Different by design: no bank linking. Writing the number yourself is the
+  habit; the app makes that three-minute ritual pleasant.
+• Family-first: CloudKit sharing with per-member edit permissions — parents and
+  grown children see one plan.
+• Privacy as architecture: zero outbound network calls.
+• Native throughout: SwiftUI, Swift Charts, Core Data + CloudKit, Dynamic Type,
+  light and dark, iPhone and iPad.
+• (optional) Made by one family for its own retirement plan, without a Mac —
+  built, tested and shipped entirely through CI.
+```
+
+**한국어(뜻 맞추기용).** 느린 부자는 노후 준비를 매주의 가족 습관으로 만듭니다. 2.1 은 "계획을 따라가기" 입니다 — 계획은 닻이라 자주 움직이면 안 됩니다.
+계획보다 덜(더) 넣게 되면 계획을 고치지 않고 실제 금액을 따로 적습니다. 계획선은 그대로 있고, 앱이 차이를 말로 알려 주며("계획보다 매달 50만원 덜 넣는 중 ·
+4달째") 그 차이가 덜 넣은 몫인지 시장인지 나눠 보입니다. 여섯 달 넘게 어긋났을 때만 한 번 묻습니다 — 다시 계획대로, 아니면 계획 수정. 예시 금액이다.
+
+**낸 뒤 할 일.** 제출 때 스토어 스크린샷 한 장을 2.1 의 `실제 넣는 금액` · `지금 할 일` 줄로 바꿀지 정한다(편집자는 제품 페이지를 본다) · 새로운 기능 글 · 프로모션 텍스트를 같은 말로.
+
+---
+
 ~~출시 2주 전에~~ **1.0 은 10-07 공개됐다 — 다음 큰 업데이트 · 연초 시즌 2주 전에** <https://developer.apple.com/contact/app-store/promote/> 에서 낸다
 (docs/10 §5). **12-21 에 상기한다** — 신년 프로모션 텍스트와 함께 연초 시즌 전에 낸다. 양식은 영어가 안전하다. 아래 영어를 붙여 넣고, 한국어는 뜻을
 맞추기 위한 것이다. 실제 금액 · 가족 이름은 어디에도 없다.
