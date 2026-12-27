@@ -46,16 +46,20 @@ const PROFILES = {
   iphone: {
     W: 886, H: 1920, TOP: 300, titleTop: 96, titleSize: 62, subTop: 186, subSize: 34,
     file: "app-preview-886x1920.mp4",
-    //   raw.mp4 = 2.0 녹화 (2026-12-17 녹화 11번, 1206×2622 원본 크기 그대로). 구간은 1초 · 0.25초 간격 장면표를 보고 골랐다.
+    //   **2.1 (2026-12-27 녹화 13번)** — 294 로 탭 머리가, 295 로 `만약에` 의 순서(금액 → 단추 → 그래프)가 바뀌어 다시 녹화했다.
+    //   raw.mp4 = 2.1 녹화 (1206×2622). 점검 완료 · 현황판 · 만약에 · 진단은 여기서 골랐다(1초 · 0.25초 간격 장면표).
+    //   raw-2.0.mp4 = 2.0 녹화 (12-17 녹화 11번). **점검 두 토막만 여기서 쓴다** — 13번 녹화는 치는 동안 프레임이 빠져
+    //   `4` 한 글자 뒤에 곧장 점검 완료로 넘어갔다(다 친 화면이 없다). 점검 창은 2.0 과 2.1 이 같다(같은 순간의
+    //   프레임을 겹쳐 보니 커서 깜박임 78픽셀만 달랐다).
     //   점검은 **치기 전** 과 **다 친 뒤** 두 토막 — 한 글자씩 치는 18초 동안은 반쪽 숫자에 "30%↑" 가 번쩍인다.
-    //   만약에는 단추 셋을 누르는 19초를 2.3배로 줄였다 (CI 에서는 누를 때마다 5초쯤 걸린다).
+    //   만약에는 단추 셋을 누르는 19.5초를 2.3배로 줄였다 (CI 에서는 누를 때마다 5초쯤 걸린다).
     scenes: [
-      { key: "review", src: "raw.mp4", from: 203.4, to: 205.8, speed: 1 },
-      { key: "review", src: "raw.mp4", from: 223.55, to: 230.2, speed: 1.5 },
-      { key: "complete", src: "raw.mp4", from: 243.3, to: 246.8, speed: 1 },
-      { key: "dashboard", src: "raw.mp4", from: 266.9, to: 275.6, speed: 1.3 },
-      { key: "simulation", src: "raw.mp4", from: 295.6, to: 314.8, speed: 2.3 },
-      { key: "diagnostics", src: "raw.mp4", from: 333.6, to: 338.8, speed: 1 },
+      { key: "review", src: "raw-2.0.mp4", from: 203.4, to: 205.8, speed: 1 },
+      { key: "review", src: "raw-2.0.mp4", from: 223.55, to: 230.2, speed: 1.5 },
+      { key: "complete", src: "raw.mp4", from: 98.6, to: 102.1, speed: 1 },
+      { key: "dashboard", src: "raw.mp4", from: 117.0, to: 125.7, speed: 1.3 },
+      { key: "simulation", src: "raw.mp4", from: 141.0, to: 160.5, speed: 2.3 },
+      { key: "diagnostics", src: "raw.mp4", from: 174.6, to: 179.8, speed: 1 },
     ],
   },
   ipad: {

@@ -2,5 +2,5 @@ review	2.40s	매주 토요일, 직접 적기
 review	4.43s	매주 토요일, 직접 적기
 complete	3.50s	점검 완료, 다음에 볼 것
 dashboard	6.69s	계획선 위인가, 아래인가
-simulation	8.35s	‘만약에’를 눌러 보기
+simulation	8.48s	‘만약에’를 눌러 보기
 diagnostics	5.20s	원칙은 앱이 기억합니다
