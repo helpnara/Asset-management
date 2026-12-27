@@ -57,7 +57,9 @@ const ffmpeg = spawn("ffmpeg", [
 ], { stdio: ["pipe", "inherit", "inherit"] });
 
 const frames = Math.round(duration * FPS);
-for (let i = 0; i < frames; i++) {
+// 구간만 굽기 — PART=0/4 (나눠서 동시에 굽고 ffmpeg concat 으로 잇는다)
+const [part, parts] = (process.env.PART ?? "0/1").split("/").map(Number);
+for (let i = Math.floor(frames * part / parts); i < Math.floor(frames * (part + 1) / parts); i++) {
   await page.evaluate(t => window.render(t), i / FPS);
   const jpg = await page.screenshot({ type: "jpeg", quality: 95 });
   if (!ffmpeg.stdin.write(jpg)) await new Promise(r => ffmpeg.stdin.once("drain", r));
