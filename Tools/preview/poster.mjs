@@ -22,14 +22,14 @@ const work = path.join(out, "work");
 mkdirSync(work, { recursive: true });
 
 // base = 영상의 배치(edit.mjs PROFILES). 그 비율 그대로 W 에 맞춰 키운다.
-// at = 녹화 원본에서 `한 번 눌러 보기` 셋을 다 누른 뒤의 순간 (2.0 녹화 2026-12-17 · 영상의 아이폰 · 아이패드 22.5초).
+// at = 녹화 원본에서 `한 번 눌러 보기` 셋을 다 누른 뒤의 순간 (2.1 녹화 2026-12-27 · 영상의 아이폰 22.5초 · 아이패드 22.7초).
 // 자막은 edit.mjs 의 simulation 과 같게 둔다.
 const TITLE = "‘만약에’를 눌러 보기";
 const SUB = "한 번 누르면 예상 금액이 따라옵니다";
 const POSTERS = [
-  { W: 1206, H: 2622, src: "raw.mp4", at: 313.0,
+  { W: 1206, H: 2622, src: "raw.mp4", at: 158.0,
     base: { W: 886, TOP: 300, titleTop: 96, titleSize: 62, subTop: 186, subSize: 34 } },
-  { W: 2064, H: 2752, src: "raw-ipad.mp4", at: 283.0,
+  { W: 2064, H: 2752, src: "raw-ipad.mp4", at: 212.5,
     base: { W: 1200, TOP: 230, titleTop: 62, titleSize: 58, subTop: 142, subSize: 30 } },
 ];
 
