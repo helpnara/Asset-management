@@ -281,8 +281,10 @@ struct DashboardView: View {
         let closing = closingYearEnd
         // 머리글의 `n건` — 아직 할 것만 센다. 끝낸 점검 · 적을 수 없는 사람의 점검 줄은 세지 않는다.
         // (참 · 거짓을 모아 세는 꼴로 둔다 — `? 1 : 0` 을 다섯 번 더하면 형 검사가 느려진다.)
+        // 계획보다 덜 넣는 중 (292번) — 줄과 같은 판정을 한 번만 읽는다.
+        let under = contributionDeviation.flatMap { $0.isUnder ? $0 : nil }
         let pending: [Bool] = [canEdit && !didReviewThisWeek, !shares.isEmpty, yearEndLimit != nil, planYears != nil,
-                               closing != nil]
+                               closing != nil, under != nil]
         let count = due.count + pending.filter { $0 }.count
 
         sectionHeader("지금 할 일", trailing: count > 0 ? "\(count)건" : "")
@@ -355,7 +357,7 @@ struct DashboardView: View {
 
             // **계획보다 덜 넣는 중** (292번) — `계획` 탭의 `실제 넣는 금액` 에 계획보다 적게 적어 둔 동안. 계획은 그대로
             // 두고 따라가게 하는 줄이다. 여섯 달이 넘으면 글이 "정할 때입니다" 로 바뀌고, 그 화면이 한 번 묻는다.
-            if let deviation = contributionDeviation, deviation.isUnder {
+            if let deviation = under {
                 nowRule
                 nowRow(icon: "arrow.down.right.circle", title: ContributionFollow.title(deviation),
                        detail: ContributionFollow.detail(
