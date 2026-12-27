@@ -147,6 +147,63 @@ struct AssetsView: View {
         return items
     }
 
+    /// 머리의 윗줄 — `구성원 4명 · 계좌 12개` (294번). 혼자 쓰면 계좌 · 종목 수로.
+    private var headerEyebrow: String {
+        let people = members.filter { !$0.isGone }.count
+        let accountCount = accounts.filter { !$0.isGone }.count
+        if people == 0 { return "느린 부자" }
+        if people == 1 { return "계좌 \(accountCount)개 · 종목 \(holdings.filter { !$0.isGone }.count)개" }
+        return "구성원 \(people)명 · 계좌 \(accountCount)개"
+    }
+
+    /// **머리 오른쪽의 단추 셋** (294번) — 예전에는 제목 줄에 있었다. 하는 일은 그대로다.
+    @ViewBuilder private var headerActions: some View {
+        HStack(spacing: 6) {
+            if !members.isEmpty && canEdit {
+                // 좁혀 보거나 정렬을 바꾼 상태에서는 보이는 차례와 적는
+                // 차례가 달라 순서를 바꿀 수 없다 — 그때는 눌리지 않는다.
+                Button(isReordering ? "완료" : "편집") {
+                    withAnimation { isReordering.toggle() }
+                }
+                .fontWeight(isReordering ? .semibold : .regular)
+                .disabled(isNarrowing || sort != .manual)
+                .frame(minHeight: 36)
+                .padding(.horizontal, 6)
+            }
+            if !members.isEmpty {
+                Menu {
+                    Picker("정렬", selection: $sortRaw) {
+                        ForEach(HoldingSort.allCases) { Text($0.label).tag($0.rawValue) }
+                    }
+                    Picker("보기", selection: $filterRaw) {
+                        ForEach(HoldingFilter.allCases) { Text($0.label).tag($0.rawValue) }
+                    }
+                } label: {
+                    Image(systemName: isNarrowing || sort != .manual
+                          ? "line.3.horizontal.decrease.circle.fill"
+                          : "line.3.horizontal.decrease.circle")
+                        .frame(minWidth: 36, minHeight: 36)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("정렬 · 보기")
+            }
+            // 구성원을 더하고 지우는 것은 가구 전체에 걸리는 일이라 관리자만이다.
+            // **`+` 는 더하기 하나만 한다** (152번 2-4) — 순서는 왼쪽 `편집` 하나로 모은다.
+            if canManageHousehold {
+                Button {
+                    addMember()
+                } label: {
+                    Image(systemName: "plus")
+                        .frame(minWidth: 36, minHeight: 36)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("구성원 추가")
+            }
+        }
+        .font(.scaled(17))
+        .tint(Color.brand)
+    }
+
     var body: some View {
         // 감시 대상을 몸체가 읽는다 — 값은 안 쓰지만 이 줄이 다시 그리기를 잇는다.
         let _ = (holdings.count, accounts.count)
@@ -160,7 +217,6 @@ struct AssetsView: View {
                     }
                 } else {
                     list.syncRefreshable(note: $refreshNote)
-                        .searchable(text: $query, prompt: "종목 · 계좌 · 기관")
                         // 목록에 편집 모드를 우리가 건넨다 (179번). 위 주석대로
                         // `EditButton` 의 환경값은 여기서 읽을 수 없다.
                         //
@@ -171,54 +227,18 @@ struct AssetsView: View {
             }
             // 넓은 화면에서 한 줄이 끝에서 끝까지 늘어나지 않게 (161번).
             .readableWidth()
+            // **다른 탭과 같은 머리** (294번) — 윗줄 · 큰 제목 · 오른쪽 단추, 그 아래 찾기 칸. 예전에는 시스템 제목 줄에
+            // 가운데 작은 제목과 단추 셋이 있었고, 찾기 칸은 그 줄에 달려 있었다(`.searchable`).
+            .tabHeader(eyebrow: headerEyebrow, title: "자산", trailing: { headerActions }, below: {
+                if !members.isEmpty {
+                    SearchField(text: $query, prompt: "종목 · 계좌 · 기관")
+                        .padding(.horizontal, Card.margin)
+                        .padding(.top, 8)
+                        .padding(.bottom, 2)
+                }
+            })
             .navigationTitle("자산")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    if !members.isEmpty && canEdit {
-                        // 좁혀 보거나 정렬을 바꾼 상태에서는 보이는 차례와 적는
-                        // 차례가 달라 순서를 바꿀 수 없다 — 그때는 눌리지 않는다.
-                        Button(isReordering ? "완료" : "편집") {
-                            withAnimation { isReordering.toggle() }
-                        }
-                        .fontWeight(isReordering ? .semibold : .regular)
-                        .disabled(isNarrowing || sort != .manual)
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    if !members.isEmpty {
-                        Menu {
-                            Picker("정렬", selection: $sortRaw) {
-                                ForEach(HoldingSort.allCases) { Text($0.label).tag($0.rawValue) }
-                            }
-                            Picker("보기", selection: $filterRaw) {
-                                ForEach(HoldingFilter.allCases) { Text($0.label).tag($0.rawValue) }
-                            }
-                        } label: {
-                            Image(systemName: isNarrowing || sort != .manual
-                                  ? "line.3.horizontal.decrease.circle.fill"
-                                  : "line.3.horizontal.decrease.circle")
-                        }
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    // 구성원을 더하고 지우는 것은 가구 전체에 걸리는 일이라
-                    // 관리자만이다.
-                    //
-                    // **`+` 는 더하기 하나만 한다** (152번 2-4). 예전에는 메뉴를
-                    // 열어 `구성원 추가` 를 한 번 더 골라야 했고, 그 안에 있던
-                    // `구성원 순서` 때문에 순서를 바꾸는 길이 둘(`편집`, 이 메뉴)
-                    // 이었다. 순서는 왼쪽 `편집` 하나로 모은다.
-                    if canManageHousehold {
-                        Button {
-                            addMember()
-                        } label: {
-                            Image(systemName: "plus")
-                        }
-                        .accessibilityLabel("구성원 추가")
-                    }
-                }
-            }
             // CI 가 구성원 편집 폼을 찍을 수 있게 하는 갈고리 (151번). 은퇴 연도
             // 스테퍼 · 세금 나라 · 색 견본이 제대로 섰는지 그림으로 본다.
             .task {

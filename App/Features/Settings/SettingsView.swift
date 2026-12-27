@@ -24,6 +24,12 @@ struct SettingsView: View {
     @Environment(\.canEdit) private var canEdit
     @State private var path: [Destination] = SettingsView.initialPath
 
+    /// 머리의 윗줄 — `느린 부자 2.1` (294번).
+    private static var headerEyebrow: String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+        return version.map { "느린 부자 " + $0 } ?? "느린 부자"
+    }
+
     enum Destination: Hashable {
         case notifications
         case editGrants
@@ -61,13 +67,15 @@ struct SettingsView: View {
                 // **구역은 동사로 나눈다** (149번). 2.0 에서 `한눈에` · `돌아보기` 는 돌아보기 탭으로,
                 // `내가 정한 것` 은 계획 탭으로 나갔다(281번). 남은 구역의 순서는 그대로다.
                 // 자료를 앱 밖으로 내는 유일한 줄이라 혼자 둔다.
-                Section("내보내기") {
+                Section {
                     NavigationLink(value: Destination.export) {
                         Label("내보내기", systemImage: "square.and.arrow.up")
                     }
+                } header: {
+                    FormHeader("내보내기")
                 }
 
-                Section("알림") {
+                Section {
                     if notificationsDenied {
                         VStack(alignment: .leading, spacing: 4) {
                             Label("알림이 꺼져 있습니다", systemImage: "bell.slash")
@@ -102,6 +110,8 @@ struct SettingsView: View {
                     NavigationLink(value: Destination.notifications) {
                         Label("알림", systemImage: "bell")
                     }
+                } header: {
+                    FormHeader("알림")
                 }
 
                 Section {
@@ -121,7 +131,7 @@ struct SettingsView: View {
                         }
                     }
                 } header: {
-                    Text("앱 설정")
+                    FormHeader("앱 설정")
                 }
 
                 FamilyShareSection()
@@ -136,7 +146,7 @@ struct SettingsView: View {
                         Label("캡처 읽기 시험", systemImage: "text.viewfinder")
                     }
                 } header: {
-                    Text("실험")
+                    FormHeader("실험")
                 } footer: {
                     Text("증권사 화면 캡처를 이 기기 안에서 읽어 보기만 합니다. 저장하지 않습니다.")
                 }
@@ -175,7 +185,7 @@ struct SettingsView: View {
                         .font(.figure(12))
                         .foregroundStyle(Color.faint)
                 } header: {
-                    Text("도움말")
+                    FormHeader("도움말")
                 }
             }
             .onAppear {
@@ -190,6 +200,8 @@ struct SettingsView: View {
             }
             .readableWidth()
             .syncRefreshable(note: $refreshNote)
+            // 다른 탭과 같은 머리 (294번) — 윗줄은 앱 이름과 판 번호.
+            .tabHeader(eyebrow: Self.headerEyebrow, title: "설정")
             .navigationTitle("설정")
             .reportsProgress("공유 존으로 옮기는 중", when: sharing.isMoving)
             .navigationBarTitleDisplayMode(.inline)
@@ -477,7 +489,7 @@ struct SyncStatusSection: View {
                 }
             }
         } header: {
-            Text("동기화")
+            FormHeader("동기화")
         } footer: {
             Text(footer)
         }

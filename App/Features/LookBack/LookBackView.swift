@@ -11,6 +11,14 @@ import SwiftUI
 struct LookBackView: View {
     @State private var route = AppRoute.shared
     @State private var path: [Destination] = LookBackView.initialPath
+    /// 머리의 윗줄에 첫 기록의 날짜를 적는다 (294번).
+    @Fetched(sort: \Snapshot.weekAnchor) private var snapshots: [Snapshot]
+
+    /// `2026.04.18부터 기록` — 기록한 주 · 연속 기록은 바로 아래 `지난 기록` 칸에 있어 겹치지 않게 날짜로 적는다.
+    private var headerEyebrow: String {
+        guard let first = snapshots.first(where: { !$0.isGone }) else { return "아직 기록이 없습니다" }
+        return "\(DateText.full(first.weekAnchor))부터 기록"
+    }
 
     enum Destination: Hashable {
         case diagnostics
@@ -22,6 +30,8 @@ struct LookBackView: View {
     var body: some View {
         NavigationStack(path: $path) {
             RetrospectiveView(showsShortcuts: true)
+                // 다른 탭과 같은 머리 (294번).
+                .tabHeader(eyebrow: headerEyebrow, title: "돌아보기")
                 .navigationDestination(for: Destination.self) { destination in
                     switch destination {
                     case .diagnostics: DiagnosticsView()

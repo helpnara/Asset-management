@@ -28,7 +28,7 @@ struct FamilyShareSection: View {
                     .font(.scaled(11.5))
                     .foregroundStyle(Color.muted)
             } header: {
-                Text("가족")
+                FormHeader("가족")
             }
         } else {
             sharedBody
@@ -256,7 +256,7 @@ struct FamilyShareSection: View {
                 }
             }
         } header: {
-            Text("가족")
+            FormHeader("가족")
         } footer: {
             Text(canManageHousehold
                  ? "초대하면 기록 전체가 상대 기기에도 보입니다. 기본은 보기 전용이고, [편집 권한]에서 참가자마다 고칠 수 있는 구성원을 정합니다."

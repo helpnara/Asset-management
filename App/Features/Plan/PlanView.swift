@@ -141,8 +141,10 @@ struct PlanView: View {
             // **보러 온 것을 맨 위에** (152번 2-6). 예전에는 수립일 · 마지막 수정이
             // 맨 위였다 — 열자마자 보이는 것이 메타 정보였다. 요약은 잠그지 않는다:
             // 참가자가 이 화면에서 가장 보고 싶은 것이다.
-            Section("이대로 가면") {
+            Section {
                 summary(plan)
+            } header: {
+                FormHeader("이대로 가면")
             }
 
             // **내가 정한 것** (281번) — 더보기에 있던 운용 원칙 · 인생 이벤트 · 챙길 것. 숫자 바로 아래에 둔다.
@@ -206,7 +208,7 @@ struct PlanView: View {
                 }
                 LabeledContent("남은 기간", value: "\(plan.yearsToRetirement)년")
             } header: {
-                Text("기간")
+                FormHeader("기간")
             } footer: {
                 // 누구의 은퇴 목표인지, 바꾸면 무엇이 따라 바뀌는지를 그 자리에 적는다 (168번).
                 if let head = members.familyHead {
@@ -291,7 +293,7 @@ struct PlanView: View {
                 percentRow("예적금 · 연금보험 · 예수금", bind.lowYieldReturnBP, range: 0...800, step: 10)
                 percentRow("부동산", bind.realEstateReturnBP, range: 0...800, step: 25)
             } header: {
-                Text("자산군별 기대수익률")
+                FormHeader("자산군별 기대수익률")
             } footer: {
                 // 기본값이 곧 대부분 사용자의 값이다 (D6, 사용자 결정 09-11). 무엇에
                 // 무엇이 걸리는지를 여기서 다 말해야 손댈 사람이 손댄다.
@@ -357,7 +359,7 @@ struct PlanView: View {
                         .foregroundStyle(plan.updatedAt == nil ? Color.muted : Color.bodyText)
                 }
             } header: {
-                Text("기록")
+                FormHeader("기록")
             } footer: {
                 Text("수정할 때마다 자동으로 기록됩니다. 1페이지에 들어가는 제목·기준 시점·맨 밑 한 줄은 설정 → 내보내기 → 1페이지 문서 설정에서 고칩니다.")
             }
@@ -439,7 +441,7 @@ struct PlanView: View {
                     .foregroundStyle(Color.muted)
             }
         } header: {
-            Text("구성원별 월 적립")
+            FormHeader("구성원별 월 적립")
         } footer: {
             Text("사람마다 본인 부담을 적습니다. 회사 매칭은 자산 탭 → 구성원 줄의 편집 → 월 적립에서 적고, 위 합계에 함께 들어갑니다. 궤적에는 매칭까지 더한 합계를, 진단의 저축률에는 본인 부담만 씁니다. 아이 계좌에 넣는 돈도 가구 적립입니다 — 빼놓으면 저축률이 실제보다 낮게 나옵니다.")
         }
@@ -467,7 +469,7 @@ struct PlanView: View {
                 readOnlyRow("보는 기간", "\(plan.horizonYear)년까지")
             }
         } header: {
-            Text("은퇴 이후")
+            FormHeader("은퇴 이후")
         } footer: {
             // **셋이 한 몸으로 움직인다** (154번 3, 2026-09-18 사용자). 목표
             // 금액도 이 셋으로 정하고, 궤적에서 꺼내 쓰는 것도 이 셋이다 —
@@ -501,7 +503,7 @@ struct PlanView: View {
                 }
             }
         } header: {
-            Text("은퇴 후 소득")
+            FormHeader("은퇴 후 소득")
         } footer: {
             // **이중 셈 경고** (249번) — 목돈 이벤트(482줄 부근)에는 있었는데 여기 없었다.
             Text("국민연금 · 퇴직연금 · 개인연금 · 임대소득. 생활비에서 이만큼을 빼고 나머지를 자산에서 꺼냅니다. 물가연동 여부가 30년 뒤 결과를 절반으로 가릅니다. 퇴직연금 · IRP · 연금저축 · 연금보험처럼 잔고를 이미 자산 탭에 적은 계좌의 수령액을 여기에도 적으면 두 번 셉니다 — 그 잔고는 궤적이 은퇴 뒤에 꺼내 씁니다. 여기는 국민연금처럼 자산 탭에 잔고가 없는 소득만 적으세요.")
@@ -555,7 +557,7 @@ struct PlanView: View {
                 }
             }
         } header: {
-            Text("목돈 이벤트")
+            FormHeader("목돈 이벤트")
         } footer: {
             // **밖에서 들어오거나 밖으로 나가는 돈만** (210번, 11-01 사용자: "보증금이 2억원이었는데 1억원이 되면 보증금은 1억원으로
             // 바뀌고 현금이 1억원 생기는거니깐" 따로 적지 않는다). 순자산 · 궤적 · 증감 분해가 모두 순자산에서 출발해서, 자산 탭

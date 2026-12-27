@@ -47,6 +47,14 @@ struct PlanTabView: View {
     @State private var route = AppRoute.shared
     @State private var path: [Destination] = PlanTabView.initialPath
     @State private var whatIf = WhatIfMemory()
+    /// 머리의 윗줄에 은퇴 연도를 적는다 (294번).
+    @Fetched(sort: \Plan.createdAt) private var plans: [Plan]
+
+    /// `2049년 은퇴 · 23년 남음` — 계획의 `기간` 구역에 있는 두 값. 계획이 아직 없으면 앱 이름.
+    private var headerEyebrow: String {
+        guard let plan = Plan.primary(plans), !plan.isGone, !plan.isUntouched else { return "느린 부자" }
+        return "\(plan.retirementYear)년 은퇴 · \(plan.yearsToRetirement)년 남음"
+    }
 
     enum Destination: Hashable {
         case principles
@@ -69,14 +77,13 @@ struct PlanTabView: View {
                     SimulationView(memory: whatIf)
                 }
             }
-            // 제목 줄 자리에 단추가 선다. 제목 줄을 감추는 까닭은 둘이다 — `계획` 이라는 글자가 탭 이름 ·
-            // 단추와 세 번 겹치고, 아이패드는 그 자리에 탭 줄이 떠서 제목 줄 가운데에 둔 것이 가려진다.
-            .safeAreaInset(edge: .top, spacing: 0) { modeBar }
+            // **다른 탭과 같은 머리** (294번) — 윗줄 · 큰 제목, 그 아래에 `계획 | 만약에`. 예전에는 제목 없이 단추만
+            // 맨 위에 있었다(`계획` 이 탭 이름 · 단추와 겹친다는 까닭이었다) — 이 탭만 머리가 없어 따로 만든 화면처럼 보였다.
+            .tabHeader(eyebrow: headerEyebrow, title: "계획", trailing: { EmptyView() }, below: { modeBar })
             .background(Color.ground)
             // 감춰도 제목은 준다 — 안쪽 화면의 `뒤로` 를 길게 누르면 이 이름이 나온다.
             .navigationTitle("계획")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Destination.self) { destination in
                 switch destination {
                 case .principles: PrincipleListView()
@@ -167,7 +174,7 @@ struct DecidedSection: View {
     }
 
     var body: some View {
-        Section("내가 정한 것") {
+        Section {
             NavigationLink(value: PlanTabView.Destination.principles) {
                 Label("운용 원칙", systemImage: "list.number")
             }
@@ -185,6 +192,8 @@ struct DecidedSection: View {
                     }
                 }
             }
+        } header: {
+            FormHeader("내가 정한 것")
         }
     }
 }
